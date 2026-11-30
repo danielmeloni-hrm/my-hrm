@@ -1,7 +1,11 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase";
+import {
+  createClienteMatcher,
+  type ClienteAnagrafica,
+} from "@/lib/clienti-match";
 import { DndContext, closestCenter, DragEndEvent } from "@dnd-kit/core";
 import {
   SortableContext,
@@ -26,7 +30,22 @@ import {
 } from "recharts";
 
 type ChartType = "bar" | "horizontal_bar" | "line" | "pie";
-type Period = "all" | "thisYear" | "last12" | "last90" | "last30";
+type DatePreset =
+  | "currentWeek"
+  | "lastWeek"
+  | "last15"
+  | "currentMonth"
+  | "lastMonth"
+  | "last90";
+
+const DATE_PRESETS: { value: DatePreset; label: string }[] = [
+  { value: "currentWeek", label: "Settimana in corso" },
+  { value: "lastWeek", label: "Ultima settimana" },
+  { value: "last15", label: "Ultimi 15 Giorni" },
+  { value: "currentMonth", label: "Mese in corso" },
+  { value: "lastMonth", label: "Ultimo mese" },
+  { value: "last90", label: "Ultimi 90 giorni" },
+];
 type FilterToOmit = "risorsa" | "cliente" | "tipo" | "tag" | null;
 
 type TimesheetEvent = {
@@ -42,7 +61,13 @@ type TimesheetEvent = {
   durata_minuti: number | null;
   durata_ore: number | null;
   risorsa: string | null;
+  // Nome cliente così come scritto nel timesheet (prima della normalizzazione)
+  cliente_originale?: string | null;
 };
+
+const CLIENTE_ALTRO = "Altro";
+
+type VoceAltro = { nome: string; eventi: number };
 
 type SavedChart = {
   id: string;
@@ -113,6 +138,67 @@ function parseDate(d: string | null) {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
+// Data locale in formato YYYY-MM-DD (senza conversioni UTC)
+function toDateKey(date: Date) {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+// Chiave giorno di una riga: se è una data pura usa la stringa, altrimenti la data locale
+function rowDateKey(value: string | null) {
+  if (!value) return null;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
+  const date = parseDate(value);
+  return date ? toDateKey(date) : null;
+}
+
+function getPresetRange(preset: DatePreset): { from: string; to: string } {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
+  // Lunedì della settimana corrente
+  const monday = new Date(today);
+  const day = monday.getDay(); // 0 = domenica
+  monday.setDate(monday.getDate() - (day === 0 ? 6 : day - 1));
+
+  switch (preset) {
+    case "currentWeek": {
+      const sunday = new Date(monday);
+      sunday.setDate(monday.getDate() + 6);
+      return { from: toDateKey(monday), to: toDateKey(sunday) };
+    }
+    case "lastWeek": {
+      const start = new Date(monday);
+      start.setDate(monday.getDate() - 7);
+      const end = new Date(monday);
+      end.setDate(monday.getDate() - 1);
+      return { from: toDateKey(start), to: toDateKey(end) };
+    }
+    case "last15": {
+      const start = new Date(today);
+      start.setDate(today.getDate() - 14);
+      return { from: toDateKey(start), to: toDateKey(today) };
+    }
+    case "currentMonth": {
+      const start = new Date(today.getFullYear(), today.getMonth(), 1);
+      const end = new Date(today.getFullYear(), today.getMonth() + 1, 0);
+      return { from: toDateKey(start), to: toDateKey(end) };
+    }
+    case "lastMonth": {
+      const start = new Date(today.getFullYear(), today.getMonth() - 1, 1);
+      const end = new Date(today.getFullYear(), today.getMonth(), 0);
+      return { from: toDateKey(start), to: toDateKey(end) };
+    }
+    case "last90": {
+      const start = new Date(today);
+      start.setDate(today.getDate() - 89);
+      return { from: toDateKey(start), to: toDateKey(today) };
+    }
+  }
+}
+
 function getDimensionValue(row: TimesheetEvent, dimension: string) {
   if (dimension === "mese") return row.data_inizio?.slice(0, 7) || "Senza mese";
   if (dimension === "giorno") return row.data_inizio || "Senza giorno";
@@ -169,6 +255,9 @@ export default function ReportBuilderPage() {
   const supabase = createClient();
 
   const [allRows, setAllRows] = useState<TimesheetEvent[]>([]);
+  const [anagraficaClienti, setAnagraficaClienti] = useState<ClienteAnagrafica[]>([]);
+  const [vociAltro, setVociAltro] = useState<VoceAltro[]>([]);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [savedCharts, setSavedCharts] = useState<SavedChart[]>([]);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -177,7 +266,8 @@ export default function ReportBuilderPage() {
   const [risorsaFilter, setRisorsaFilter] = useState("Tutte");
   const [clienteFilter, setClienteFilter] = useState("Tutti");
   const [tipoFilter, setTipoFilter] = useState("Tutte");
-  const [period, setPeriod] = useState<Period>("all");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
   const [search, setSearch] = useState("");
 
   const [chartTitle, setChartTitle] = useState("Nuovo grafico");
@@ -194,13 +284,59 @@ export default function ReportBuilderPage() {
   async function loadData() {
     setLoading(true);
 
-    const { data, error } = await supabase
-      .from("timesheet_events")
-      .select("*")
-      .order("data_inizio", { ascending: false });
+    setLoadError(null);
 
-    if (!error) setAllRows((data || []) as TimesheetEvent[]);
+    // Clienti letti dalla stessa tabella usata dalla pagina Clienti
+    const [eventsRes, clientiRes] = await Promise.all([
+      supabase
+        .from("timesheet_events")
+        .select("*")
+        .order("data_inizio", { ascending: false }),
+      supabase.from("clienti").select("id,nome").order("nome"),
+    ]);
 
+    if (eventsRes.error) {
+      console.error("Errore caricamento timesheet_events:", eventsRes.error);
+      setLoadError("Errore nel caricamento del timesheet.");
+      setLoading(false);
+      return;
+    }
+
+    if (clientiRes.error) {
+      console.error("Errore caricamento clienti:", clientiRes.error);
+      setLoadError("Errore nel caricamento dell'anagrafica clienti.");
+    }
+
+    const anagrafica = ((clientiRes.data || []) as ClienteAnagrafica[]).filter(
+      (c) => c?.id && c.nome?.trim()
+    );
+    const matchCliente = createClienteMatcher(anagrafica);
+    const nonRiconosciuti = new Map<string, number>();
+
+    const rows = ((eventsRes.data || []) as TimesheetEvent[]).map((row) => {
+      const originale = row.cliente?.trim() || null;
+      const match = matchCliente(originale, row.id_cliente);
+
+      if (!match) {
+        const voce = originale || "(senza cliente)";
+        nonRiconosciuti.set(voce, (nonRiconosciuti.get(voce) || 0) + 1);
+      }
+
+      return {
+        ...row,
+        cliente_originale: originale,
+        cliente: match ? match.nome : CLIENTE_ALTRO,
+        id_cliente: match ? match.id : row.id_cliente,
+      };
+    });
+
+    setAnagraficaClienti(anagrafica);
+    setVociAltro(
+      Array.from(nonRiconosciuti, ([nome, eventi]) => ({ nome, eventi })).sort(
+        (a, b) => a.nome.localeCompare(b.nome, "it")
+      )
+    );
+    setAllRows(rows);
     setLoading(false);
   }
 
@@ -237,7 +373,7 @@ export default function ReportBuilderPage() {
 
     if (s) {
       rows = rows.filter((r) =>
-        `${r.cliente} ${r.risorsa} ${r.tipo_attivita} ${r.attivita} ${r.attivita_json?.join(
+        `${r.cliente} ${r.cliente_originale ?? ""} ${r.risorsa} ${r.tipo_attivita} ${r.attivita} ${r.attivita_json?.join(
           " "
         )} ${r.titolo}`
           .toLowerCase()
@@ -245,19 +381,13 @@ export default function ReportBuilderPage() {
       );
     }
 
-    if (period !== "all") {
-      const now = new Date();
-      const start = new Date();
-
-      if (period === "thisYear") start.setMonth(0, 1);
-      if (period === "last12") start.setMonth(start.getMonth() - 12);
-      if (period === "last90") start.setDate(start.getDate() - 90);
-      if (period === "last30") start.setDate(start.getDate() - 30);
-
+    if (dateFrom || dateTo) {
       rows = rows.filter((r) => {
-        const d = parseDate(r.data_inizio);
-        if (!d) return true;
-        return d >= start && d <= now;
+        const key = rowDateKey(r.data_inizio);
+        if (!key) return false;
+        if (dateFrom && key < dateFrom) return false;
+        if (dateTo && key > dateTo) return false;
+        return true;
       });
     }
 
@@ -273,7 +403,8 @@ export default function ReportBuilderPage() {
     tipoFilter,
     tagFilter,
     search,
-    period,
+    dateFrom,
+    dateTo,
   ]);
 
   const risorse = useMemo(() => {
@@ -284,17 +415,18 @@ export default function ReportBuilderPage() {
           .filter(Boolean) as string[]
       )
     ).sort();
-  }, [allRows, clienteFilter, tipoFilter, tagFilter, search, period]);
+  }, [allRows, clienteFilter, tipoFilter, tagFilter, search, dateFrom, dateTo]);
 
+  // Elenco clienti preso dall'anagrafica (tabella `clienti`)
   const clienti = useMemo(() => {
-    return Array.from(
-      new Set(
-        applyFilters(allRows, "cliente")
-          .map((r) => r.cliente)
-          .filter(Boolean) as string[]
-      )
-    ).sort();
-  }, [allRows, risorsaFilter, tipoFilter, tagFilter, search, period]);
+    const nomi = anagraficaClienti.map((c) => c.nome.trim());
+    const haAltro = allRows.some((r) => r.cliente === CLIENTE_ALTRO);
+
+    return [
+      ...Array.from(new Set(nomi)).sort((a, b) => a.localeCompare(b, "it")),
+      ...(haAltro ? [CLIENTE_ALTRO] : []),
+    ];
+  }, [anagraficaClienti, allRows]);
 
   const tipi = useMemo(() => {
     return Array.from(
@@ -304,7 +436,7 @@ export default function ReportBuilderPage() {
           .filter(Boolean) as string[]
       )
     ).sort();
-  }, [allRows, risorsaFilter, clienteFilter, tagFilter, search, period]);
+  }, [allRows, risorsaFilter, clienteFilter, tagFilter, search, dateFrom, dateTo]);
 
   const tags = useMemo(() => {
     const set = new Set<string>();
@@ -316,7 +448,7 @@ export default function ReportBuilderPage() {
     });
 
     return Array.from(set).sort();
-  }, [allRows, risorsaFilter, clienteFilter, tipoFilter, search, period]);
+  }, [allRows, risorsaFilter, clienteFilter, tipoFilter, search, dateFrom, dateTo]);
 
   useEffect(() => {
     if (risorsaFilter !== "Tutte" && !risorse.includes(risorsaFilter)) {
@@ -354,7 +486,11 @@ export default function ReportBuilderPage() {
     return {
       ore,
       eventi: filteredRows.length,
-      clienti: new Set(filteredRows.map((r) => r.cliente).filter(Boolean)).size,
+      clienti: new Set(
+        filteredRows
+          .map((r) => r.cliente)
+          .filter((c) => c && c !== CLIENTE_ALTRO)
+      ).size,
       risorse: new Set(filteredRows.map((r) => r.risorsa).filter(Boolean)).size,
     };
   }, [filteredRows]);
@@ -567,6 +703,9 @@ export default function ReportBuilderPage() {
 
           <FilterSelect
             label="Cliente"
+            labelExtra={
+              vociAltro.length > 0 ? <InfoAltroTooltip voci={vociAltro} /> : null
+            }
             value={clienteFilter}
             onChange={setClienteFilter}
             options={["Tutti", ...clienti]}
@@ -586,17 +725,12 @@ export default function ReportBuilderPage() {
             options={["Tutti", ...tags]}
           />
 
-          <FilterSelect
-            label="Periodo"
-            value={period}
-            onChange={(v) => setPeriod(v as Period)}
-            options={["all", "thisYear", "last12", "last90", "last30"]}
-            labels={{
-              all: "Tutto",
-              thisYear: "Anno corrente",
-              last12: "Ultimi 12 mesi",
-              last90: "Ultimi 90 giorni",
-              last30: "Ultimi 30 giorni",
+          <DateRangeFilter
+            from={dateFrom}
+            to={dateTo}
+            onChange={(from, to) => {
+              setDateFrom(from);
+              setDateTo(to);
             }}
           />
 
@@ -617,7 +751,8 @@ export default function ReportBuilderPage() {
               setClienteFilter("Tutti");
               setTipoFilter("Tutte");
               setTagFilter("Tutti");
-              setPeriod("all");
+              setDateFrom("");
+              setDateTo("");
               setSearch("");
             }}
           >
@@ -634,6 +769,13 @@ export default function ReportBuilderPage() {
       </div>
 
       <main style={{ padding: 14, display: "grid", gap: 14 }}>
+        {loadError && (
+          <div style={{ ...noticeStyle, borderColor: "#fecaca", background: "#fef2f2", color: "#991b1b" }}>
+            {loadError}
+          </div>
+        )}
+
+
         <div style={kpiGridStyle}>
           <KPI label="Ore totali" value={`${formatHours(kpis.ore)} h`} />
           <KPI label="Eventi" value={String(kpis.eventi)} />
@@ -838,14 +980,201 @@ function TextInput({
   );
 }
 
+function DateRangeFilter({
+  from,
+  to,
+  onChange,
+}: {
+  from: string;
+  to: string;
+  onChange: (from: string, to: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const wrapperRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+
+    function handleClickOutside(e: MouseEvent) {
+      if (wrapperRef.current && !wrapperRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    }
+
+    function handleEsc(e: KeyboardEvent) {
+      if (e.key === "Escape") setOpen(false);
+    }
+
+    document.addEventListener("mousedown", handleClickOutside);
+    document.addEventListener("keydown", handleEsc);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleEsc);
+    };
+  }, [open]);
+
+  const activePreset = DATE_PRESETS.find((p) => {
+    const range = getPresetRange(p.value);
+    return range.from === from && range.to === to;
+  });
+
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+      <label style={labelStyle}>
+        Periodo{activePreset ? ` · ${activePreset.label}` : ""}
+      </label>
+
+      <div
+        ref={wrapperRef}
+        style={{ position: "relative", display: "flex", alignItems: "center", gap: 6 }}
+      >
+        <span style={{ fontSize: 12, color: "#555" }}>Da</span>
+        <input
+          type="date"
+          value={from}
+          max={to || undefined}
+          onChange={(e) => onChange(e.target.value, to)}
+          style={inputStyle}
+        />
+
+        <span style={{ fontSize: 12, color: "#555" }}>A</span>
+        <input
+          type="date"
+          value={to}
+          min={from || undefined}
+          onChange={(e) => onChange(from, e.target.value)}
+          style={inputStyle}
+        />
+
+        <button
+          type="button"
+          aria-label="Seleziona periodo predefinito"
+          aria-haspopup="listbox"
+          aria-expanded={open}
+          onClick={() => setOpen((o) => !o)}
+          style={{ ...buttonStyle, padding: "8px 9px", lineHeight: 1 }}
+        >
+          <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
+            <path
+              d="M2.5 4.5 6 8l3.5-3.5"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.6"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+        </button>
+
+        {open && (
+          <div role="listbox" style={presetMenuStyle}>
+            {DATE_PRESETS.map((preset) => {
+              const isActive = activePreset?.value === preset.value;
+              return (
+                <button
+                  key={preset.value}
+                  type="button"
+                  role="option"
+                  aria-selected={isActive}
+                  onClick={() => {
+                    const range = getPresetRange(preset.value);
+                    onChange(range.from, range.to);
+                    setOpen(false);
+                  }}
+                  style={{
+                    ...presetItemStyle,
+                    background: isActive ? "#f1f5f9" : "transparent",
+                    fontWeight: isActive ? 600 : 400,
+                  }}
+                >
+                  {preset.label}
+                </button>
+              );
+            })}
+
+            {(from || to) && (
+              <button
+                type="button"
+                onClick={() => {
+                  onChange("", "");
+                  setOpen(false);
+                }}
+                style={{
+                  ...presetItemStyle,
+                  borderTop: "1px solid #eee",
+                  color: "#888",
+                }}
+              >
+                Cancella date
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function InfoAltroTooltip({ voci }: { voci: VoceAltro[] }) {
+  const [open, setOpen] = useState(false);
+  const totaleEventi = voci.reduce((sum, v) => sum + v.eventi, 0);
+
+  return (
+    <span
+      style={{ position: "relative", display: "inline-flex" }}
+      onMouseEnter={() => setOpen(true)}
+      onMouseLeave={() => setOpen(false)}
+      onFocus={() => setOpen(true)}
+      onBlur={() => setOpen(false)}
+    >
+      <span
+        tabIndex={0}
+        role="button"
+        aria-label={`Voci raggruppate in "${CLIENTE_ALTRO}"`}
+        style={{ display: "inline-flex", color: "#64748b", cursor: "help" }}
+      >
+        <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true">
+          <circle cx="8" cy="8" r="7" fill="none" stroke="currentColor" strokeWidth="1.4" />
+          <path d="M8 7v4.2" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+          <circle cx="8" cy="4.8" r="0.95" fill="currentColor" />
+        </svg>
+      </span>
+
+      {open && (
+        <div role="tooltip" style={tooltipStyle}>
+          <div style={{ fontWeight: 700, marginBottom: 6 }}>
+            Voci in &quot;{CLIENTE_ALTRO}&quot; ({voci.length} voci · {totaleEventi} eventi)
+          </div>
+          <div style={{ fontSize: 11, color: "#cbd5e1", marginBottom: 8 }}>
+            Nomi non presenti nell&apos;anagrafica Clienti
+          </div>
+          <ul style={{ margin: 0, padding: 0, listStyle: "none", display: "grid", gap: 3 }}>
+            {voci.map((v) => (
+              <li
+                key={v.nome}
+                style={{ display: "flex", justifyContent: "space-between", gap: 12 }}
+              >
+                <span>{v.nome}</span>
+                <span style={{ color: "#94a3b8", whiteSpace: "nowrap" }}>{v.eventi}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </span>
+  );
+}
+
 function FilterSelect({
   label,
   value,
   onChange,
   options,
   labels = {},
+  labelExtra,
 }: {
   label: string;
+  labelExtra?: React.ReactNode;
   value: string;
   onChange: (value: string) => void;
   options: string[];
@@ -853,7 +1182,10 @@ function FilterSelect({
 }) {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-      <label style={labelStyle}>{label}</label>
+      <label style={{ ...labelStyle, display: "flex", alignItems: "center", gap: 4 }}>
+        {label}
+        {labelExtra}
+      </label>
       <select
         value={value}
         onChange={(e) => onChange(e.target.value)}
@@ -960,4 +1292,56 @@ const dragButtonStyle: React.CSSProperties = {
 const labelStyle: React.CSSProperties = {
   fontSize: 11,
   color: "#555",
+};
+
+const presetMenuStyle: React.CSSProperties = {
+  position: "absolute",
+  top: "calc(100% + 6px)",
+  right: 0,
+  zIndex: 50,
+  minWidth: 190,
+  display: "flex",
+  flexDirection: "column",
+  padding: 4,
+  background: "#fff",
+  border: "1px solid #e5e5e5",
+  borderRadius: 12,
+  boxShadow: "0 8px 24px rgba(0,0,0,0.08)",
+};
+
+const presetItemStyle: React.CSSProperties = {
+  textAlign: "left",
+  padding: "8px 10px",
+  border: "none",
+  borderRadius: 8,
+  cursor: "pointer",
+  fontSize: 12,
+  color: "#111",
+};
+
+const noticeStyle: React.CSSProperties = {
+  padding: "10px 12px",
+  border: "1px solid #fde68a",
+  borderRadius: 12,
+  background: "#fffbeb",
+  color: "#92400e",
+  fontSize: 12,
+};
+
+const tooltipStyle: React.CSSProperties = {
+  position: "absolute",
+  top: "calc(100% + 8px)",
+  left: -8,
+  zIndex: 60,
+  width: 280,
+  maxHeight: 320,
+  overflowY: "auto",
+  padding: "10px 12px",
+  borderRadius: 10,
+  background: "#0f172a",
+  color: "#f8fafc",
+  fontSize: 12,
+  fontWeight: 400,
+  lineHeight: 1.4,
+  boxShadow: "0 10px 30px rgba(0,0,0,0.18)",
 };

@@ -84,6 +84,8 @@ export const TOOL_LIST = [
   "Looker Studio",
   "Power BI",
   "Databricks",
+  "Dataform",
+  "DBT",
   "Altro"
 ] as const;
 

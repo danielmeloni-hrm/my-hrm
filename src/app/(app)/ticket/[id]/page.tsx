@@ -1,11 +1,15 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase'
 import { useTicket } from '../../hooks/useTicket'
 import MailThread from '@/components/ticket/MailThread'
 import ReleasePipeline from '@/components/ticket/ReleasePipeline'
+import TicketTasks, {
+  elencoCodiciTask,
+  type TaskFocusRequest,
+} from '@/components/ticket/TicketTasks'
 import { SectionLabel, PrimaryTextarea } from '@/components/ui/ticket-ui'
 import AppPage from '@/components/ui/AppPage'
 import {
@@ -26,6 +30,7 @@ import {
   Pin,
   CheckSquare,
   Plus,Phone, FileText,Mail,
+  Link2,
 } from 'lucide-react'
 import {
   APPLICATIVI_LIST,
@@ -106,26 +111,6 @@ const ui = {
 type FileLink = {
   nome_file: string
   link: string
-}
-
-type TicketSubSubTask = {
-  id: string
-  titolo: string
-  completato: boolean
-}
-
-type TicketSubTask = {
-  id: string
-  titolo: string
-  completato: boolean
-  sottoSottoTask: TicketSubSubTask[]
-}
-
-type TicketTask = {
-  id: string
-  titolo: string
-  completato: boolean
-  sottoTask: TicketSubTask[]
 }
 
 const defaultSections = {
@@ -283,6 +268,27 @@ export default function TicketDettaglioPage() {
   const [logDate, setLogDate] = useState(() => new Date().toISOString().split('T')[0])
 const [openSections, setOpenSections] = useState(defaultSections)
 
+  // Storia attività: area scrollabile, parte dalle note più recenti (in fondo).
+  const storiaScrollRef = useRef<HTMLDivElement | null>(null)
+  const notaRef = useRef<HTMLTextAreaElement | null>(null)
+  const numeroNoteStoria = Array.isArray(ticketData?.storia_ticket)
+    ? ticketData.storia_ticket.length
+    : 0
+
+  useEffect(() => {
+    if (loading || !openSections.storiaAttivita) return
+    const el = storiaScrollRef.current
+    if (!el) return
+    const frame = requestAnimationFrame(() => {
+      el.scrollTop = el.scrollHeight
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [loading, numeroNoteStoria, openSections.storiaAttivita])
+
+  // Riferimenti "[ID TASK]" nella storia attività.
+  const codiciTask = useMemo(() => elencoCodiciTask(ticketData?.task), [ticketData?.task])
+  const [taskFocus, setTaskFocus] = useState<TaskFocusRequest | null>(null)
+
 useEffect(() => {
   if (!ticketData) return
 
@@ -314,13 +320,6 @@ useEffect(() => {
         : ticketData.ticket_collegato_link) || ''
     )
   }, [ticketData])
-const [openTaskIds, setOpenTaskIds] = useState<Record<string, boolean>>({})
-const toggleTaskAccordion = (taskId: string) => {
-  setOpenTaskIds((prev) => ({
-    ...prev,
-    [taskId]: !prev[taskId],
-  }))
-}
   useEffect(() => {
     const loadProfileSettings = async () => {
       try {
@@ -491,194 +490,6 @@ const newEntry = `[${logDate}]${flags ? `[${flags}]` : ''} ${newLogNote.trim()}`
     await handleUpdate('storia_ticket', updatedLog)
   }
 
-  const getTasks = (): TicketTask[] => {
-    return Array.isArray(ticketData?.task) ? (ticketData.task as TicketTask[]) : []
-  }
-
-  const saveTasks = async (tasks: TicketTask[]) => {
-    await handleUpdate('task', tasks)
-  }
-
-  const addTask = async () => {
-    const newTask: TicketTask = {
-      id: crypto.randomUUID(),
-      titolo: '',
-      completato: false,
-      sottoTask: [],
-    }
-
-    await saveTasks([...getTasks(), newTask])
-  }
-
-  const updateTask = async (
-    taskId: string,
-    updates: Partial<Omit<TicketTask, 'id' | 'sottoTask'>>
-  ) => {
-    const updated = getTasks().map((task) =>
-      task.id === taskId ? { ...task, ...updates } : task
-    )
-
-    await saveTasks(updated)
-  }
-
-  const removeTask = async (taskId: string) => {
-    await saveTasks(getTasks().filter((task) => task.id !== taskId))
-  }
-
-  const addSubTask = async (taskId: string) => {
-    const updated = getTasks().map((task) => {
-      if (task.id !== taskId) return task
-
-      const currentSubTasks = Array.isArray(task.sottoTask) ? task.sottoTask : []
-
-      if (currentSubTasks.length >= 6) return task
-
-      return {
-        ...task,
-        sottoTask: [
-          ...currentSubTasks,
-          {
-            id: crypto.randomUUID(),
-            titolo: '',
-            completato: false,
-            sottoSottoTask: [],
-          },
-        ],
-      }
-    })
-
-    await saveTasks(updated)
-  }
-
-  const updateSubTask = async (
-    taskId: string,
-    subTaskId: string,
-    updates: Partial<Omit<TicketSubTask, 'id'>>
-  ) => {
-    const updated = getTasks().map((task) => {
-      if (task.id !== taskId) return task
-
-      const currentSubTasks = Array.isArray(task.sottoTask) ? task.sottoTask : []
-
-      return {
-        ...task,
-        sottoTask: currentSubTasks.map((subTask) =>
-          subTask.id === subTaskId ? { ...subTask, ...updates } : subTask
-        ),
-      }
-    })
-
-    await saveTasks(updated)
-  }
-
-  const removeSubTask = async (taskId: string, subTaskId: string) => {
-    const updated = getTasks().map((task) => {
-      if (task.id !== taskId) return task
-
-      const currentSubTasks = Array.isArray(task.sottoTask) ? task.sottoTask : []
-
-      return {
-        ...task,
-        sottoTask: currentSubTasks.filter((subTask) => subTask.id !== subTaskId),
-      }
-    })
-
-    await saveTasks(updated)
-  }
-  const addSubSubTask = async (taskId: string, subTaskId: string) => {
-  const updated = getTasks().map((task) => {
-    if (task.id !== taskId) return task
-
-    return {
-      ...task,
-      sottoTask: task.sottoTask.map((subTask) => {
-        if (subTask.id !== subTaskId) return subTask
-
-        const currentSubSubTasks = Array.isArray(subTask.sottoSottoTask)
-          ? subTask.sottoSottoTask
-          : []
-
-        return {
-          ...subTask,
-          sottoSottoTask: [
-            ...currentSubSubTasks,
-            {
-              id: crypto.randomUUID(),
-              titolo: '',
-              completato: false,
-            },
-          ],
-        }
-      }),
-    }
-  })
-
-  await saveTasks(updated)
-}
-
-const updateSubSubTask = async (
-  taskId: string,
-  subTaskId: string,
-  subSubTaskId: string,
-  updates: Partial<Omit<TicketSubSubTask, 'id'>>
-) => {
-  const updated = getTasks().map((task) => {
-    if (task.id !== taskId) return task
-
-    return {
-      ...task,
-      sottoTask: task.sottoTask.map((subTask) => {
-        if (subTask.id !== subTaskId) return subTask
-
-        const currentSubSubTasks = Array.isArray(subTask.sottoSottoTask)
-          ? subTask.sottoSottoTask
-          : []
-
-        return {
-          ...subTask,
-          sottoSottoTask: currentSubSubTasks.map((subSubTask) =>
-            subSubTask.id === subSubTaskId
-              ? { ...subSubTask, ...updates }
-              : subSubTask
-          ),
-        }
-      }),
-    }
-  })
-
-  await saveTasks(updated)
-}
-
-const removeSubSubTask = async (
-  taskId: string,
-  subTaskId: string,
-  subSubTaskId: string
-) => {
-  const updated = getTasks().map((task) => {
-    if (task.id !== taskId) return task
-
-    return {
-      ...task,
-      sottoTask: task.sottoTask.map((subTask) => {
-        if (subTask.id !== subTaskId) return subTask
-
-        const currentSubSubTasks = Array.isArray(subTask.sottoSottoTask)
-          ? subTask.sottoSottoTask
-          : []
-
-        return {
-          ...subTask,
-          sottoSottoTask: currentSubSubTasks.filter(
-            (subSubTask) => subSubTask.id !== subSubTaskId
-          ),
-        }
-      }),
-    }
-  })
-
-  await saveTasks(updated)
-}  
-
   const handleDelete = async () => {
     const confirmed = window.confirm(
       'Sei sicuro di voler eliminare questo ticket? Questa azione non può essere annullata.'
@@ -704,6 +515,60 @@ const removeSubSubTask = async (
     } finally {
       setDeleting(false)
     }
+  }
+
+  /** Clic su [ID] nella storia: apre la sezione Task e chiede il focus sul task. */
+  const apriTaskDaStoria = (codice: string) => {
+    if (!openSections.task) void toggleSection('task')
+    setTaskFocus({ codice, nonce: Date.now() })
+  }
+
+  /** Inserisce "[ID]" nella nota in corso, nella posizione del cursore. */
+  const inserisciRiferimentoTask = (codice: string) => {
+    if (!codice) return
+    const token = `[${codice}]`
+    const el = notaRef.current
+    const inizio = el?.selectionStart ?? newLogNote.length
+    const fine = el?.selectionEnd ?? newLogNote.length
+    const prima = newLogNote.slice(0, inizio)
+    const dopo = newLogNote.slice(fine)
+    const spazioPrima = prima && !/\s$/.test(prima) ? ' ' : ''
+    const spazioDopo = dopo && !/^\s/.test(dopo) ? ' ' : ''
+    const testo = `${prima}${spazioPrima}${token}${spazioDopo}${dopo}`
+    setNewLogNote(testo)
+
+    const cursore = (prima + spazioPrima + token + spazioDopo).length
+    requestAnimationFrame(() => {
+      el?.focus()
+      el?.setSelectionRange(cursore, cursore)
+    })
+  }
+
+  /** Trasforma i "[ID]" di task esistenti in link cliccabili. */
+  const renderTestoConTask = (testo: string) => {
+    if (codiciTask.length === 0) return testo
+
+    const mappa = new Map(codiciTask.map((t) => [t.codice.toLowerCase(), t]))
+
+    return testo.split(/(\[[^\]\n]+\])/g).map((parte, i) => {
+      const match = parte.match(/^\[([^\]\n]+)\]$/)
+      const task = match ? mappa.get(match[1].trim().toLowerCase()) : undefined
+
+      if (!task) return <span key={i}>{parte}</span>
+
+      return (
+        <button
+          key={i}
+          type="button"
+          onClick={() => apriTaskDaStoria(task.codice)}
+          title={task.titolo ? `Apri task: ${task.titolo}` : 'Apri task'}
+          className="inline-flex items-center gap-1 rounded-md border border-[#d3e0f3] bg-[#e6eef8] px-1.5 py-0.5 align-baseline font-mono text-[11px] font-bold text-[#0150a0] hover:bg-[#d9e7f7] hover:underline transition-colors"
+        >
+          <Link2 size={11} />
+          {task.codice}
+        </button>
+      )
+    })
   }
 
   if (loading || !ticketData) {
@@ -1062,8 +927,10 @@ const removeSubSubTask = async (
                   </span>
                 </div>
 
-                <div className={`${ui.card} overflow-hidden flex flex-col h-[650px] min-h-0`}>
-                  <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-8 text-[14px] leading-relaxed text-gray-700 space-y-5 bg-gray-50">
+                <div className="flex flex-1 flex-col min-h-0">
+                  <div
+                    ref={storiaScrollRef}
+                    className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-8 text-[14px] leading-relaxed text-gray-700 space-y-5 bg-gray-50">
                     {(() => {
                       const grouped = groupLogsByMonth(ticketData.storia_ticket || [])
                       const sortedKeys = Object.keys(grouped).sort()
@@ -1124,7 +991,7 @@ const removeSubSubTask = async (
 
                                     {/* TESTO */}
                                     <div className="flex-1 text-sm text-gray-700 whitespace-pre-wrap">
-                                      {bodyText}
+                                      {renderTestoConTask(bodyText)}
                                     </div>
 
                                     <button
@@ -1148,6 +1015,7 @@ const removeSubSubTask = async (
   
                     {/* TEXTAREA */}
                     <textarea
+                      ref={notaRef}
                       value={newLogNote}
                       onChange={(e) => setNewLogNote(e.target.value)}
                       placeholder="Aggiungi nota..."
@@ -1207,6 +1075,24 @@ const removeSubSubTask = async (
 
 
 
+  {/* COLLEGA TASK */}
+  {codiciTask.length > 0 && (
+    <select
+      value=""
+      onChange={(e) => inserisciRiferimentoTask(e.target.value)}
+      className={`${ui.select} py-2 text-xs`}
+      title="Inserisce [ID TASK] nella nota"
+    >
+      <option value="">+ Collega task</option>
+      {codiciTask.map((t) => (
+        <option key={t.codice} value={t.codice}>
+          {t.codice}
+          {t.titolo ? ` — ${t.titolo}` : ''}
+        </option>
+      ))}
+    </select>
+  )}
+
   {/* BUTTON */}
   <button
     onClick={addLogNote}
@@ -1222,226 +1108,18 @@ const removeSubSubTask = async (
             )}
 
 
-<div className="mb-6 overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
-  <button
-    type="button"
-    onClick={() => toggleSection('task')}
-    className="w-full flex items-center justify-between px-6 py-5 bg-[#f8fbff] hover:bg-[#eef6ff] "
-  >
-    <div>
-      <h3 className="text-sm font-black uppercase tracking-widest text-[#0150a0]">
-        Task
-      </h3>
-      <p className="text-xs text-gray-400">
-        {getTasks().length} task
-      </p>
-    </div>
-
-    {openSections.task ? <ChevronUp /> : <ChevronDown />}
-  </button>
-
-  {openSections.task && (
-    <div className="p-3 space-y-2">
-    <div className="p-3 space-y-2">
-
-      
-
-      {getTasks().map((task) => {
-        const isOpen = openTaskIds[task.id] ?? false
-        const subTasks = task.sottoTask || []
-        const completed = subTasks.filter(s => s.completato).length
-        const progress = subTasks.length ? (completed / subTasks.length) * 100 : 0
-
-        return (
-          <div
-  key={task.id}
-  className="relative rounded-2xl border border-gray-300 bg-white overflow-hidden shadow-sm hover:border-gray-400 transition-all"
->
-  <div
-    className={`absolute bottom-0 left-0 h-[4px] rounded-r-full transition-all duration-500 ${
-      progress === 100
-        ? 'bg-emerald-500'
-        : progress >= 50
-          ? 'bg-yellow-500'
-          : progress > 0
-            ? 'bg-red-500'
-            : 'bg-gray-200'
-    }`}
-    style={{ width: `${progress}%` }}
-  />
-  {/* TASK HEADER */}
-  <div className="flex items-center gap-3 p-4 bg-gray-50">
-    <button
-      type="button"
-      onClick={() =>
-        setOpenTaskIds((prev) => ({
-          ...prev,
-          [task.id]: !prev[task.id],
-        }))
-      }
-      className="flex h-9 w-9 items-center justify-center rounded-xl border border-gray-200 bg-white text-gray-500 hover:text-[#0150a0] hover:border-[#0150a0]/40 transition-all"
-    >
-      {isOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
-    </button>
-
-    <input
-      type="checkbox"
-      checked={task.completato}
-      onChange={(e) => updateTask(task.id, { completato: e.target.checked })}
-      className="h-4 w-4 accent-[#0150a0]"
-    />
-
-    <input
-      value={task.titolo}
-      onChange={(e) => updateTask(task.id, { titolo: e.target.value })}
-      className={`flex-1 rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-semibold outline-none focus:border-[#0150a0]/40 focus:ring-2 focus:ring-[#0150a0]/20 ${
-        task.completato ? 'line-through text-gray-400' : 'text-gray-800'
-      }`}
-      placeholder="Titolo task"
-    />
-
-    <div className="rounded-full border border-gray-200 bg-white px-3 py-1 text-[10px] font-black uppercase tracking-widest text-gray-400">
-      {completed}/{subTasks.length}
-    </div>
-
-    <button
-      type="button"
-      onClick={() => removeTask(task.id)}
-      className="flex h-9 w-9 items-center justify-center rounded-xl text-red-400 hover:bg-red-50 hover:text-red-600 transition-all"
-    >
-      <Trash2 size={15} />
-    </button>
-  </div>
-
-  
-
-  {/* SUBTASK */}
-  {isOpen && (
-    <div className="border-t border-gray-200 bg-white p-4 space-y-3">
-      {subTasks.map((sub) => {
-  const subSubTasks = Array.isArray(sub.sottoSottoTask)
-    ? sub.sottoSottoTask
-    : []
-
-  return (
-    <div key={sub.id} className="space-y-2">
-      <div className="flex items-center gap-3 rounded-xl bg-gray-50 px-3 py-2">
-        <input
-          type="checkbox"
-          checked={sub.completato}
-          onChange={(e) =>
-            updateSubTask(task.id, sub.id, {
-              completato: e.target.checked,
-            })
-          }
-          className="h-3.5 w-3.5 accent-[#0150a0]"
-        />
-
-        <input
-          value={sub.titolo}
-          onChange={(e) =>
-            updateSubTask(task.id, sub.id, {
-              titolo: e.target.value,
-            })
-          }
-          className={`flex-1 rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm outline-none focus:border-[#0150a0]/40 focus:ring-2 focus:ring-[#0150a0]/20 ${
-            sub.completato ? 'line-through text-gray-400' : 'text-gray-700'
-          }`}
-          placeholder="Sotto-task"
-        />
-
-        <button
-          type="button"
-          onClick={() => addSubSubTask(task.id, sub.id)}
-          className="flex h-8 w-8 items-center justify-center rounded-lg text-[#0150a0] hover:bg-blue-50 transition-all"
-          title="Aggiungi sotto-task di 3° livello"
-        >
-          <Plus size={13} />
-        </button>
-
-        <button
-          type="button"
-          onClick={() => removeSubTask(task.id, sub.id)}
-          className="flex h-8 w-8 items-center justify-center rounded-lg text-red-300 hover:bg-red-50 hover:text-red-500 transition-all"
-        >
-          <Trash2 size={13} />
-        </button>
-      </div>
-
-      {subSubTasks.length > 0 && (
-        <div className="ml-8 space-y-2 border-l border-gray-200 pl-4">
-          {subSubTasks.map((subSub) => (
-            <div
-              key={subSub.id}
-              className="flex items-center gap-3 rounded-xl bg-white border border-gray-100 px-3 py-2"
-            >
-              <input
-                type="checkbox"
-                checked={subSub.completato}
-                onChange={(e) =>
-                  updateSubSubTask(task.id, sub.id, subSub.id, {
-                    completato: e.target.checked,
-                  })
-                }
-                className="h-3.5 w-3.5 accent-[#0150a0]"
-              />
-
-              <input
-                value={subSub.titolo}
-                onChange={(e) =>
-                  updateSubSubTask(task.id, sub.id, subSub.id, {
-                    titolo: e.target.value,
-                  })
-                }
-                className={`flex-1 rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm outline-none focus:border-[#0150a0]/40 focus:ring-2 focus:ring-[#0150a0]/20 ${
-                  subSub.completato
-                    ? 'line-through text-gray-400'
-                    : 'text-gray-700'
-                }`}
-                placeholder="Sotto-task livello 3"
-              />
-
-              <button
-                type="button"
-                onClick={() => removeSubSubTask(task.id, sub.id, subSub.id)}
-                className="flex h-8 w-8 items-center justify-center rounded-lg text-red-300 hover:bg-red-50 hover:text-red-500 transition-all"
-              >
-                <Trash2 size={13} />
-              </button>
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
-  )
-})}
-
-      {subTasks.length < 6 && (
-        <button
-          type="button"
-          onClick={() => addSubTask(task.id)}
-          className="inline-flex items-center gap-2 rounded-xl border border-[#d9e7f7] bg-[#f8fbff] px-4 py-2 text-[10px] font-black uppercase tracking-widest text-[#0150a0] hover:bg-[#eef6ff] transition-all"
-        >
-          <Plus size={12} />
-          Sotto-task
-        </button>
-      )}
-    </div>
-  )}
-</div>
-        )
-      })}
-      <div className="flex justify-end">
-        <button
-          onClick={addTask}
-          className="bg-[#0150a0] text-[#ffffff] px-4 py-2 rounded-xl text-xs font-bold"
-        >
-          + Task
-        </button>
-      </div>
-    </div>
-  </div>
-)}</div>
+<TicketTasks
+              ticketId={String(id)}
+              ticketData={ticketData}
+              onUpdate={handleUpdate}
+              isEsselunga={isEsselunga}
+              applicativiOptions={applicativiOptions}
+              clienti={clienti}
+              colleghi={colleghi}
+              open={openSections.task}
+              onToggle={() => toggleSection('task')}
+              focusRequest={taskFocus}
+            />
 
             {openSections.noteTecniche && (
               <div className={`${ui.card} overflow-hidden flex flex-col h-[400px]`}>
