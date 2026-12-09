@@ -34,6 +34,7 @@ type DatePreset =
   | "currentWeek"
   | "lastWeek"
   | "last15"
+  | "last30"
   | "currentMonth"
   | "lastMonth"
   | "last90";
@@ -42,10 +43,14 @@ const DATE_PRESETS: { value: DatePreset; label: string }[] = [
   { value: "currentWeek", label: "Settimana in corso" },
   { value: "lastWeek", label: "Ultima settimana" },
   { value: "last15", label: "Ultimi 15 Giorni" },
+  { value: "last30", label: "Ultimi 30 giorni" },
   { value: "currentMonth", label: "Mese in corso" },
   { value: "lastMonth", label: "Ultimo mese" },
   { value: "last90", label: "Ultimi 90 giorni" },
 ];
+// Periodo applicato all'apertura della pagina e dal pulsante Reset
+const DEFAULT_DATE_PRESET: DatePreset = "last30";
+
 type FilterToOmit = "risorsa" | "cliente" | "tipo" | "tag" | null;
 
 type TimesheetEvent = {
@@ -191,6 +196,11 @@ function getPresetRange(preset: DatePreset): { from: string; to: string } {
       const end = new Date(today.getFullYear(), today.getMonth(), 0);
       return { from: toDateKey(start), to: toDateKey(end) };
     }
+    case "last30": {
+      const start = new Date(today);
+      start.setDate(today.getDate() - 29);
+      return { from: toDateKey(start), to: toDateKey(today) };
+    }
     case "last90": {
       const start = new Date(today);
       start.setDate(today.getDate() - 89);
@@ -266,8 +276,12 @@ export default function ReportBuilderPage() {
   const [risorsaFilter, setRisorsaFilter] = useState("Tutte");
   const [clienteFilter, setClienteFilter] = useState("Tutti");
   const [tipoFilter, setTipoFilter] = useState("Tutte");
-  const [dateFrom, setDateFrom] = useState("");
-  const [dateTo, setDateTo] = useState("");
+  const [dateFrom, setDateFrom] = useState(
+    () => getPresetRange(DEFAULT_DATE_PRESET).from
+  );
+  const [dateTo, setDateTo] = useState(
+    () => getPresetRange(DEFAULT_DATE_PRESET).to
+  );
   const [search, setSearch] = useState("");
 
   const [chartTitle, setChartTitle] = useState("Nuovo grafico");
@@ -281,6 +295,38 @@ export default function ReportBuilderPage() {
     void loadCharts();
   }, []);
 
+  // Supabase restituisce al massimo 1000 righe per richiesta: legge tutte le pagine
+  async function fetchAllTimesheetEvents(): Promise<{
+    data: TimesheetEvent[];
+    error: { message: string } | null;
+  }> {
+    const PAGE_SIZE = 1000;
+    const all: TimesheetEvent[] = [];
+    let from = 0;
+
+    while (true) {
+      const { data, error } = await supabase
+        .from("timesheet_events")
+        .select("*")
+        .order("data_inizio", { ascending: false })
+        .order("id_attivita", { ascending: true })
+        .range(from, from + PAGE_SIZE - 1);
+
+      if (error) return { data: [], error };
+
+      const page = (data || []) as TimesheetEvent[];
+
+      // Continua finché arriva una pagina vuota: funziona anche se il limite
+      // "Max rows" di Supabase è inferiore a PAGE_SIZE
+      if (page.length === 0) break;
+
+      all.push(...page);
+      from += page.length;
+    }
+
+    return { data: all, error: null };
+  }
+
   async function loadData() {
     setLoading(true);
 
@@ -288,10 +334,7 @@ export default function ReportBuilderPage() {
 
     // Clienti letti dalla stessa tabella usata dalla pagina Clienti
     const [eventsRes, clientiRes] = await Promise.all([
-      supabase
-        .from("timesheet_events")
-        .select("*")
-        .order("data_inizio", { ascending: false }),
+      fetchAllTimesheetEvents(),
       supabase.from("clienti").select("id,nome").order("nome"),
     ]);
 
@@ -751,8 +794,9 @@ export default function ReportBuilderPage() {
               setClienteFilter("Tutti");
               setTipoFilter("Tutte");
               setTagFilter("Tutti");
-              setDateFrom("");
-              setDateTo("");
+              const defaultRange = getPresetRange(DEFAULT_DATE_PRESET);
+              setDateFrom(defaultRange.from);
+              setDateTo(defaultRange.to);
               setSearch("");
             }}
           >
