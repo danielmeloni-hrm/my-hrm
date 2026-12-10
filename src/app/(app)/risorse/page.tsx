@@ -295,7 +295,7 @@ export default function RisorsePage() {
             <select
               value={filtroCliente}
               onChange={(e) => setFiltroCliente(e.target.value)}
-              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-semibold text-slate-700 outline-none focus:border-[#0150a0] sm:w-64"
+              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-semibold text-slate-700 outline-none focus:border-[var(--ui-link)] sm:w-64"
             >
               <option value="">Tutti i clienti (riepilogo)</option>
               {clienti.map((cliente) => (
@@ -370,7 +370,7 @@ export default function RisorsePage() {
                       {stepsAttivi.map((step) => (
                         <th
                           key={step.id}
-                          className="px-2 py-3 text-center text-[10px] font-bold text-gray-500"
+                          className="px-2 py-3 text-center text-[11px] font-bold text-gray-500"
                         >
                           <span className="mx-auto block max-w-[110px] leading-tight">
                             {step.nome_step}
@@ -472,7 +472,7 @@ export default function RisorsePage() {
                     </div>
 
                     {profilo.ruolo && (
-                      <span className="rounded-lg bg-slate-100 px-2 py-1 text-[10px] font-black uppercase tracking-tight text-slate-500">
+                      <span className="rounded-lg bg-slate-100 px-2 py-1 text-[11px] font-black uppercase tracking-tight text-slate-500">
                         {profilo.ruolo}
                       </span>
                     )}

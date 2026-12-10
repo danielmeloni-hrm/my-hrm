@@ -115,7 +115,7 @@ export default function GoogleOnlyCalendar() {
 
   if (!enabled) {
     return (
-      <AppPage title="Rilasci Change" icon={<CalendarIcon size={22} />} maxWidth="full">
+      <AppPage title="Calendario rilasci CHG" icon={<CalendarIcon size={22} />} maxWidth="full">
         <AppCard className="flex min-h-[400px] items-center justify-center">
           <span className="animate-pulse text-sm font-black uppercase tracking-widest text-slate-300">
             Caricamento...
@@ -127,7 +127,7 @@ export default function GoogleOnlyCalendar() {
 
   return (
     <AppPage
-      title="Rilasci Change"
+      title="Calendario rilasci CHG"
       subtitle={currentDate.toLocaleDateString('it-IT', { month: 'long', year: 'numeric' })}
       icon={<CalendarIcon size={22} />}
       maxWidth="full"
@@ -135,16 +135,16 @@ export default function GoogleOnlyCalendar() {
         <>
           <div className="flex items-center gap-2 rounded-full border border-red-100 bg-red-50 px-3 py-1.5">
             <span className="h-2 w-2 animate-pulse rounded-full bg-red-500"></span>
-            <span className="text-[10px] font-black uppercase text-red-600">PROD: {stats.prod}</span>
+            <span className="text-[11px] font-black uppercase text-red-600">PROD: {stats.prod}</span>
           </div>
           <div className="flex items-center gap-2 rounded-full border border-purple-100 bg-purple-50 px-3 py-1.5">
             <span className="h-2 w-2 rounded-full bg-purple-500"></span>
-            <span className="text-[10px] font-black uppercase text-purple-600">COLLAUDO: {stats.coll}</span>
+            <span className="text-[11px] font-black uppercase text-purple-600">COLLAUDO: {stats.coll}</span>
           </div>
 
           <div className="flex rounded-xl bg-slate-100 p-1">
-            <button onClick={() => setViewMode('week')} className={`rounded-lg px-5 py-2.5 text-[10px] font-black uppercase transition-all ${viewMode === 'week' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}>Settimana</button>
-            <button onClick={() => setViewMode('month')} className={`rounded-lg px-5 py-2.5 text-[10px] font-black uppercase transition-all ${viewMode === 'month' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}>Mese</button>
+            <button onClick={() => setViewMode('week')} className={`rounded-lg px-5 py-2.5 text-[11px] font-black uppercase transition-all ${viewMode === 'week' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}>Settimana</button>
+            <button onClick={() => setViewMode('month')} className={`rounded-lg px-5 py-2.5 text-[11px] font-black uppercase transition-all ${viewMode === 'month' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}>Mese</button>
           </div>
 
           <div className="flex gap-2">
@@ -177,7 +177,7 @@ export default function GoogleOnlyCalendar() {
                     } ${!isCurrentMonth ? 'opacity-30 grayscale-[0.8] bg-gray-50/50' : ''}`}
                   >
                     <div className="flex flex-col mb-4">
-                      <span className="text-[9px] font-black text-gray-300 uppercase italic">{day.toLocaleDateString('it-IT', { weekday: 'short' })}</span>
+                      <span className="text-[11px] font-black text-gray-300 uppercase italic">{day.toLocaleDateString('it-IT', { weekday: 'short' })}</span>
                       <span className={`text-2xl font-black ${isToday ? 'text-blue-600' : 'text-black'}`}>{day.getDate()}</span>
                     </div>
                     <div className="space-y-2">
@@ -226,15 +226,15 @@ export default function GoogleOnlyCalendar() {
                 {getReleasesForDate(selectedDate).map((t, i) => (
                   <div key={i} className="p-6 rounded-[2.2rem] border border-gray-100 bg-[#FDFDFD] shadow-sm hover:border-blue-100 transition-colors">
                     <div className="flex items-center justify-between mb-4">
-                      <span className={`text-[9px] font-black px-3 py-1 rounded-full uppercase ${t.type === 'PROD' ? 'bg-red-100 text-red-600' : 'bg-purple-100 text-purple-600'}`}>
+                      <span className={`text-[11px] font-black px-3 py-1 rounded-full uppercase ${t.type === 'PROD' ? 'bg-red-100 text-red-600' : 'bg-purple-100 text-purple-600'}`}>
                         {t.type || 'EVENTO'}
                       </span>
-                      <span className="text-[9px] font-black text-blue-500 flex items-center gap-1 bg-blue-50 px-2 py-1 rounded-md">
+                      <span className="text-[11px] font-black text-blue-500 flex items-center gap-1 bg-blue-50 px-2 py-1 rounded-md">
                         GOOGLE
                       </span>
                     </div>
                     
-                    <h4 className="text-[10px] font-black text-gray-400 uppercase mb-2">Titolo:</h4>
+                    <h4 className="text-[11px] font-black text-gray-400 uppercase mb-2">Titolo:</h4>
                     <p className="text-[20px] font-black text-black leading-tight italic uppercase">
                       {t.titolo || t.summary}
                     </p>
@@ -243,7 +243,7 @@ export default function GoogleOnlyCalendar() {
                        <div className="w-10 h-10 rounded-full bg-blue-50 flex items-center justify-center text-blue-500 shadow-inner">
                           <Info size={16} />
                        </div>
-                       <p className="text-[10px] font-black text-gray-400 uppercase leading-none">
+                       <p className="text-[11px] font-black text-gray-400 uppercase leading-none">
                          Sync: Esselunga <br/><span className="text-blue-600">Calendario Esterno</span>
                        </p>
                     </div>

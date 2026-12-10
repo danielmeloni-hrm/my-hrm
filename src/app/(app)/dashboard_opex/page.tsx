@@ -148,7 +148,7 @@ const columnIdToStatus: Record<string, string> = {
 };
 
 const ui = {
-  label: "text-[10px] font-black uppercase tracking-widest text-gray-400",
+  label: "text-[11px] font-black uppercase tracking-widest text-gray-400",
 };
 
 const zoomStyles = {
@@ -234,7 +234,7 @@ function DroppableColumn({
       ref={setNodeRef}
       className={cn(
         `flex-1 space-y-3 min-h-[620px] p-2.5 rounded-2xl ${bgColorClass} bg-opacity-30 border border-white/50 transition-all duration-200`,
-        isOver && "ring-4 ring-[#0150a0]/10 bg-white/50 scale-[1.01]"
+        isOver && "ring-4 ring-[var(--focus-ring)]/10 bg-white/50 scale-[1.01]"
       )}
     >
       {children}
@@ -623,8 +623,8 @@ export default function SprintBoardRefactor() {
   if (!isMounted) {
     return (
       <AppPage
-        title="Opex Board"
-        subtitle="Caricamento board operativo"
+        title="Opex"
+        subtitle="Caricamento della board…"
         icon={<LayoutDashboard size={22} />}
         maxWidth="full"
       >
@@ -639,8 +639,8 @@ export default function SprintBoardRefactor() {
 
   return (
     <AppPage
-      title="Opex Board"
-      subtitle="Aggiornamento realtime attivo"
+      title="Opex"
+      subtitle="Le schede si aggiornano da sole quando cambiano."
       icon={<LayoutDashboard size={22} />}
       maxWidth="full"
       actions={
@@ -649,7 +649,7 @@ export default function SprintBoardRefactor() {
             type="button"
             variant={filterOnlyExpired ? "danger" : "secondary"}
             onClick={() => setFilterOnlyExpired(!filterOnlyExpired)}
-            className="gap-2 text-[10px] font-black uppercase"
+            className="gap-2 text-[11px] font-black uppercase"
           >
             <Activity
               size={12}
@@ -662,7 +662,7 @@ export default function SprintBoardRefactor() {
             type="button"
             variant={filterMe ? "primary" : "secondary"}
             onClick={() => setFilterMe(!filterMe)}
-            className="gap-2 text-[10px] font-black uppercase"
+            className="gap-2 text-[11px] font-black uppercase"
           >
             {filterMe ? <User size={12} /> : <Users size={12} />}
             {filterMe ? "Miei Task" : "Tutti i Task"}
@@ -692,7 +692,7 @@ export default function SprintBoardRefactor() {
                   placeholder="Cerca titolo, TAG o cliente..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full pl-12 pr-4 py-3.5 bg-gray-50 rounded-xl text-sm font-bold outline-none border border-transparent focus:border-[#0150a0]/30 focus:bg-white transition-all"
+                  className="w-full pl-12 pr-4 py-3.5 bg-gray-50 rounded-xl text-sm font-bold outline-none border border-transparent focus:border-[var(--ui-link)]/30 focus:bg-white transition-all"
                 />
               </div>
 
@@ -715,7 +715,7 @@ export default function SprintBoardRefactor() {
                     <button
                       key={s}
                       onClick={() => setSelectedSprint(s)}
-                      className={`px-5 py-2.5 rounded-lg text-[10px] font-black uppercase transition-all ${
+                      className={`px-5 py-2.5 rounded-lg text-[11px] font-black uppercase transition-all ${
                         selectedSprint === s
                           ? "bg-white text-gray-900 shadow-sm"
                           : "text-gray-500 hover:text-gray-700"
@@ -729,7 +729,7 @@ export default function SprintBoardRefactor() {
                 <div className="flex bg-gray-100 p-1 rounded-xl">
                   <button
                     onClick={() => setSortMode("priorita")}
-                    className={`px-4 py-2.5 rounded-lg text-[10px] font-black uppercase transition-all ${
+                    className={`px-4 py-2.5 rounded-lg text-[11px] font-black uppercase transition-all ${
                       sortMode === "priorita"
                         ? "bg-white text-gray-900 shadow-sm"
                         : "text-gray-500 hover:text-gray-700"
@@ -739,7 +739,7 @@ export default function SprintBoardRefactor() {
                   </button>
                   <button
                     onClick={() => setSortMode("n_tag")}
-                    className={`px-4 py-2.5 rounded-lg text-[10px] font-black uppercase transition-all ${
+                    className={`px-4 py-2.5 rounded-lg text-[11px] font-black uppercase transition-all ${
                       sortMode === "n_tag"
                         ? "bg-white text-gray-900 shadow-sm"
                         : "text-gray-500 hover:text-gray-700"
@@ -760,7 +760,8 @@ export default function SprintBoardRefactor() {
           onDragCancel={handleDragCancel}
           onDragEnd={handleDragEnd}
         >
-          <div className="flex gap-6 overflow-x-auto pb-10 custom-scrollbar">
+          <p className="ui-board-hint mb-3">Scorri in orizzontale per vedere le altre colonne. Con la tastiera: porta il focus sulla board e usa le frecce.</p>
+          <div className="ui-board gap-4 pb-10" tabIndex={0} aria-label="Colonne della board Opex">
             {allBoardColumns.map((col) => {
               if (visibleColumns[col.id] === false) return null;
 
@@ -770,7 +771,7 @@ export default function SprintBoardRefactor() {
                 <div
                   key={col.id}
                   style={{ width: `${currentStyles.colWidth}px` }}
-                  className="flex-shrink-0 flex flex-col gap-4"
+                  className="flex-shrink-0 flex flex-col gap-4 rounded-[var(--radius-md)] bg-[var(--ui-sunken)] p-4 min-h-[320px]"
                 >
                   <div className="px-1">
                     <AppCard
@@ -789,7 +790,7 @@ export default function SprintBoardRefactor() {
                       </div>
 
                       <span
-                        className={`text-[10px] font-black px-2.5 py-1 rounded-lg bg-white/90 shadow-sm ${col.textColorClass}`}
+                        className={`text-[11px] font-black px-2.5 py-1 rounded-lg bg-white/90 shadow-sm ${col.textColorClass}`}
                       >
                         {columnTickets.length}
                       </span>
@@ -860,7 +861,7 @@ export default function SprintBoardRefactor() {
                 <h2 className="text-xl font-black uppercase tracking-tighter">
                   Impostazioni Board
                 </h2>
-                <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">
+                <p className="text-[11px] font-bold text-gray-400 uppercase tracking-widest">
                   Personalizza la tua vista
                 </p>
               </div>
@@ -876,7 +877,7 @@ export default function SprintBoardRefactor() {
             </div>
 
             <div className="space-y-3 overflow-y-auto max-h-[calc(100vh-150px)] pr-2">
-              <p className="text-[10px] font-black text-gray-400 uppercase tracking-[0.2em] mb-4">
+              <p className="text-[11px] font-black text-gray-400 uppercase tracking-[0.2em] mb-4">
                 Visibilità Colonne
               </p>
 
@@ -904,7 +905,7 @@ export default function SprintBoardRefactor() {
 
                   <div
                     className={`w-10 h-5 rounded-full relative transition-colors ${
-                      visibleColumns[col.id] !== false ? "bg-[#0150a0]" : "bg-gray-300"
+                      visibleColumns[col.id] !== false ? "bg-[var(--cobalt-500)]" : "bg-gray-300"
                     }`}
                   >
                     <div

@@ -50,7 +50,7 @@ const handleLogin = async (e: React.FormEvent) => {
       {/* SFONDO */}
      <div className="absolute inset-0 overflow-hidden z-0">
         {/* gradient base */}
-        <div className="absolute inset-0 bg-gradient-to-br from-[#0150a0] via-[#1b66b3] to-[#0b3e7a]" />
+        <div className="absolute inset-0 bg-gradient-to-br from-[var(--ui-link)] via-[#1b66b3] to-[#0b3e7a]" />
 
         {/* luce morbida */}
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_25%_15%,rgba(255,255,255,0.18),transparent_45%)]" />
@@ -100,7 +100,7 @@ const handleLogin = async (e: React.FormEvent) => {
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="w-full pl-10 pr-4 py-2 border rounded-xl outline-none focus:ring-2 focus:ring-[#0150a0] text-black"
+                className="w-full pl-10 pr-4 py-2 border rounded-xl outline-none focus:ring-2 focus:ring-[var(--focus-ring)] text-black"
                 placeholder="m.rossi@azienda.it"
                 autoComplete="email"
               />
@@ -117,7 +117,7 @@ const handleLogin = async (e: React.FormEvent) => {
               type={showPassword ? 'text' : 'password'}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="w-full pl-10 pr-12 py-2 border rounded-xl outline-none focus:ring-2 focus:ring-[#0150a0] text-black"
+              className="w-full pl-10 pr-12 py-2 border rounded-xl outline-none focus:ring-2 focus:ring-[var(--focus-ring)] text-black"
               placeholder="••••••••"
               autoComplete="current-password"
             />
@@ -136,13 +136,13 @@ const handleLogin = async (e: React.FormEvent) => {
           <button
             type="submit"
             disabled={loading}
-            className="w-full bg-[#0150a0] text-[#ffffff] py-3 rounded-xl font-bold hover:bg-[#013d7a] transition flex items-center justify-center gap-2 disabled:opacity-60"
+            className="w-full bg-[var(--cobalt-500)] text-[var(--paper-100)] py-3 rounded-xl font-bold hover:bg-[var(--cobalt-600)] transition flex items-center justify-center gap-2 disabled:opacity-60"
           >
             {loading ? 'Accesso in corso...' : 'Entra'} <ArrowRight size={18} />
           </button>
           <p className="mt-6 text-center text-sm text-gray-500">
             Non hai un account?{' '}
-            <Link href="/register" className="text-[#0150a0] font-bold hover:underline">
+            <Link href="/register" className="text-[var(--ui-link)] font-bold hover:underline">
               Registrati ora
             </Link>
           </p>

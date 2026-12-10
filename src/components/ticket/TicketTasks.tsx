@@ -17,6 +17,8 @@ import {
 } from 'lucide-react'
 import ModalPortal from '@/components/ui/ModalPortal'
 import { PLACE_LIST, TOOL_LIST } from '@/components/parametri_ticket/attivita'
+import { alertDialog, confirmDialog } from '@/lib/dialogs'
+import { toast } from '@/lib/toast'
 
 /* ------------------------------------------------------------------ */
 /* Tipi                                                                */
@@ -105,7 +107,7 @@ const STATO_META: Record<StatoCella, { label: string; cella: string; badge: stri
   },
   completato: {
     label: 'Completato',
-    cella: 'bg-emerald-500 text-[#ffffff] border-emerald-500 hover:bg-emerald-600',
+    cella: 'bg-emerald-500 text-[var(--paper-100)] border-emerald-500 hover:bg-emerald-600',
     badge: 'bg-emerald-100 text-emerald-700 border-emerald-300',
   },
   in_attesa: {
@@ -346,9 +348,9 @@ function TabellaStati({
       <div className="overflow-x-auto rounded-xl border border-gray-200">
         <table className="w-full border-collapse text-xs">
           <thead>
-            <tr className="bg-[#f8fbff]">
+            <tr className="bg-[color-mix(in_srgb,var(--ui-link)_10%,transparent)]">
               {mostraApplicativo && (
-                <th className="sticky left-0 z-[1] bg-[#f8fbff] border-b border-r border-gray-200 px-3 py-2 text-left text-[9px] font-black uppercase tracking-widest text-[#7a93b2]">
+                <th className="sticky left-0 z-[1] bg-[color-mix(in_srgb,var(--ui-link)_10%,transparent)] border-b border-r border-gray-200 px-3 py-2 text-left text-[11px] font-black uppercase tracking-widest text-[#7a93b2]">
                   Applicativo
                 </th>
               )}
@@ -359,11 +361,11 @@ function TabellaStati({
                     key={`${c.tool}|${c.ambiente}`}
                     className="border-b border-gray-200 px-3 py-2 text-center whitespace-nowrap"
                   >
-                    <div className="text-[10px] font-black uppercase tracking-wider text-[#0150a0]">
+                    <div className="text-[11px] font-black uppercase tracking-wider text-[var(--ui-link)]">
                       {h.principale}
                     </div>
                     {h.secondaria && (
-                      <div className="text-[9px] font-bold uppercase tracking-wider text-gray-400">
+                      <div className="text-[11px] font-bold uppercase tracking-wider text-gray-400">
                         {h.secondaria}
                       </div>
                     )}
@@ -376,7 +378,7 @@ function TabellaStati({
             {righe.map((r) => (
               <tr key={r.applicativo || '—'} className="border-b border-gray-100 last:border-b-0">
                 {mostraApplicativo && (
-                  <td className="sticky left-0 z-[1] bg-white border-r border-gray-200 px-3 py-2 text-[10px] font-black uppercase tracking-wider text-gray-600 whitespace-nowrap">
+                  <td className="sticky left-0 z-[1] bg-white border-r border-gray-200 px-3 py-2 text-[11px] font-black uppercase tracking-wider text-gray-600 whitespace-nowrap">
                     {r.applicativo || '—'}
                   </td>
                 )}
@@ -395,7 +397,7 @@ function TabellaStati({
                           setMenuAperto(menuAperto === chiave ? null : chiave)
                         }}
                         title="Clic: stato successivo · Tasto destro: scegli stato"
-                        className={`w-full min-w-[104px] rounded-lg border px-2 py-1.5 text-[10px] font-black uppercase tracking-wider transition-all ${meta.cella}`}
+                        className={`w-full min-w-[104px] rounded-lg border px-2 py-1.5 text-[11px] font-black uppercase tracking-wider transition-all ${meta.cella}`}
                       >
                         {meta.label}
                       </button>
@@ -421,7 +423,7 @@ function TabellaStati({
                                   className={`h-2.5 w-2.5 rounded-full border ${STATO_META[s].badge}`}
                                 />
                                 {STATO_META[s].label}
-                                {s === stato && <Check size={11} className="ml-auto text-[#0150a0]" />}
+                                {s === stato && <Check size={11} className="ml-auto text-[var(--ui-link)]" />}
                               </button>
                             ))}
                           </div>
@@ -436,7 +438,7 @@ function TabellaStati({
         </table>
       </div>
 
-      <div className="flex flex-wrap items-center gap-3 text-[9px] font-bold uppercase tracking-widest text-gray-400">
+      <div className="flex flex-wrap items-center gap-3 text-[11px] font-bold uppercase tracking-widest text-gray-400">
         {STATI.map((s) => (
           <span key={s} className="inline-flex items-center gap-1">
             <span className={`h-2.5 w-2.5 rounded-sm border ${STATO_META[s].badge}`} />
@@ -583,9 +585,12 @@ export default function TicketTasks({
   }
 
   const eliminaDaPopup = async (taskId: string) => {
-    const conferma = window.confirm(
-      'Eliminare questo task? Questa azione non può essere annullata.'
-    )
+    const conferma = await confirmDialog({
+      title: 'Eliminare questo task?',
+      message: 'Il task sparirà dal ticket. L’operazione non si può annullare.',
+      confirmLabel: 'Elimina task',
+      tone: 'danger',
+    })
     if (!conferma) return
 
     await salvaTasks(tasks.filter((t) => t.id !== taskId))
@@ -624,10 +629,10 @@ export default function TicketTasks({
       <button
         type="button"
         onClick={onToggle}
-        className="w-full flex items-center justify-between px-6 py-5 bg-[#f8fbff] hover:bg-[#eef6ff]"
+        className="w-full flex items-center justify-between px-6 py-5 bg-[color-mix(in_srgb,var(--ui-link)_10%,transparent)] hover:bg-[#eef6ff]"
       >
         <div className="text-left">
-          <h3 className="text-sm font-black uppercase tracking-widest text-[#0150a0]">Task</h3>
+          <h3 className="text-sm font-black uppercase tracking-widest text-[var(--ui-link)]">Task</h3>
           <p className="text-xs text-gray-400">
             {tasks.length === 0 ? 'Nessun task' : `${completati}/${tasks.length} completati`}
           </p>
@@ -670,7 +675,7 @@ export default function TicketTasks({
                 }
                 className={`relative scroll-mt-24 rounded-2xl border bg-white overflow-hidden shadow-sm transition-all duration-300 ${
                   inEvidenza
-                    ? 'border-[#0150a0] ring-1 ring-[#0150a0]'
+                    ? 'border-[var(--ui-link)] ring-1 ring-[var(--focus-ring)]'
                     : 'border-gray-300 hover:border-gray-400'
                 }`}
               >
@@ -704,7 +709,7 @@ export default function TicketTasks({
                     }
                     className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 transition-all ${
                       completato
-                        ? 'bg-emerald-500 border-emerald-500 text-[#ffffff]'
+                        ? 'bg-emerald-500 border-emerald-500 text-[var(--paper-100)]'
                         : 'border-gray-300 text-transparent'
                     } ${manuale ? 'cursor-pointer hover:border-emerald-400' : 'cursor-default'}`}
                   >
@@ -730,7 +735,7 @@ export default function TicketTasks({
                           <span
                             key={s}
                             title={STATO_META[s].label}
-                            className={`rounded-full border px-2 py-0.5 text-[10px] font-black tracking-wider ${STATO_META[s].badge}`}
+                            className={`rounded-full border px-2 py-0.5 text-[11px] font-black tracking-wider ${STATO_META[s].badge}`}
                           >
                             {s === 'completato' ? `${n.completato}/${n.totale}` : n[s]}
                             <span className="ml-1 hidden font-bold normal-case xl:inline">
@@ -746,7 +751,7 @@ export default function TicketTasks({
                     type="button"
                     onClick={() => copiaCodice(codice)}
                     title="Copia ID task"
-                    className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-gray-200 bg-gray-50 px-2 py-1 font-mono text-[10px] font-bold text-gray-500 hover:border-[#0150a0]/40 hover:text-[#0150a0] transition-all"
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-gray-200 bg-gray-50 px-2 py-1 font-mono text-[11px] font-bold text-gray-500 hover:border-[var(--ui-link)]/40 hover:text-[var(--ui-link)] transition-all"
                   >
                     {codice}
                     {copiato === codice ? (
@@ -760,7 +765,7 @@ export default function TicketTasks({
                     type="button"
                     onClick={() => apriModifica(task)}
                     title="Modifica o elimina"
-                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-gray-400 hover:bg-blue-50 hover:text-[#0150a0] transition-all"
+                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-gray-400 hover:bg-blue-50 hover:text-[var(--ui-link)] transition-all"
                   >
                     <Pencil size={14} />
                   </button>
@@ -778,7 +783,7 @@ export default function TicketTasks({
                 {isOpen && (
                   <div className="space-y-4 border-t border-gray-200 px-4 pb-5 pt-4">
                     <div className="space-y-2">
-                      <span className="flex items-center gap-1 text-[10px] font-black uppercase tracking-widest text-gray-400">
+                      <span className="flex items-center gap-1 text-[11px] font-black uppercase tracking-widest text-gray-400">
                         <StickyNote size={10} /> Note
                       </span>
                       <textarea
@@ -789,7 +794,7 @@ export default function TicketTasks({
                         onBlur={() => salvaNote(task)}
                         rows={3}
                         placeholder="Note sul task..."
-                        className="w-full bg-gray-50 border border-gray-200 rounded-lg px-4 py-3 text-sm text-gray-700 outline-none resize-y transition-all focus:ring-2 focus:ring-[#0150a0]/20 focus:border-[#0150a0]/30"
+                        className="w-full bg-gray-50 border border-gray-200 rounded-lg px-4 py-3 text-sm text-gray-700 outline-none resize-y transition-all focus:ring-2 focus:ring-[var(--focus-ring)]/20 focus:border-[var(--ui-link)]/30"
                       />
                     </div>
 
@@ -810,7 +815,7 @@ export default function TicketTasks({
             <button
               type="button"
               onClick={apriNuovo}
-              className="inline-flex items-center gap-1.5 bg-[#0150a0] text-[#ffffff] px-4 py-2 rounded-xl text-xs font-bold hover:bg-[#013f82] transition-all"
+              className="inline-flex items-center gap-1.5 bg-[var(--cobalt-500)] text-[var(--paper-100)] px-4 py-2 rounded-xl text-xs font-bold hover:bg-[var(--cobalt-600)] transition-all"
             >
               <Plus size={13} />
               Task
@@ -965,7 +970,7 @@ function TaskPopup({
           {/* Header */}
           <div className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-gray-100 bg-white px-8 py-5">
             <div>
-              <h3 className="text-sm font-black uppercase tracking-widest text-[#0150a0]">
+              <h3 className="text-sm font-black uppercase tracking-widest text-[var(--ui-link)]">
                 {isNew ? 'Nuovo task' : 'Modifica task'}
               </h3>
               <span className="font-mono text-[11px] font-bold text-gray-400">
@@ -984,7 +989,7 @@ function TaskPopup({
           <div className="space-y-7 px-8 py-6">
             {/* Titolo */}
             <div className="space-y-2">
-              <label className="text-[10px] font-black uppercase tracking-widest text-gray-400">
+              <label className="text-[11px] font-black uppercase tracking-widest text-gray-400">
                 Titolo
               </label>
               <input
@@ -995,20 +1000,20 @@ function TaskPopup({
                   if (e.key === 'Enter') handleSave()
                 }}
                 placeholder="Cosa bisogna fare?"
-                className="w-full bg-gray-50 border border-gray-200 rounded-lg px-3 py-3 text-sm font-semibold text-gray-800 outline-none transition-all focus:ring-2 focus:ring-[#0150a0]/20 focus:border-[#0150a0]/30"
+                className="w-full bg-gray-50 border border-gray-200 rounded-lg px-3 py-3 text-sm font-semibold text-gray-800 outline-none transition-all focus:ring-2 focus:ring-[var(--focus-ring)]/20 focus:border-[var(--ui-link)]/30"
               />
               {errore && <p className="text-xs font-semibold text-red-500">{errore}</p>}
             </div>
 
             {/* Valori ereditati */}
             <div className="space-y-3">
-              <span className="text-[10px] font-black uppercase tracking-widest text-gray-400">
+              <span className="text-[11px] font-black uppercase tracking-widest text-gray-400">
                 Ereditati dal ticket
               </span>
-              <div className="grid grid-cols-2 gap-x-6 gap-y-3 rounded-xl border border-[#d9e7f7] bg-[#f8fbff] p-4 md:grid-cols-4">
+              <div className="grid grid-cols-2 gap-x-6 gap-y-3 rounded-xl border border-[var(--border)] bg-[color-mix(in_srgb,var(--ui-link)_10%,transparent)] p-4 md:grid-cols-4">
                 {ereditati.map(([label, valore]) => (
                   <div key={label} className="min-w-0">
-                    <div className="text-[9px] font-black uppercase tracking-[0.14em] text-[#7a93b2]">
+                    <div className="text-[11px] font-black uppercase tracking-[0.14em] text-[#7a93b2]">
                       {label}
                     </div>
                     <div className="truncate text-xs font-bold text-gray-700" title={valore}>
@@ -1027,10 +1032,10 @@ function TaskPopup({
 
               return (
                 <div key={dim} className="space-y-3">
-                  <span className="flex items-center gap-1 text-[10px] font-black uppercase tracking-widest text-gray-400">
+                  <span className="flex items-center gap-1 text-[11px] font-black uppercase tracking-widest text-gray-400">
                     <Icona size={10} /> {meta.label}
                     {selezionati.length > 0 && (
-                      <span className="text-[#0150a0]">({selezionati.length})</span>
+                      <span className="text-[var(--ui-link)]">({selezionati.length})</span>
                     )}
                   </span>
                   <div className="flex flex-wrap gap-2">
@@ -1041,10 +1046,10 @@ function TaskPopup({
                           key={valore}
                           type="button"
                           onClick={() => toggleValore(dim, valore)}
-                          className={`px-3 py-1.5 rounded-lg text-[10px] font-bold uppercase border transition-all ${
+                          className={`px-3 py-1.5 rounded-lg text-[11px] font-bold uppercase border transition-all ${
                             attivo
-                              ? 'bg-[#0150a0] text-[#ffffff] border-[#0150a0] shadow-sm'
-                              : 'bg-white text-gray-500 border-gray-200 hover:border-[#0150a0]/40 hover:text-[#0150a0]'
+                              ? 'bg-[var(--cobalt-500)] text-[var(--paper-100)] border-[var(--ui-link)] shadow-sm'
+                              : 'bg-white text-gray-500 border-gray-200 hover:border-[var(--ui-link)]/40 hover:text-[var(--ui-link)]'
                           }`}
                         >
                           {valore}
@@ -1058,7 +1063,7 @@ function TaskPopup({
 
             {/* Note */}
             <div className="space-y-2">
-              <span className="flex items-center gap-1 text-[10px] font-black uppercase tracking-widest text-gray-400">
+              <span className="flex items-center gap-1 text-[11px] font-black uppercase tracking-widest text-gray-400">
                 <StickyNote size={10} /> Note
               </span>
               <textarea
@@ -1066,13 +1071,13 @@ function TaskPopup({
                 onChange={(e) => setBozza((prev) => ({ ...prev, note: e.target.value }))}
                 rows={3}
                 placeholder="Note sul task..."
-                className="w-full bg-gray-50 border border-gray-200 rounded-lg px-4 py-3 text-sm text-gray-700 outline-none resize-y transition-all focus:ring-2 focus:ring-[#0150a0]/20 focus:border-[#0150a0]/30"
+                className="w-full bg-gray-50 border border-gray-200 rounded-lg px-4 py-3 text-sm text-gray-700 outline-none resize-y transition-all focus:ring-2 focus:ring-[var(--focus-ring)]/20 focus:border-[var(--ui-link)]/30"
               />
             </div>
 
             {/* Anteprima tabella */}
             <div className="space-y-3">
-              <span className="text-[10px] font-black uppercase tracking-widest text-gray-400">
+              <span className="text-[11px] font-black uppercase tracking-widest text-gray-400">
                 Tabella stati
               </span>
               <TabellaStati
@@ -1085,7 +1090,7 @@ function TaskPopup({
             {/* Sotto-task della versione precedente */}
             {legacy.length > 0 && (
               <div className="space-y-2">
-                <span className="text-[10px] font-black uppercase tracking-widest text-gray-400">
+                <span className="text-[11px] font-black uppercase tracking-widest text-gray-400">
                   Sotto-task (versione precedente, sola lettura)
                 </span>
                 <ul className="space-y-1 rounded-xl border border-gray-100 bg-gray-50 p-3 text-xs text-gray-600">
@@ -1119,7 +1124,7 @@ function TaskPopup({
               <button
                 type="button"
                 onClick={onDelete}
-                className="inline-flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-[10px] font-black uppercase tracking-widest text-red-600 hover:bg-red-100 transition-all"
+                className="inline-flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-[11px] font-black uppercase tracking-widest text-red-600 hover:bg-red-100 transition-all"
               >
                 <Trash2 size={13} />
                 Elimina
@@ -1140,7 +1145,7 @@ function TaskPopup({
                 type="button"
                 onClick={handleSave}
                 disabled={salvando}
-                className="px-6 py-2.5 bg-[#0150a0] text-[#ffffff] rounded-xl text-xs font-black uppercase tracking-widest hover:bg-[#013f82] shadow-lg shadow-blue-900/20 disabled:opacity-50"
+                className="px-6 py-2.5 bg-[var(--cobalt-500)] text-[var(--paper-100)] rounded-xl text-xs font-black uppercase tracking-widest hover:bg-[var(--cobalt-600)] shadow-lg shadow-blue-900/20 disabled:opacity-50"
               >
                 {salvando ? 'Salvataggio...' : 'Salva'}
               </button>

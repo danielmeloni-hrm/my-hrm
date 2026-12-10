@@ -202,7 +202,7 @@ export default function MieiTicketPage() {
 
   if (loading) {
     return (
-      <AppPage title="I Miei Ticket" subtitle="Personal dashboard" maxWidth="full">
+      <AppPage title="I miei ticket" subtitle="Ticket assegnati a te" maxWidth="full">
         <AppCard className="flex min-h-[300px] items-center justify-center">
           <span className="animate-pulse text-sm font-black uppercase tracking-widest text-slate-300">
             Sincronizzazione...
@@ -214,8 +214,8 @@ export default function MieiTicketPage() {
 
   return (
     <AppPage
-      title="I Miei Ticket"
-      subtitle="Personal dashboard — aggiornamento realtime attivo"
+      title="I miei ticket"
+      subtitle="Ticket assegnati a te. Si aggiornano da soli quando cambiano."
       maxWidth="full"
       icon={<User size={22} />}
       actions={
@@ -226,7 +226,7 @@ export default function MieiTicketPage() {
             <select 
               value={filterAssignee ?? "me"} 
               onChange={(e) => setFilterAssignee(e.target.value)} 
-              className="pl-8 pr-6 py-2 bg-white border border-slate-200 rounded-xl text-[9px] font-black uppercase tracking-widest outline-none appearance-none cursor-pointer min-w-[140px]"
+              className="pl-8 pr-6 py-2 bg-white border border-slate-200 rounded-xl text-[11px] font-black uppercase tracking-widest outline-none appearance-none cursor-pointer min-w-[140px]"
             >
               <option value="me">Miei Ticket</option>
               <option value="all">Tutti i Ticket</option>
@@ -241,7 +241,7 @@ export default function MieiTicketPage() {
 
           <div className="relative">
             <Layers className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={12} />
-            <select value={filterApp ?? ""} onChange={(e) => setFilterApp(e.target.value)} className="pl-8 pr-6 py-2 bg-white border border-slate-200 rounded-xl text-[9px] font-black uppercase tracking-widest outline-none appearance-none cursor-pointer">
+            <select value={filterApp ?? ""} onChange={(e) => setFilterApp(e.target.value)} className="pl-8 pr-6 py-2 bg-white border border-slate-200 rounded-xl text-[11px] font-black uppercase tracking-widest outline-none appearance-none cursor-pointer">
               <option value="">Tutte le App</option>
               {APPLICATIVI.map(app => <option key={app} value={app}>{app}</option>)}
             </select>
@@ -252,14 +252,14 @@ export default function MieiTicketPage() {
               const area = MACROAREE[key];
               const isActive = selectedMacroarea === key;
               return (
-                <button key={key} onClick={() => setSelectedMacroarea(isActive ? null : key)} className={`px-3 py-1 rounded-lg transition-all flex items-center gap-2 ${isActive ? `bg-slate-900 text-[#ffffff] shadow-md` : 'text-slate-400 hover:bg-slate-50'}`}>
-                  {area.icon} <span className="text-[9px] font-black uppercase">{area.label}</span>
+                <button key={key} onClick={() => setSelectedMacroarea(isActive ? null : key)} className={`px-3 py-1 rounded-lg transition-all flex items-center gap-2 ${isActive ? `bg-slate-900 text-[var(--paper-100)] shadow-md` : 'text-slate-400 hover:bg-slate-50'}`}>
+                  {area.icon} <span className="text-[11px] font-black uppercase">{area.label}</span>
                 </button>
               );
             })}
           </div>
 
-          <button onClick={() => setShowConfig(!showConfig)} className={`flex items-center gap-2 px-4 py-2 rounded-xl border transition shadow-sm text-[10px] font-black uppercase tracking-widest ${showConfig ? 'bg-blue-600 border-blue-600 text-[#ffffff]' : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'}`}>
+          <button onClick={() => setShowConfig(!showConfig)} className={`flex items-center gap-2 px-4 py-2 rounded-xl border transition shadow-sm text-[11px] font-black uppercase tracking-widest ${showConfig ? 'bg-blue-600 border-blue-600 text-[var(--paper-100)]' : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'}`}>
             <Settings2 size={14} /> Personalizza
           </button>
         </div>
@@ -267,7 +267,7 @@ export default function MieiTicketPage() {
     >
       {showConfig && (
         <div className="mb-6 p-4 bg-white border border-slate-200 rounded-2xl shadow-sm animate-in fade-in slide-in-from-top-2">
-          <span className="text-[10px] font-black uppercase text-slate-400 block mb-3">Ordine e Visibilità Colonne:</span>
+          <span className="text-[11px] font-black uppercase text-slate-400 block mb-3">Ordine e Visibilità Colonne:</span>
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-3">
             {columnOrder.map((col, index) => (
               <div key={col.id} className="flex items-center justify-between bg-slate-50 p-2 rounded-lg border border-slate-100 group">
@@ -275,7 +275,7 @@ export default function MieiTicketPage() {
                   <button onClick={() => toggleColumn(col.id)} className={col.visible ? "text-blue-600" : "text-slate-300"}>
                     {col.visible ? <Eye size={14} /> : <EyeOff size={14} />}
                   </button>
-                  <span className={`text-[9px] font-bold uppercase truncate ${col.visible ? 'text-slate-700' : 'text-slate-300'}`}>{col.label}</span>
+                  <span className={`text-[11px] font-bold uppercase truncate ${col.visible ? 'text-slate-700' : 'text-slate-300'}`}>{col.label}</span>
                 </div>
                 <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100">
                   <button onClick={() => moveColumn(index, 'up')} className="text-slate-400 hover:text-blue-600"><MoveUp size={10} /></button>
@@ -291,7 +291,7 @@ export default function MieiTicketPage() {
       <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-x-auto">
         <table className="w-full text-left border-collapse min-w-max">
           <thead>
-            <tr className="bg-slate-50 border-b border-slate-200 text-[9px] font-black text-slate-400 uppercase tracking-widest">
+            <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-black text-slate-400 uppercase tracking-widest">
               {columnOrder.filter(c => c.visible).map(col => (
                 <th key={col.id} className="px-6 py-4 cursor-pointer hover:text-blue-600 transition-colors group" onClick={() => requestSort(col.id)}>
                   <div className="flex items-center gap-2">
@@ -312,44 +312,44 @@ export default function MieiTicketPage() {
               <tr key={t.id} className="hover:bg-slate-50/50 transition-all group">
                 {columnOrder.filter(c => c.visible).map(col => (
                   <td key={col.id} className="px-6 py-4">
-                    {col.id === 'id' && <span className="text-[10px] font-mono text-slate-400">#{t.id.slice(0,8)}</span>}
+                    {col.id === 'id' && <span className="text-[11px] font-mono text-slate-400">#{t.id.slice(0,8)}</span>}
                     {col.id === 'n_tag' && (
-                      <input className="px-1.5 py-0.5 bg-slate-100 text-slate-600 text-[9px] font-black rounded border border-slate-200 w-24 outline-none focus:bg-white" value={t.n_tag ?? ""} onChange={(e) => handleUpdate(t.id, 'n_tag', e.target.value)} />
+                      <input className="px-1.5 py-0.5 bg-slate-100 text-slate-600 text-[11px] font-black rounded border border-slate-200 w-24 outline-none focus:bg-white" value={t.n_tag ?? ""} onChange={(e) => handleUpdate(t.id, 'n_tag', e.target.value)} />
                     )}
                     {col.id === 'titolo' && (
                       <input className="font-bold text-slate-900 text-sm bg-transparent border-none focus:ring-1 focus:ring-blue-500 rounded px-1 w-full outline-none" value={t.titolo ?? ""} onChange={(e) => handleUpdate(t.id, 'titolo', e.target.value)} />
                     )}
                     {col.id === 'priorita' && (
-                      <select className="text-[9px] font-black uppercase rounded-lg px-2 py-1 outline-none border border-slate-100 bg-slate-50" value={t.priorita ?? ""} onChange={(e) => handleUpdate(t.id, 'priorita', e.target.value)}>
+                      <select className="text-[11px] font-black uppercase rounded-lg px-2 py-1 outline-none border border-slate-100 bg-slate-50" value={t.priorita ?? ""} onChange={(e) => handleUpdate(t.id, 'priorita', e.target.value)}>
                         <option value="">-</option>
                         {PRIORITA_OPZIONI.map(p => <option key={p} value={p}>{p}</option>)}
                       </select>
                     )}
                     {col.id === 'applicativo' && (
-                      <select className="text-[10px] font-bold text-blue-600 bg-blue-50/50 border border-blue-100 rounded-lg px-2 py-1 outline-none" value={t.applicativo ?? ""} onChange={(e) => handleUpdate(t.id, 'applicativo', e.target.value)}>
+                      <select className="text-[11px] font-bold text-blue-600 bg-blue-50/50 border border-blue-100 rounded-lg px-2 py-1 outline-none" value={t.applicativo ?? ""} onChange={(e) => handleUpdate(t.id, 'applicativo', e.target.value)}>
                         <option value="">-</option>
                         {APPLICATIVI.map(app => <option key={app} value={app}>{app}</option>)}
                       </select>
                     )}
                     {col.id === 'tipo_di_attivita' && (
-                      <select className="text-[10px] font-bold text-slate-500 bg-slate-50 border border-slate-100 rounded-lg px-2 py-1 outline-none" value={t.tipo_di_attivita ?? ""} onChange={(e) => handleUpdate(t.id, 'tipo_di_attivita', e.target.value)}>
+                      <select className="text-[11px] font-bold text-slate-500 bg-slate-50 border border-slate-100 rounded-lg px-2 py-1 outline-none" value={t.tipo_di_attivita ?? ""} onChange={(e) => handleUpdate(t.id, 'tipo_di_attivita', e.target.value)}>
                         <option value="">-</option>
                         {TIPI_ATTIVITA.map(tipo => <option key={tipo} value={tipo}>{tipo}</option>)}
                       </select>
                     )}
                     {col.id === 'cliente' && (
-                      <div className="flex items-center gap-2 text-[10px] font-bold uppercase text-slate-400"><Building2 size={12} /> {t.clienti?.nome || 'N/D'}</div>
+                      <div className="flex items-center gap-2 text-[11px] font-bold uppercase text-slate-400"><Building2 size={12} /> {t.clienti?.nome || 'N/D'}</div>
                     )}
                     {col.id === 'stato' && (
                       <div className="flex items-center gap-2">
                         {updatingId === `${t.id}-stato` ? <Loader2 size={10} className="animate-spin text-blue-500" /> : <div className="w-1.5 h-1.5 rounded-full bg-slate-300" />}
-                        <select className="text-[9px] font-black uppercase bg-transparent outline-none cursor-pointer" value={t.stato ?? ""} onChange={(e) => handleUpdate(t.id, 'stato', e.target.value)}>
+                        <select className="text-[11px] font-black uppercase bg-transparent outline-none cursor-pointer" value={t.stato ?? ""} onChange={(e) => handleUpdate(t.id, 'stato', e.target.value)}>
                           {TUTTI_GLI_STATI.map(s => <option key={s} value={s}>{s}</option>)}
                         </select>
                       </div>
                     )}
                     {col.id === 'descrizione' && (
-                      <input className="text-[10px] text-slate-400 bg-transparent border-none w-full outline-none italic" value={t.descrizione ?? ""} placeholder="..." onChange={(e) => handleUpdate(t.id, 'descrizione', e.target.value)} />
+                      <input className="text-[11px] text-slate-400 bg-transparent border-none w-full outline-none italic" value={t.descrizione ?? ""} placeholder="..." onChange={(e) => handleUpdate(t.id, 'descrizione', e.target.value)} />
                     )}
                     {col.id === 'ultimo_ping' && (
                       (() => {
@@ -357,7 +357,7 @@ export default function MieiTicketPage() {
                         return (
                           <div className={`flex items-center gap-2 px-2 py-1 rounded-lg w-fit ${expired ? 'bg-red-100 text-red-700 border border-red-200' : 'text-slate-500'}`}>
                             {expired ? <AlertCircle size={12} className="text-red-600 animate-pulse" /> : <Clock size={12} />}
-                            <span className="text-[9px] font-black uppercase">{t.ultimo_ping ? new Date(t.ultimo_ping).toLocaleDateString() : 'MAI'}</span>
+                            <span className="text-[11px] font-black uppercase">{t.ultimo_ping ? new Date(t.ultimo_ping).toLocaleDateString() : 'MAI'}</span>
                           </div>
                         );
                       })()
@@ -365,7 +365,7 @@ export default function MieiTicketPage() {
                   </td>
                 ))}
                 <td className="px-6 py-4 text-right">
-                  <Link href={`/ticket/${t.id}`} className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-slate-50 text-slate-300 hover:bg-blue-600 hover:text-[#ffffff] border border-slate-100 transition shadow-sm">
+                  <Link href={`/ticket/${t.id}`} className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-slate-50 text-slate-300 hover:bg-blue-600 hover:text-[var(--paper-100)] border border-slate-100 transition shadow-sm">
                     <ChevronRight size={14} strokeWidth={3} />
                   </Link>
                 </td>

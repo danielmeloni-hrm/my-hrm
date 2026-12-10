@@ -1,10 +1,10 @@
 import { HTMLAttributes } from "react";
-import { theme } from "@/styles/theme";
 
 type AppCardProps = HTMLAttributes<HTMLDivElement> & {
   padded?: boolean;
 };
 
+/** Card del design system: sfondo card, bordo 1px, raggio 8px, padding 24px. */
 export default function AppCard({
   padded = true,
   className = "",
@@ -13,7 +13,7 @@ export default function AppCard({
 }: AppCardProps) {
   return (
     <div
-      className={`${padded ? theme.card.padded : theme.card.base} ${className}`}
+      className={`ui-card ${padded ? "" : "!p-0"} ${className}`}
       {...props}
     >
       {children}

@@ -247,7 +247,7 @@ export default function IncidentPanel({
 
           <Link
             href="/tutti-gli-incident"
-            className="text-xs font-bold text-[#0150a0] hover:underline"
+            className="text-xs font-bold text-[var(--ui-link)] hover:underline"
           >
             Database completo →
           </Link>
@@ -311,7 +311,7 @@ export default function IncidentPanel({
                       {i.n_tag ? (
                         <Link
                           href={`/ticket/${i.id}`}
-                          className="text-[11px] font-black uppercase tracking-tight text-[#0150a0] hover:underline"
+                          className="text-[11px] font-black uppercase tracking-tight text-[var(--ui-link)] hover:underline"
                         >
                           {i.n_tag}
                         </Link>
@@ -323,7 +323,7 @@ export default function IncidentPanel({
                     {mostraApplicativo && (
                       <td className="px-4 py-3">
                         {(i.applicativo ?? []).length > 0 ? (
-                          <span className="rounded-md bg-slate-100 px-2 py-1 text-[10px] font-black uppercase tracking-tight text-slate-600">
+                          <span className="rounded-md bg-slate-100 px-2 py-1 text-[11px] font-black uppercase tracking-tight text-slate-600">
                             {(i.applicativo ?? []).join(", ")}
                           </span>
                         ) : (
@@ -378,7 +378,7 @@ export default function IncidentPanel({
 
                     <td className="px-4 py-3">
                       <span
-                        className={`inline-block rounded-lg px-2 py-1 text-[10px] font-black ${chipStato(
+                        className={`inline-block rounded-lg px-2 py-1 text-[11px] font-black ${chipStato(
                           i.stato
                         )}`}
                       >
@@ -393,7 +393,7 @@ export default function IncidentPanel({
                             href={i.tread_email}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 text-[#0150a0] hover:underline"
+                            className="inline-flex items-center gap-1 text-[var(--ui-link)] hover:underline"
                           >
                             <ExternalLink className="h-3 w-3" />
                             Email

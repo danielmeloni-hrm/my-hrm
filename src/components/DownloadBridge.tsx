@@ -110,7 +110,7 @@ export default function DownloadBridge({ userId }: { userId: string }) {
   };
 
   return (
-    <button onClick={downloadPackage} className="bg-amber-500 hover:bg-amber-600 text-black py-3 px-4 rounded-lg font-black text-[10px] w-full flex items-center justify-center gap-2">
+    <button onClick={downloadPackage} className="bg-amber-500 hover:bg-amber-600 text-black py-3 px-4 rounded-lg font-black text-[11px] w-full flex items-center justify-center gap-2">
       <Download size={14} className="animate-bounce" />
       SCARICA SUBLIME BRIDGE
     </button>

@@ -89,12 +89,12 @@ function TicketRow({
       <div className="min-w-0">
         <div className="flex items-center gap-2">
           {ticket.n_tag && (
-            <span className="text-[10px] font-black uppercase tracking-tight text-slate-400">
+            <span className="text-[11px] font-black uppercase tracking-tight text-slate-400">
               {ticket.n_tag}
             </span>
           )}
           {ticket.clienti?.nome && (
-            <span className="truncate text-[10px] font-bold uppercase tracking-tight text-slate-300">
+            <span className="truncate text-[11px] font-bold uppercase tracking-tight text-slate-300">
               {ticket.clienti.nome}
             </span>
           )}
@@ -107,7 +107,7 @@ function TicketRow({
 
       {badge && (
         <span
-          className={`shrink-0 rounded-lg px-2 py-1 text-[10px] font-black ${tones[badgeTone]}`}
+          className={`shrink-0 rounded-lg px-2 py-1 text-[11px] font-black ${tones[badgeTone]}`}
         >
           {badge}
         </span>
@@ -159,7 +159,7 @@ function TicketRowConNota({
 
         {badge && (
           <span
-            className={`shrink-0 rounded-lg px-2 py-1 text-[10px] font-black ${tones[badgeTone]}`}
+            className={`shrink-0 rounded-lg px-2 py-1 text-[11px] font-black ${tones[badgeTone]}`}
           >
             {badge}
           </span>
@@ -174,7 +174,7 @@ function TicketRowConNota({
           {nota}
         </p>
       ) : (
-        <p className="mt-1 text-[10px] font-bold uppercase tracking-tight text-slate-300">
+        <p className="mt-1 text-[11px] font-bold uppercase tracking-tight text-slate-300">
           Nessuna nota importante
         </p>
       )}
@@ -437,7 +437,7 @@ function NotificheImportanti({ data }: WidgetProps) {
             {motivi.map((motivo) => (
               <span
                 key={motivo}
-                className="rounded-md bg-amber-50 px-1.5 py-0.5 text-[9px] font-black uppercase tracking-tight text-amber-700"
+                className="rounded-md bg-amber-50 px-1.5 py-0.5 text-[11px] font-black uppercase tracking-tight text-amber-700"
               >
                 {motivo}
               </span>
@@ -494,7 +494,7 @@ function CaricoTeam({ data }: WidgetProps) {
               {persona.nome}
             </span>
 
-            <div className="flex shrink-0 items-center gap-1.5 text-[10px] font-black">
+            <div className="flex shrink-0 items-center gap-1.5 text-[11px] font-black">
               {persona.urgenti > 0 && (
                 <span className="rounded-md bg-red-50 px-1.5 py-0.5 text-red-600">
                   {persona.urgenti} urg
@@ -511,12 +511,12 @@ function CaricoTeam({ data }: WidgetProps) {
 
           <div className="h-2 overflow-hidden rounded-full bg-slate-100">
             <div
-              className="h-full rounded-full bg-[#0150a0]"
+              className="h-full rounded-full bg-[var(--cobalt-500)]"
               style={{ width: `${(persona.aperti / massimo) * 100}%` }}
             />
           </div>
 
-          <p className="text-[10px] font-bold uppercase tracking-tight text-slate-400">
+          <p className="text-[11px] font-bold uppercase tracking-tight text-slate-400">
             Avanzamento medio {persona.avanzamentoMedio}% · {persona.inLavorazione}{" "}
             in lavorazione
           </p>
@@ -527,7 +527,7 @@ function CaricoTeam({ data }: WidgetProps) {
 }
 
 const CHART_COLORS = [
-  "#0150a0",
+  "#1A3DC2",
   "#2563eb",
   "#7c3aed",
   "#db2777",
@@ -629,7 +629,7 @@ function GraficoTempi({ data }: WidgetProps) {
             <Line
               type="monotone"
               dataKey="giorniMedi"
-              stroke="#0150a0"
+              stroke="#1A3DC2"
               strokeWidth={2.5}
               dot={{ r: 3 }}
             />
@@ -685,13 +685,13 @@ export function TicketCustom({
         <table className="w-full border-collapse text-sm">
           <thead>
             <tr className="border-b border-slate-100 text-left">
-              <th className="py-2 pr-2 text-[10px] font-black uppercase tracking-tight text-slate-400">
+              <th className="py-2 pr-2 text-[11px] font-black uppercase tracking-tight text-slate-400">
                 Ticket
               </th>
               {campi.map((campo) => (
                 <th
                   key={campo}
-                  className="px-2 py-2 text-[10px] font-black uppercase tracking-tight text-slate-400"
+                  className="px-2 py-2 text-[11px] font-black uppercase tracking-tight text-slate-400"
                 >
                   {etichettaCampoCard(campo)}
                 </th>
@@ -707,7 +707,7 @@ export function TicketCustom({
                 <td className="py-2 pr-2">
                   <Link
                     href={`/ticket/${t.id}`}
-                    className="font-semibold text-[#0150a0] hover:underline"
+                    className="font-semibold text-[var(--ui-link)] hover:underline"
                   >
                     {t.n_tag || t.titolo || "—"}
                   </Link>
@@ -736,7 +736,7 @@ export function TicketCustom({
         >
           <div className="flex items-center gap-2">
             {t.n_tag && (
-              <span className="text-[10px] font-black uppercase tracking-tight text-slate-400">
+              <span className="text-[11px] font-black uppercase tracking-tight text-slate-400">
                 {t.n_tag}
               </span>
             )}
@@ -750,7 +750,7 @@ export function TicketCustom({
               {campi.map((campo) => (
                 <span
                   key={campo}
-                  className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-600"
+                  className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[11px] font-bold text-slate-600"
                 >
                   <span className="text-slate-400">
                     {etichettaCampoCard(campo)}:{" "}

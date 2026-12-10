@@ -47,6 +47,8 @@ import { useRealtimeTable } from "@/hooks/useRealtimeTable";
 import AppPage from "@/components/ui/AppPage";
 import AppCard from "@/components/ui/AppCard";
 import AppButton from "@/components/ui/AppButton";
+import { alertDialog, confirmDialog } from '@/lib/dialogs'
+import { toast } from '@/lib/toast'
 
 const supabase = createClient();
 
@@ -120,18 +122,18 @@ const TIPO_CONFIG: Record<
   step: {
     label: "Step",
     icon: Milestone,
-    chip: "bg-[#e6eef8] text-[#0150a0]",
+    chip: "bg-[color-mix(in_srgb,var(--ui-link)_10%,transparent)] text-[var(--ui-link)]",
     iconBox:
-      "bg-gradient-to-br from-[#0150a0] to-[#013b76] text-[#ffffff] shadow-lg shadow-[#0150a0]/20",
-    accent: "border-l-[#0150a0]",
-    headerGrad: "from-[#eaf2fb] via-white to-white",
+      "bg-gradient-to-br from-[var(--ui-link)] to-[var(--ui-link)] text-[var(--paper-100)] shadow-lg shadow-[var(--cobalt-500)]/20",
+    accent: "border-l-[var(--ui-link)]",
+    headerGrad: "from-[color-mix(in_srgb,var(--ui-link)_10%,transparent)] via-white to-white",
   },
   azione: {
     label: "Azione",
     icon: Zap,
     chip: "bg-emerald-50 text-emerald-700",
     iconBox:
-      "bg-gradient-to-br from-emerald-500 to-emerald-700 text-[#ffffff] shadow-lg shadow-emerald-500/20",
+      "bg-gradient-to-br from-emerald-500 to-emerald-700 text-[var(--paper-100)] shadow-lg shadow-emerald-500/20",
     accent: "border-l-emerald-500",
     headerGrad: "from-emerald-50 via-white to-white",
   },
@@ -140,7 +142,7 @@ const TIPO_CONFIG: Record<
     icon: GitBranch,
     chip: "bg-amber-50 text-amber-700",
     iconBox:
-      "bg-gradient-to-br from-amber-400 to-amber-600 text-[#ffffff] shadow-lg shadow-amber-500/20",
+      "bg-gradient-to-br from-amber-400 to-amber-600 text-[var(--paper-100)] shadow-lg shadow-amber-500/20",
     accent: "border-l-amber-400",
     headerGrad: "from-amber-50 via-white to-white",
   },
@@ -307,7 +309,7 @@ function escapeHtml(s: string): string {
 }
 
 const PRINT_COLORS: Record<ElementoTipo, string> = {
-  step: "#0150a0",
+  step: "#1A3DC2",
   azione: "#059669",
   decisione: "#f59e0b",
 };
@@ -436,7 +438,7 @@ function flowToPrintHtml(
                   `${escapeHtml(c.label || "Campo")}: <b>${escapeHtml(
                     c.valore || "—"
                   )}</b> <span style="font-size:8px;font-weight:800;text-transform:uppercase;color:${
-                    c.tipo_valore === "fisso" ? "#0150a0" : "#d97706"
+                    c.tipo_valore === "fisso" ? "#1A3DC2" : "#d97706"
                   }">[${c.tipo_valore === "fisso" ? "fisso" : "variabile"}]</span>`
               )
               .join(" · ")}</div>`
@@ -600,7 +602,7 @@ export default function FlussiOperativiPage() {
 
   return (
     <AppPage
-      title="Flussi Operativi"
+      title="Flussi operativi"
       subtitle="Crea e gestisci i flussi operativi per le attività dei clienti"
       icon={<Workflow size={22} />}
       maxWidth="full"
@@ -635,9 +637,9 @@ export default function FlussiOperativiPage() {
                             : [...prev, t]
                         )
                       }
-                      className={`rounded-full px-2.5 py-1 text-[10px] font-black uppercase transition-all ${
+                      className={`rounded-full px-2.5 py-1 text-[11px] font-black uppercase transition-all ${
                         active
-                          ? "bg-[#0150a0] text-[#ffffff] shadow-sm"
+                          ? "bg-[var(--cobalt-500)] text-[var(--paper-100)] shadow-sm"
                           : "bg-slate-100 text-slate-500 hover:bg-slate-200"
                       }`}
                     >
@@ -655,7 +657,7 @@ export default function FlussiOperativiPage() {
                   setFilterCliente("");
                   setFilterTags([]);
                 }}
-                className="text-[10px] font-black uppercase text-slate-400 transition hover:text-slate-700"
+                className="text-[11px] font-black uppercase text-slate-400 transition hover:text-slate-700"
               >
                 Azzera
               </button>
@@ -667,7 +669,7 @@ export default function FlussiOperativiPage() {
               type="button"
               variant="ghost"
               onClick={() => setTab("google")}
-              className="gap-1.5 text-[10px] font-black uppercase"
+              className="gap-1.5 text-[11px] font-black uppercase"
             >
               <FileText size={12} /> Fonti Google
             </AppButton>
@@ -677,7 +679,7 @@ export default function FlussiOperativiPage() {
             type="button"
             variant="secondary"
             onClick={() => setTab("flussi")}
-            className="gap-1.5 text-[10px] font-black uppercase"
+            className="gap-1.5 text-[11px] font-black uppercase"
           >
             <Workflow size={12} /> I miei flussi
           </AppButton>
@@ -1041,7 +1043,7 @@ function FlussiBuilder({
         .single();
 
       if (insertError) {
-        alert(
+        void alertDialog(
           insertError.message.includes("tags")
             ? "Colonna tags mancante: esegui la migrazione in supabase/flussi_operativi.sql"
             : `Errore creazione flusso: ${insertError.message}`
@@ -1069,7 +1071,7 @@ function FlussiBuilder({
         .eq("id", flussoModal.id);
 
       if (updateError) {
-        alert(`Errore salvataggio flusso: ${updateError.message}`);
+        void alertDialog(`Errore salvataggio flusso: ${updateError.message}`);
         return;
       }
 
@@ -1092,9 +1094,12 @@ function FlussiBuilder({
 
   const deleteFlusso = async (flusso: FlussoRecord) => {
     if (
-      !confirm(
-        `Eliminare il flusso "${flusso.nome}"? L'operazione non è reversibile.`
-      )
+      !(await confirmDialog({
+        title: `Eliminare il flusso "${flusso.nome}"?`,
+        message: "Il flusso e tutti i suoi elementi spariranno. L'operazione non si può annullare.",
+        confirmLabel: "Elimina flusso",
+        tone: 'danger',
+      }))
     ) {
       return;
     }
@@ -1105,7 +1110,7 @@ function FlussiBuilder({
       .eq("id", flusso.id);
 
     if (deleteError) {
-      alert(`Errore eliminazione: ${deleteError.message}`);
+      void alertDialog(`Errore eliminazione: ${deleteError.message}`);
       return;
     }
 
@@ -1129,7 +1134,7 @@ function FlussiBuilder({
       .eq("id", flussoId);
 
     if (updateError) {
-      alert(`Errore salvataggio elementi: ${updateError.message}`);
+      void alertDialog(`Errore salvataggio elementi: ${updateError.message}`);
       void loadFlussi();
       return false;
     }
@@ -1174,7 +1179,15 @@ function FlussiBuilder({
 
   const deleteElement = async (element: FlowElement) => {
     if (!selectedFlusso) return;
-    if (!confirm(`Eliminare "${element.titolo || "elemento"}"?`)) return;
+    if (
+      !(await confirmDialog({
+        title: `Eliminare "${element.titolo || "elemento"}"?`,
+        message: "L'elemento sparirà dal flusso. L'operazione non si può annullare.",
+        confirmLabel: "Elimina",
+        tone: 'danger',
+      }))
+    )
+      return;
 
     await persistElements(
       selectedFlusso.id,
@@ -1284,7 +1297,7 @@ function FlussiBuilder({
 
     const win = window.open("", "_blank");
     if (!win) {
-      alert("Sblocca i popup per esportare il PDF");
+      void alertDialog("Sblocca i popup per esportare il PDF");
       return;
     }
 
@@ -1340,7 +1353,7 @@ function FlussiBuilder({
               tags: [],
             });
           }}
-          className="w-full gap-2 text-[10px] font-black uppercase"
+          className="w-full gap-2 text-[11px] font-black uppercase"
         >
           <Plus size={14} /> Nuovo flusso
         </AppButton>
@@ -1363,7 +1376,7 @@ function FlussiBuilder({
             padded={false}
             className={`cursor-pointer border-l-4 p-4 transition-all hover:shadow-md ${
               selectedId === f.id
-                ? "border-l-[#0150a0] ring-2 ring-[#0150a0]/15"
+                ? "border-l-[var(--ui-link)] ring-2 ring-[var(--focus-ring)]/15"
                 : "border-l-transparent"
             }`}
             onClick={() => setSelectedId(f.id)}
@@ -1373,7 +1386,7 @@ function FlussiBuilder({
                 <h3 className="truncate text-sm font-black text-slate-900">
                   {f.nome}
                 </h3>
-                <p className="mt-0.5 text-[10px] font-black uppercase tracking-widest text-slate-400">
+                <p className="mt-0.5 text-[11px] font-black uppercase tracking-widest text-slate-400">
                   {f.clienti?.nome || "Nessun cliente"} ·{" "}
                   {f.elementi.length} elementi
                 </p>
@@ -1388,7 +1401,7 @@ function FlussiBuilder({
                     {f.tags.map((t) => (
                       <span
                         key={t}
-                        className="rounded-full bg-[#e6eef8] px-2 py-0.5 text-[9px] font-black uppercase text-[#0150a0]"
+                        className="rounded-full bg-[color-mix(in_srgb,var(--ui-link)_10%,transparent)] px-2 py-0.5 text-[11px] font-black uppercase text-[var(--ui-link)]"
                       >
                         #{t}
                       </span>
@@ -1460,15 +1473,15 @@ function FlussiBuilder({
                   type="button"
                   variant="secondary"
                   onClick={() => addElement("step")}
-                  className="gap-1.5 text-[10px] font-black uppercase"
+                  className="gap-1.5 text-[11px] font-black uppercase"
                 >
-                  <Milestone size={12} className="text-[#0150a0]" /> Step
+                  <Milestone size={12} className="text-[var(--ui-link)]" /> Step
                 </AppButton>
                 <AppButton
                   type="button"
                   variant="secondary"
                   onClick={() => addElement("azione")}
-                  className="gap-1.5 text-[10px] font-black uppercase"
+                  className="gap-1.5 text-[11px] font-black uppercase"
                 >
                   <Zap size={12} className="text-emerald-600" /> Azione
                 </AppButton>
@@ -1476,7 +1489,7 @@ function FlussiBuilder({
                   type="button"
                   variant="secondary"
                   onClick={() => addElement("decisione")}
-                  className="gap-1.5 text-[10px] font-black uppercase"
+                  className="gap-1.5 text-[11px] font-black uppercase"
                 >
                   <GitBranch size={12} className="text-amber-500" /> Decisione
                 </AppButton>
@@ -1515,7 +1528,7 @@ function FlussiBuilder({
                   type="button"
                   onClick={() => void saveFlussoNow()}
                   disabled={savingFlusso}
-                  className="gap-1.5 text-[10px] font-black uppercase"
+                  className="gap-1.5 text-[11px] font-black uppercase"
                 >
                   {savingFlusso ? (
                     <Loader2 size={12} className="animate-spin" />
@@ -1528,7 +1541,7 @@ function FlussiBuilder({
                   type="button"
                   variant="secondary"
                   onClick={exportPdf}
-                  className="gap-1.5 text-[10px] font-black uppercase"
+                  className="gap-1.5 text-[11px] font-black uppercase"
                   title="Apre la stampa: scegli 'Salva come PDF'"
                 >
                   <Printer size={12} /> PDF
@@ -1537,13 +1550,13 @@ function FlussiBuilder({
                   type="button"
                   variant="secondary"
                   onClick={exportDoc}
-                  className="gap-1.5 text-[10px] font-black uppercase"
+                  className="gap-1.5 text-[11px] font-black uppercase"
                 >
                   <FileDown size={12} /> DOC
                 </AppButton>
 
                 {lastSavedAt && (
-                  <span className="text-[9px] font-black uppercase tracking-widest text-emerald-600">
+                  <span className="text-[11px] font-black uppercase tracking-widest text-emerald-600">
                     Salvato {lastSavedAt}
                   </span>
                 )}
@@ -1553,8 +1566,8 @@ function FlussiBuilder({
             {/* Filtro percorso per decisione */}
             {decisions.length > 0 && (
               <div className="flex flex-wrap items-center gap-3 border-b border-slate-100 bg-slate-50/60 px-5 py-3">
-                <span className="inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest text-slate-400">
-                  <Filter size={12} className="text-[#0150a0]" /> Filtra
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-black uppercase tracking-widest text-slate-400">
+                  <Filter size={12} className="text-[var(--ui-link)]" /> Filtra
                   percorso
                 </span>
 
@@ -1563,7 +1576,7 @@ function FlussiBuilder({
                     key={dec.id}
                     className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-1.5"
                   >
-                    <span className="max-w-[160px] truncate text-[10px] font-black uppercase text-amber-600">
+                    <span className="max-w-[160px] truncate text-[11px] font-black uppercase text-amber-600">
                       {dec.titolo || "Decisione"}
                     </span>
                     <select
@@ -1576,7 +1589,7 @@ function FlussiBuilder({
                           return next;
                         })
                       }
-                      className="rounded-lg bg-slate-50 px-2 py-1 text-[10px] font-bold uppercase outline-none"
+                      className="rounded-lg bg-slate-50 px-2 py-1 text-[11px] font-bold uppercase outline-none"
                     >
                       <option value="">Tutte le strade</option>
                       {dec.rami.map((r) => (
@@ -1592,7 +1605,7 @@ function FlussiBuilder({
                   <button
                     type="button"
                     onClick={() => setBranchFilter({})}
-                    className="rounded-lg px-2 py-1 text-[10px] font-black uppercase text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+                    className="rounded-lg px-2 py-1 text-[11px] font-black uppercase text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
                   >
                     Azzera filtro
                   </button>
@@ -1611,7 +1624,7 @@ function FlussiBuilder({
                   </p>
                   <p className="max-w-xs text-xs text-slate-400">
                     Aggiungi il primo elemento con i pulsanti{" "}
-                    <span className="font-black text-[#0150a0]">Step</span>,{" "}
+                    <span className="font-black text-[var(--ui-link)]">Step</span>,{" "}
                     <span className="font-black text-emerald-600">
                       Azione
                     </span>{" "}
@@ -1667,7 +1680,7 @@ function FlussiBuilder({
                   }
                 >
                   {/* Inizio */}
-                  <span className="shrink-0 rounded-full bg-slate-900 px-3 py-1 text-[8px] font-black uppercase tracking-widest text-[#ffffff] shadow-sm">
+                  <span className="shrink-0 rounded-full bg-slate-900 px-3 py-1 text-[8px] font-black uppercase tracking-widest text-[var(--paper-100)] shadow-sm">
                     Inizio
                   </span>
 
@@ -1715,7 +1728,7 @@ function FlussiBuilder({
           >
             <div className="mb-5 flex items-center justify-between">
               <div className="flex items-center gap-3">
-                <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-[#0150a0] to-[#013b76] text-[#ffffff] shadow-lg shadow-[#0150a0]/20">
+                <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-[var(--ui-link)] to-[var(--ui-link)] text-[var(--paper-100)] shadow-lg shadow-[var(--cobalt-500)]/20">
                   <Workflow size={18} />
                 </div>
                 <div>
@@ -1724,7 +1737,7 @@ function FlussiBuilder({
                       ? "Nuovo flusso"
                       : "Modifica flusso"}
                   </h2>
-                  <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">
+                  <p className="text-[11px] font-bold uppercase tracking-widest text-slate-400">
                     {flussoModal.mode === "create"
                       ? "Definisci il flusso, poi aggiungi gli elementi"
                       : "Aggiorna nome, descrizione o cliente"}
@@ -1743,7 +1756,7 @@ function FlussiBuilder({
 
             <div className="space-y-4">
               <div>
-                <label className="mb-1 block text-[10px] font-black uppercase tracking-widest text-slate-400">
+                <label className="mb-1 block text-[11px] font-black uppercase tracking-widest text-slate-400">
                   Nome flusso *
                 </label>
                 <input
@@ -1757,7 +1770,7 @@ function FlussiBuilder({
               </div>
 
               <div>
-                <label className="mb-1 block text-[10px] font-black uppercase tracking-widest text-slate-400">
+                <label className="mb-1 block text-[11px] font-black uppercase tracking-widest text-slate-400">
                   Descrizione
                 </label>
                 <textarea
@@ -1775,7 +1788,7 @@ function FlussiBuilder({
               </div>
 
               <div>
-                <label className="mb-1 block text-[10px] font-black uppercase tracking-widest text-slate-400">
+                <label className="mb-1 block text-[11px] font-black uppercase tracking-widest text-slate-400">
                   Cliente
                 </label>
                 <select
@@ -1798,7 +1811,7 @@ function FlussiBuilder({
               </div>
 
               <div>
-                <label className="mb-1 block text-[10px] font-black uppercase tracking-widest text-slate-400">
+                <label className="mb-1 block text-[11px] font-black uppercase tracking-widest text-slate-400">
                   Tag
                 </label>
 
@@ -1807,7 +1820,7 @@ function FlussiBuilder({
                     {flussoModal.tags.map((t) => (
                       <span
                         key={t}
-                        className="inline-flex items-center gap-1 rounded-full bg-[#e6eef8] px-2.5 py-1 text-[10px] font-black uppercase text-[#0150a0]"
+                        className="inline-flex items-center gap-1 rounded-full bg-[color-mix(in_srgb,var(--ui-link)_10%,transparent)] px-2.5 py-1 text-[11px] font-black uppercase text-[var(--ui-link)]"
                       >
                         #{t}
                         <button
@@ -1818,7 +1831,7 @@ function FlussiBuilder({
                               tags: flussoModal.tags.filter((x) => x !== t),
                             })
                           }
-                          className="rounded-full p-0.5 transition hover:bg-[#0150a0]/10"
+                          className="rounded-full p-0.5 transition hover:bg-[var(--cobalt-500)]/10"
                           aria-label={`Rimuovi tag ${t}`}
                         >
                           <X size={10} />
@@ -1884,7 +1897,7 @@ function FlussiBuilder({
           <button
             type="button"
             onClick={() => setImagePreview(null)}
-            className="absolute right-5 top-5 z-10 rounded-full bg-white/10 p-2.5 text-[#ffffff] transition-all hover:rotate-90 hover:bg-white/20"
+            className="absolute right-5 top-5 z-10 rounded-full bg-white/10 p-2.5 text-[var(--paper-100)] transition-all hover:rotate-90 hover:bg-white/20"
             aria-label="Chiudi immagine"
           >
             <X size={20} />
@@ -1900,18 +1913,18 @@ function FlussiBuilder({
               onClick={() =>
                 setImageZoom((z) => Math.max(0.5, z * 0.8))
               }
-              className="rounded-full p-2 text-[#ffffff] transition hover:bg-white/20"
+              className="rounded-full p-2 text-[var(--paper-100)] transition hover:bg-white/20"
               aria-label="Riduci zoom"
             >
               <ZoomOut size={16} />
             </button>
-            <span className="min-w-[52px] text-center text-xs font-black text-[#ffffff]/80">
+            <span className="min-w-[52px] text-center text-xs font-black text-[var(--paper-100)]/80">
               {Math.round(imageZoom * 100)}%
             </span>
             <button
               type="button"
               onClick={() => setImageZoom((z) => Math.min(5, z * 1.25))}
-              className="rounded-full p-2 text-[#ffffff] transition hover:bg-white/20"
+              className="rounded-full p-2 text-[var(--paper-100)] transition hover:bg-white/20"
               aria-label="Aumenta zoom"
             >
               <ZoomIn size={16} />
@@ -1922,7 +1935,7 @@ function FlussiBuilder({
                 setImageZoom(1);
                 setImagePan({ x: 0, y: 0 });
               }}
-              className="rounded-full px-2.5 py-1.5 text-[10px] font-black uppercase text-[#ffffff]/80 transition hover:bg-white/20"
+              className="rounded-full px-2.5 py-1.5 text-[11px] font-black uppercase text-[var(--paper-100)]/80 transition hover:bg-white/20"
             >
               Reset
             </button>
@@ -1966,7 +1979,7 @@ function FlussiBuilder({
           />
 
           {imagePreview.titolo && (
-            <p className="mt-4 max-w-[80vw] truncate text-sm font-bold text-[#ffffff]/80">
+            <p className="mt-4 max-w-[80vw] truncate text-sm font-bold text-[var(--paper-100)]/80">
               {imagePreview.titolo}
             </p>
           )}
@@ -1976,16 +1989,16 @@ function FlussiBuilder({
       {/* Anteprima DOC nella sidebar destra */}
       {docPreview && selectedFlusso && (
         <aside className="animate-app-slide-in-right sticky top-4 flex max-h-[calc(100vh-2rem)] w-full flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_2px_4px_rgba(15,23,42,0.06),0_16px_32px_-12px_rgba(15,23,42,0.14)]">
-          <div className="flex items-center justify-between border-b border-slate-100 bg-gradient-to-r from-[#eaf2fb] via-white to-white px-5 py-4">
+          <div className="flex items-center justify-between border-b border-slate-100 bg-gradient-to-r from-[color-mix(in_srgb,var(--ui-link)_10%,transparent)] via-white to-white px-5 py-4">
             <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-[#0150a0] to-[#013b76] text-[#ffffff] shadow-lg shadow-[#0150a0]/20">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-[var(--ui-link)] to-[var(--ui-link)] text-[var(--paper-100)] shadow-lg shadow-[var(--cobalt-500)]/20">
                 <FileDown size={16} />
               </div>
               <div>
                 <h2 className="text-sm font-black uppercase tracking-tight text-slate-900">
                   Anteprima DOC
                 </h2>
-                <p className="max-w-[240px] truncate text-[10px] font-bold uppercase tracking-widest text-slate-400">
+                <p className="max-w-[240px] truncate text-[11px] font-bold uppercase tracking-widest text-slate-400">
                   {selectedFlusso.nome}
                 </p>
               </div>
@@ -2216,7 +2229,7 @@ function ElementNode({
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <span
-                className={`rounded-full px-2 py-0.5 text-[9px] font-black uppercase tracking-widest ${cfg.chip}`}
+                className={`rounded-full px-2 py-0.5 text-[11px] font-black uppercase tracking-widest ${cfg.chip}`}
               >
                 {cfg.label}
               </span>
@@ -2251,7 +2264,7 @@ function ElementNode({
                     })
                   );
                 }}
-                className={`mt-2 w-auto cursor-zoom-in rounded-lg border border-slate-100 object-cover transition hover:ring-2 hover:ring-[#0150a0]/40 ${
+                className={`mt-2 w-auto cursor-zoom-in rounded-lg border border-slate-100 object-cover transition hover:ring-2 hover:ring-[var(--focus-ring)]/40 ${
                   compact ? "max-h-20" : "max-h-28"
                 }`}
               />
@@ -2267,7 +2280,7 @@ function ElementNode({
                     target="_blank"
                     rel="noreferrer"
                     onClick={(e) => e.stopPropagation()}
-                    className="inline-flex items-center gap-1 rounded-lg bg-slate-50 px-2 py-1 text-[10px] font-bold text-[#0150a0] transition hover:bg-[#e6eef8]"
+                    className="inline-flex items-center gap-1 rounded-lg bg-slate-50 px-2 py-1 text-[11px] font-bold text-[var(--ui-link)] transition hover:bg-[color-mix(in_srgb,var(--ui-link)_10%,transparent)]"
                   >
                     <Link2 size={10} />
                     {l.label || l.url}
@@ -2276,7 +2289,7 @@ function ElementNode({
 
               {element.campi.length > 0 && (
                 <span
-                  className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[10px] font-bold ${
+                  className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-bold ${
                     element.campi.every((c) => c.valore.trim())
                       ? "bg-emerald-50 text-emerald-700"
                       : "bg-slate-50 text-slate-500"
@@ -2289,7 +2302,7 @@ function ElementNode({
               )}
 
               {isDecision && element.rami.length > 0 && (
-                <span className="inline-flex items-center gap-1 rounded-lg bg-amber-50 px-2 py-1 text-[10px] font-bold text-amber-700">
+                <span className="inline-flex items-center gap-1 rounded-lg bg-amber-50 px-2 py-1 text-[11px] font-bold text-amber-700">
                   <GitBranch size={10} />
                   {element.rami.length} strade
                 </span>
@@ -2324,7 +2337,7 @@ function ElementNode({
             </button>
             <ChevronRight
               size={16}
-              className="text-slate-300 transition group-hover:text-[#0150a0]"
+              className="text-slate-300 transition group-hover:text-[var(--ui-link)]"
             />
           </div>
         </div>
@@ -2341,7 +2354,7 @@ function ElementNode({
         >
           <FlowConnector tinted horizontal={horizontal} />
           <span
-            className={`rounded-full bg-amber-100 px-2.5 py-1 text-[9px] font-black uppercase tracking-widest text-amber-700 ${
+            className={`rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-black uppercase tracking-widest text-amber-700 ${
               horizontal ? "mx-1 shrink-0" : ""
             }`}
           >
@@ -2353,7 +2366,7 @@ function ElementNode({
               id={`flow-jump-ramo-${activeRamo.id}`}
               type="button"
               onClick={() => scrollToElement(activeRamo.loop_to!)}
-              className="mt-2 inline-flex items-center gap-1.5 rounded-xl border border-amber-300 bg-white px-3 py-2 text-[10px] font-black uppercase text-amber-700 shadow-sm transition hover:bg-amber-50"
+              className="mt-2 inline-flex items-center gap-1.5 rounded-xl border border-amber-300 bg-white px-3 py-2 text-[11px] font-black uppercase text-amber-700 shadow-sm transition hover:bg-amber-50"
             >
               <Undo2 size={12} />
               Vai a: {titlesById[activeRamo.loop_to] || "elemento"}
@@ -2438,7 +2451,7 @@ function ElementNode({
                       >
                         <span
                           id={`flow-jump-ramo-${ramo.id}`}
-                          className="inline-flex max-w-[140px] items-center truncate rounded-full bg-amber-100 px-2.5 py-0.5 text-[9px] font-black uppercase tracking-widest text-amber-700 ring-2 ring-white"
+                          className="inline-flex max-w-[140px] items-center truncate rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-black uppercase tracking-widest text-amber-700 ring-2 ring-white"
                         >
                           {ramo.label || "Strada"}
                         </span>
@@ -2450,7 +2463,7 @@ function ElementNode({
                           title={`Vai a: ${
                             titlesById[ramo.loop_to!] || "elemento"
                           }`}
-                          className="pointer-events-none absolute left-full top-1/2 z-20 ml-2 inline-flex w-max max-w-[260px] -translate-y-1/2 items-center gap-1.5 rounded-xl border border-amber-300 bg-white px-3 py-2 text-[10px] font-black uppercase text-amber-700 opacity-0 shadow-lg transition-opacity duration-200 focus-visible:pointer-events-auto focus-visible:opacity-100 group-hover/vai:pointer-events-auto group-hover/vai:opacity-100"
+                          className="pointer-events-none absolute left-full top-1/2 z-20 ml-2 inline-flex w-max max-w-[260px] -translate-y-1/2 items-center gap-1.5 rounded-xl border border-amber-300 bg-white px-3 py-2 text-[11px] font-black uppercase text-amber-700 opacity-0 shadow-lg transition-opacity duration-200 focus-visible:pointer-events-auto focus-visible:opacity-100 group-hover/vai:pointer-events-auto group-hover/vai:opacity-100"
                         >
                           <Undo2 size={12} className="shrink-0" />
                           <span className="truncate">
@@ -2484,7 +2497,7 @@ function ElementNode({
                         className="w-0.5 rounded bg-amber-300"
                         style={{ height: drop + 14 }}
                       />
-                      <span className="my-0.5 inline-flex max-w-[140px] items-center truncate rounded-full bg-amber-100 px-2.5 py-0.5 text-[9px] font-black uppercase tracking-widest text-amber-700 ring-2 ring-white">
+                      <span className="my-0.5 inline-flex max-w-[140px] items-center truncate rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-black uppercase tracking-widest text-amber-700 ring-2 ring-white">
                         {ramo.label || "Strada"}
                       </span>
                       <div className={below ? "" : "rotate-180"}>
@@ -2525,7 +2538,7 @@ function ElementNode({
                   )}
                 <div className="h-0.5 w-3 shrink-0 rounded bg-amber-300" />
                 <span
-                  className="mx-1 inline-flex shrink-0 items-center justify-center truncate rounded-full bg-amber-100 px-2.5 py-0.5 text-center text-[9px] font-black uppercase tracking-widest text-amber-700"
+                  className="mx-1 inline-flex shrink-0 items-center justify-center truncate rounded-full bg-amber-100 px-2.5 py-0.5 text-center text-[11px] font-black uppercase tracking-widest text-amber-700"
                   style={{ width: contsH.length > 1 ? 170 : undefined }}
                   title={ramo.label || "Strada"}
                 >
@@ -2560,7 +2573,7 @@ function ElementNode({
                         type="button"
                         onClick={() => onAddInRamo(ramo.id, "step")}
                         title="Aggiungi step"
-                        className="rounded-lg border border-slate-200 bg-white p-1.5 text-[#0150a0] shadow-sm transition hover:bg-[#e6eef8]"
+                        className="rounded-lg border border-slate-200 bg-white p-1.5 text-[var(--ui-link)] shadow-sm transition hover:bg-[color-mix(in_srgb,var(--ui-link)_10%,transparent)]"
                       >
                         <Milestone size={12} />
                       </button>
@@ -2644,7 +2657,7 @@ function ElementNode({
                         {/* Chip centrato sulla linea orizzontale della barra */}
                         <span
                           id={`flow-jump-ramo-${ramo.id}`}
-                          className="inline-flex max-w-[140px] items-center gap-1 truncate rounded-full bg-amber-100 px-2.5 py-0.5 text-[9px] font-black uppercase tracking-widest text-amber-700 ring-2 ring-white"
+                          className="inline-flex max-w-[140px] items-center gap-1 truncate rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-black uppercase tracking-widest text-amber-700 ring-2 ring-white"
                         >
                           {ramo.label || "Strada"}
                         </span>
@@ -2656,7 +2669,7 @@ function ElementNode({
                           title={`Vai a: ${
                             titlesById[ramo.loop_to!] || "elemento"
                           }`}
-                          className="pointer-events-none absolute left-1/2 top-8 z-20 inline-flex w-max max-w-[260px] -translate-x-1/2 items-center gap-1.5 rounded-xl border border-amber-300 bg-white px-3 py-2 text-[10px] font-black uppercase text-amber-700 opacity-0 shadow-lg transition-opacity duration-200 focus-visible:pointer-events-auto focus-visible:opacity-100 group-hover/vai:pointer-events-auto group-hover/vai:opacity-100"
+                          className="pointer-events-none absolute left-1/2 top-8 z-20 inline-flex w-max max-w-[260px] -translate-x-1/2 items-center gap-1.5 rounded-xl border border-amber-300 bg-white px-3 py-2 text-[11px] font-black uppercase text-amber-700 opacity-0 shadow-lg transition-opacity duration-200 focus-visible:pointer-events-auto focus-visible:opacity-100 group-hover/vai:pointer-events-auto group-hover/vai:opacity-100"
                         >
                           <Undo2 size={12} className="shrink-0" />
                           <span className="truncate">
@@ -2696,7 +2709,7 @@ function ElementNode({
 
                     {/* Stub verticale + etichetta della strada */}
                     <div className="h-3 w-0.5 rounded bg-amber-300" />
-                    <span className="my-1 inline-flex max-w-full items-center gap-1 truncate rounded-full bg-amber-100 px-2.5 py-0.5 text-[9px] font-black uppercase tracking-widest text-amber-700">
+                    <span className="my-1 inline-flex max-w-full items-center gap-1 truncate rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-black uppercase tracking-widest text-amber-700">
                       {ramo.label || "Strada"}
                     </span>
                     <FlowConnector tinted />
@@ -2734,7 +2747,7 @@ function ElementNode({
                             type="button"
                             onClick={() => onAddInRamo(ramo.id, "step")}
                             title="Aggiungi step"
-                            className="rounded-lg border border-slate-200 bg-white p-1.5 text-[#0150a0] shadow-sm transition hover:bg-[#e6eef8]"
+                            className="rounded-lg border border-slate-200 bg-white p-1.5 text-[var(--ui-link)] shadow-sm transition hover:bg-[color-mix(in_srgb,var(--ui-link)_10%,transparent)]"
                           >
                             <Milestone size={12} />
                           </button>
@@ -2802,7 +2815,7 @@ function ElementNode({
                             <div className="absolute left-0 top-0 h-0.5 w-80 rounded bg-amber-300" />
                             <div className="absolute bottom-1/2 left-80 top-0 w-0.5 -translate-x-1/2 rounded bg-amber-300" />
 
-                            <span className="inline-flex max-w-[140px] items-center truncate rounded-full bg-amber-100 px-2.5 py-0.5 text-[9px] font-black uppercase tracking-widest text-amber-700">
+                            <span className="inline-flex max-w-[140px] items-center truncate rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-black uppercase tracking-widest text-amber-700">
                               {ramo.label || "Strada"}
                             </span>
                             <FlowConnector tinted horizontal />
@@ -2851,7 +2864,7 @@ function ElementNode({
             type="button"
             onClick={() => scrollToElement(element.next_to!)}
             title="Vai all'elemento a cui punta la freccia"
-            className="inline-flex max-w-full items-center gap-1.5 truncate rounded-xl border border-amber-300 bg-white px-3 py-2 text-[10px] font-black uppercase text-amber-700 shadow-sm transition hover:bg-amber-50"
+            className="inline-flex max-w-full items-center gap-1.5 truncate rounded-xl border border-amber-300 bg-white px-3 py-2 text-[11px] font-black uppercase text-amber-700 shadow-sm transition hover:bg-amber-50"
           >
             <Undo2 size={12} />
             Vai a: {titlesById[element.next_to] || "elemento"}
@@ -2896,7 +2909,7 @@ function ElementDetailPanel({
       setCopiedCampoId(campo.id);
       setTimeout(() => setCopiedCampoId(null), 1500);
     } catch {
-      alert("Copia non riuscita");
+      void alertDialog("Copia non riuscita");
     }
   };
 
@@ -2906,7 +2919,7 @@ function ElementDetailPanel({
       const dataUrl = await fileToResizedDataUrl(file);
       onChange({ ...element, immagine: dataUrl });
     } catch (err) {
-      alert("Immagine non valida o troppo grande");
+      void alertDialog("Immagine non valida o troppo grande");
       console.error(err);
     }
   };
@@ -2930,7 +2943,7 @@ function ElementDetailPanel({
             </div>
             <div>
               <span
-                className={`rounded-full px-2 py-0.5 text-[9px] font-black uppercase tracking-widest ${cfg.chip}`}
+                className={`rounded-full px-2 py-0.5 text-[11px] font-black uppercase tracking-widest ${cfg.chip}`}
               >
                 {cfg.label}
               </span>
@@ -2965,7 +2978,7 @@ function ElementDetailPanel({
         <div className="flex-1 space-y-6 overflow-y-auto px-6 py-5">
           {/* Tipo */}
           <div>
-            <label className="mb-1 block text-[10px] font-black uppercase tracking-widest text-slate-400">
+            <label className="mb-1 block text-[11px] font-black uppercase tracking-widest text-slate-400">
               Tipo elemento
             </label>
             <div className="flex rounded-xl bg-slate-100 p-1">
@@ -2983,7 +2996,7 @@ function ElementDetailPanel({
                           : element.rami,
                     })
                   }
-                  className={`flex-1 rounded-lg px-3 py-2 text-[10px] font-black uppercase transition-all ${
+                  className={`flex-1 rounded-lg px-3 py-2 text-[11px] font-black uppercase transition-all ${
                     element.tipo === t
                       ? "bg-white text-slate-900 shadow-sm"
                       : "text-slate-500 hover:text-slate-700"
@@ -2997,7 +3010,7 @@ function ElementDetailPanel({
 
           {/* Freccia in uscita: dove punta dopo questo elemento */}
           <div>
-            <label className="mb-1 block text-[10px] font-black uppercase tracking-widest text-slate-400">
+            <label className="mb-1 block text-[11px] font-black uppercase tracking-widest text-slate-400">
               Freccia in uscita
             </label>
             <div className="flex items-center gap-2 rounded-xl border border-slate-100 bg-slate-50/50 px-3 py-2">
@@ -3026,7 +3039,7 @@ function ElementDetailPanel({
           {element.tipo === "decisione" && (
             <div className="rounded-2xl border border-amber-100 bg-amber-50/40 p-4">
               <div className="mb-3 flex items-center justify-between">
-                <label className="inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest text-amber-700">
+                <label className="inline-flex items-center gap-1.5 text-[11px] font-black uppercase tracking-widest text-amber-700">
                   <GitBranch size={12} /> Strade della decisione
                 </label>
                 <button
@@ -3045,7 +3058,7 @@ function ElementDetailPanel({
                       ],
                     })
                   }
-                  className="inline-flex items-center gap-1 rounded-lg bg-amber-100 px-2.5 py-1.5 text-[10px] font-black uppercase text-amber-700 transition hover:bg-amber-200"
+                  className="inline-flex items-center gap-1 rounded-lg bg-amber-100 px-2.5 py-1.5 text-[11px] font-black uppercase text-amber-700 transition hover:bg-amber-200"
                 >
                   <Plus size={11} /> Aggiungi strada
                 </button>
@@ -3078,17 +3091,20 @@ function ElementDetailPanel({
                         placeholder="Nome strada (es. Sì / No)"
                         className="flex-1 rounded-xl border border-transparent bg-white px-3 py-2 text-xs font-black uppercase tracking-wide outline-none transition-all focus:border-amber-300"
                       />
-                      <span className="shrink-0 text-[10px] font-bold text-amber-700/60">
+                      <span className="shrink-0 text-[11px] font-bold text-amber-700/60">
                         {ramo.loop_to ? "loop" : `${ramo.elementi.length} elem.`}
                       </span>
                       <button
                         type="button"
-                        onClick={() => {
+                        onClick={async () => {
                           if (
                             ramo.elementi.length > 0 &&
-                            !confirm(
-                              `La strada "${ramo.label}" contiene ${ramo.elementi.length} elementi che verranno eliminati. Continuare?`
-                            )
+                            !(await confirmDialog({
+                              title: `Eliminare la strada "${ramo.label}"?`,
+                              message: `Contiene ${ramo.elementi.length} elementi che verranno eliminati. L'operazione non si può annullare.`,
+                              confirmLabel: "Elimina strada",
+                              tone: 'danger',
+                            }))
                           ) {
                             return;
                           }
@@ -3119,7 +3135,7 @@ function ElementDetailPanel({
                             ),
                           })
                         }
-                        className="flex-1 rounded-lg bg-amber-50/70 px-2 py-1.5 text-[10px] font-bold outline-none"
+                        className="flex-1 rounded-lg bg-amber-50/70 px-2 py-1.5 text-[11px] font-bold outline-none"
                       >
                         <option value="">
                           Prosegue con i propri elementi
@@ -3142,7 +3158,7 @@ function ElementDetailPanel({
 
           {/* Titolo + descrizione breve */}
           <div>
-            <label className="mb-1 block text-[10px] font-black uppercase tracking-widest text-slate-400">
+            <label className="mb-1 block text-[11px] font-black uppercase tracking-widest text-slate-400">
               Titolo *
             </label>
             <input
@@ -3153,7 +3169,7 @@ function ElementDetailPanel({
           </div>
 
           <div>
-            <label className="mb-1 block text-[10px] font-black uppercase tracking-widest text-slate-400">
+            <label className="mb-1 block text-[11px] font-black uppercase tracking-widest text-slate-400">
               Descrizione breve
             </label>
             <input
@@ -3167,7 +3183,7 @@ function ElementDetailPanel({
           </div>
 
           <div>
-            <label className="mb-1 block text-[10px] font-black uppercase tracking-widest text-slate-400">
+            <label className="mb-1 block text-[11px] font-black uppercase tracking-widest text-slate-400">
               Descrizione completa
             </label>
             <textarea
@@ -3184,15 +3200,15 @@ function ElementDetailPanel({
           {/* Immagine */}
           <div className="rounded-2xl border border-slate-100 bg-slate-50/50 p-4">
             <div className="mb-3 flex items-center justify-between">
-              <label className="inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest text-slate-500">
-                <ImageIcon size={12} className="text-[#0150a0]" /> Immagine
+              <label className="inline-flex items-center gap-1.5 text-[11px] font-black uppercase tracking-widest text-slate-500">
+                <ImageIcon size={12} className="text-[var(--ui-link)]" /> Immagine
               </label>
 
               <div className="flex gap-2">
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="inline-flex items-center gap-1 rounded-lg bg-[#e6eef8] px-2.5 py-1.5 text-[10px] font-black uppercase text-[#0150a0] transition hover:bg-[#d3e2f4]"
+                  className="inline-flex items-center gap-1 rounded-lg bg-[color-mix(in_srgb,var(--ui-link)_10%,transparent)] px-2.5 py-1.5 text-[11px] font-black uppercase text-[var(--ui-link)] transition hover:bg-[color-mix(in_srgb,var(--ui-link)_10%,transparent)]"
                 >
                   <Upload size={11} /> Carica
                 </button>
@@ -3201,7 +3217,7 @@ function ElementDetailPanel({
                   <button
                     type="button"
                     onClick={() => onChange({ ...element, immagine: "" })}
-                    className="inline-flex items-center gap-1 rounded-lg bg-red-50 px-2.5 py-1.5 text-[10px] font-black uppercase text-red-600 transition hover:bg-red-100"
+                    className="inline-flex items-center gap-1 rounded-lg bg-red-50 px-2.5 py-1.5 text-[11px] font-black uppercase text-red-600 transition hover:bg-red-100"
                   >
                     <Trash2 size={11} /> Rimuovi
                   </button>
@@ -3235,7 +3251,7 @@ function ElementDetailPanel({
                     })
                   )
                 }
-                className="max-h-48 w-auto cursor-zoom-in rounded-xl border border-slate-200 object-contain transition hover:ring-2 hover:ring-[#0150a0]/40"
+                className="max-h-48 w-auto cursor-zoom-in rounded-xl border border-slate-200 object-contain transition hover:ring-2 hover:ring-[var(--focus-ring)]/40"
               />
             ) : (
               <p className="text-xs text-slate-400">
@@ -3257,8 +3273,8 @@ function ElementDetailPanel({
           {/* Link */}
           <div className="rounded-2xl border border-slate-100 bg-slate-50/50 p-4">
             <div className="mb-3 flex items-center justify-between">
-              <label className="inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest text-slate-500">
-                <Link2 size={12} className="text-[#0150a0]" /> Link utili
+              <label className="inline-flex items-center gap-1.5 text-[11px] font-black uppercase tracking-widest text-slate-500">
+                <Link2 size={12} className="text-[var(--ui-link)]" /> Link utili
               </label>
               <button
                 type="button"
@@ -3271,7 +3287,7 @@ function ElementDetailPanel({
                     ],
                   })
                 }
-                className="inline-flex items-center gap-1 rounded-lg bg-[#e6eef8] px-2.5 py-1.5 text-[10px] font-black uppercase text-[#0150a0] transition hover:bg-[#d3e2f4]"
+                className="inline-flex items-center gap-1 rounded-lg bg-[color-mix(in_srgb,var(--ui-link)_10%,transparent)] px-2.5 py-1.5 text-[11px] font-black uppercase text-[var(--ui-link)] transition hover:bg-[color-mix(in_srgb,var(--ui-link)_10%,transparent)]"
               >
                 <Plus size={11} /> Aggiungi link
               </button>
@@ -3333,8 +3349,8 @@ function ElementDetailPanel({
           {/* Campi da valorizzare */}
           <div className="rounded-2xl border border-slate-100 bg-slate-50/50 p-4">
             <div className="mb-3 flex items-center justify-between">
-              <label className="inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest text-slate-500">
-                <ListChecks size={12} className="text-[#0150a0]" /> Campi da
+              <label className="inline-flex items-center gap-1.5 text-[11px] font-black uppercase tracking-widest text-slate-500">
+                <ListChecks size={12} className="text-[var(--ui-link)]" /> Campi da
                 valorizzare
               </label>
               <button
@@ -3354,7 +3370,7 @@ function ElementDetailPanel({
                     ],
                   })
                 }
-                className="inline-flex items-center gap-1 rounded-lg bg-[#e6eef8] px-2.5 py-1.5 text-[10px] font-black uppercase text-[#0150a0] transition hover:bg-[#d3e2f4]"
+                className="inline-flex items-center gap-1 rounded-lg bg-[color-mix(in_srgb,var(--ui-link)_10%,transparent)] px-2.5 py-1.5 text-[11px] font-black uppercase text-[var(--ui-link)] transition hover:bg-[color-mix(in_srgb,var(--ui-link)_10%,transparent)]"
               >
                 <Plus size={11} /> Aggiungi campo
               </button>
@@ -3384,7 +3400,7 @@ function ElementDetailPanel({
                     key={campo.id}
                     className={`rounded-xl border p-3 ${
                       isFisso
-                        ? "border-[#0150a0]/20 bg-[#f4f8fd]"
+                        ? "border-[var(--ui-link)]/20 bg-[#f4f8fd]"
                         : "border-slate-100 bg-white"
                     }`}
                   >
@@ -3409,9 +3425,9 @@ function ElementDetailPanel({
                             ? "Valore fisso: sempre questo (clicca per renderlo variabile)"
                             : "Clicca se il valore è sempre lo stesso"
                         }
-                        className={`shrink-0 rounded-lg px-2.5 py-1.5 text-[9px] font-black uppercase tracking-widest transition-all ${
+                        className={`shrink-0 rounded-lg px-2.5 py-1.5 text-[11px] font-black uppercase tracking-widest transition-all ${
                           isFisso
-                            ? "bg-[#0150a0] text-[#ffffff] shadow-sm"
+                            ? "bg-[var(--cobalt-500)] text-[var(--paper-100)] shadow-sm"
                             : "border border-slate-200 bg-white text-slate-400 hover:border-slate-300 hover:text-slate-600"
                         }`}
                       >
@@ -3460,7 +3476,7 @@ function ElementDetailPanel({
                         }
                         className={`flex-1 rounded-lg border px-3 py-2 text-xs font-semibold outline-none transition-all ${
                           isFisso
-                            ? "border-[#0150a0]/20 bg-white text-[#0150a0] focus:border-[#0150a0]/40"
+                            ? "border-[var(--ui-link)]/20 bg-white text-[var(--ui-link)] focus:border-[var(--ui-link)]/40"
                             : "border-transparent bg-slate-50 focus:border-slate-300"
                         }`}
                       />
@@ -3472,7 +3488,7 @@ function ElementDetailPanel({
                           className={`shrink-0 rounded-lg p-2 transition-all ${
                             copiedCampoId === campo.id
                               ? "bg-emerald-50 text-emerald-600"
-                              : "bg-[#e6eef8] text-[#0150a0] hover:bg-[#d3e2f4]"
+                              : "bg-[color-mix(in_srgb,var(--ui-link)_10%,transparent)] text-[var(--ui-link)] hover:bg-[color-mix(in_srgb,var(--ui-link)_10%,transparent)]"
                           }`}
                         >
                           {copiedCampoId === campo.id ? (
@@ -3496,7 +3512,7 @@ function ElementDetailPanel({
             type="button"
             variant="danger"
             onClick={onDelete}
-            className="gap-1.5 text-[10px] font-black uppercase"
+            className="gap-1.5 text-[11px] font-black uppercase"
           >
             <Trash2 size={12} /> Elimina
           </AppButton>
@@ -3625,7 +3641,7 @@ function FontiGoogleView() {
     div.setAttribute(
       "data-mxgraph",
       JSON.stringify({
-        highlight: "#0150a0",
+        highlight: "#1A3DC2",
         nav: true,
         resize: true,
         toolbar: "zoom layers",
@@ -3670,7 +3686,7 @@ function FontiGoogleView() {
       <AppCard className="mb-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="mr-2 text-[10px] font-black uppercase tracking-widest text-slate-400">
+            <span className="mr-2 text-[11px] font-black uppercase tracking-widest text-slate-400">
               Cliente
             </span>
 
@@ -3686,7 +3702,7 @@ function FontiGoogleView() {
                   key={c.key}
                   type="button"
                   onClick={() => setSelected(c.key)}
-                  className={`rounded-lg px-5 py-2.5 text-[10px] font-black uppercase transition-all ${
+                  className={`rounded-lg px-5 py-2.5 text-[11px] font-black uppercase transition-all ${
                     selected === c.key
                       ? "bg-white text-slate-900 shadow-sm"
                       : "text-slate-500 hover:text-slate-700"
@@ -3703,7 +3719,7 @@ function FontiGoogleView() {
             variant="secondary"
             onClick={() => void loadFlusso(selected)}
             disabled={loading || !selected}
-            className="gap-2 text-[10px] font-black uppercase"
+            className="gap-2 text-[11px] font-black uppercase"
           >
             {loading ? (
               <Loader2 size={12} className="animate-spin" />
@@ -3739,14 +3755,14 @@ function FontiGoogleView() {
             <AppCard padded={false} className="overflow-hidden">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-4">
                 <div className="flex items-center gap-3">
-                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#e6eef8] text-[#0150a0]">
+                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[color-mix(in_srgb,var(--ui-link)_10%,transparent)] text-[var(--ui-link)]">
                     <Workflow size={16} />
                   </div>
                   <div>
                     <h2 className="text-sm font-black uppercase tracking-tight text-slate-900">
                       {data.diagram.title || "Diagramma di flusso"}
                     </h2>
-                    <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">
+                    <p className="text-[11px] font-bold uppercase tracking-widest text-slate-400">
                       Ultima modifica:{" "}
                       {formatDateTime(data.diagram.modifiedAt)}
                     </p>
@@ -3757,7 +3773,7 @@ function FontiGoogleView() {
                   href={data.diagram.url}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-[10px] font-black uppercase text-slate-600 transition hover:bg-slate-50"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-black uppercase text-slate-600 transition hover:bg-slate-50"
                 >
                   <ExternalLink size={11} /> Apri in draw.io
                 </a>
@@ -3780,14 +3796,14 @@ function FontiGoogleView() {
             <AppCard padded={false} className="overflow-hidden">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-4">
                 <div className="flex items-center gap-3">
-                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#e6eef8] text-[#0150a0]">
+                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[color-mix(in_srgb,var(--ui-link)_10%,transparent)] text-[var(--ui-link)]">
                     <FileText size={16} />
                   </div>
                   <div>
                     <h2 className="text-sm font-black uppercase tracking-tight text-slate-900">
                       {data.doc.title || "Documento flussi"}
                     </h2>
-                    <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">
+                    <p className="text-[11px] font-bold uppercase tracking-widest text-slate-400">
                       Ultima modifica: {formatDateTime(data.doc.modifiedAt)}
                     </p>
                   </div>
@@ -3797,7 +3813,7 @@ function FontiGoogleView() {
                   href={data.doc.url}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-[10px] font-black uppercase text-slate-600 transition hover:bg-slate-50"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-black uppercase text-slate-600 transition hover:bg-slate-50"
                 >
                   <ExternalLink size={11} /> Apri in Google Docs
                 </a>

@@ -216,7 +216,7 @@ function SortableColumnItem({
         <button
           type="button"
           onClick={() => onToggleColumn(col.id)}
-          className="flex items-center gap-2 text-[10px] font-bold uppercase"
+          className="flex items-center gap-2 text-[11px] font-bold uppercase"
         >
           {col.visible ? (
             <Eye size={12} className="text-blue-500" />
@@ -242,7 +242,7 @@ function SortableColumnItem({
         type="button"
         {...attributes}
         {...listeners}
-        className="px-2 py-1 text-[9px] font-bold uppercase text-slate-400 rounded hover:bg-slate-100 cursor-grab active:cursor-grabbing"
+        className="px-2 py-1 text-[11px] font-bold uppercase text-slate-400 rounded hover:bg-slate-100 cursor-grab active:cursor-grabbing"
         title="Trascina"
       >
         Drag
@@ -654,13 +654,13 @@ export default function StoricoTicketPage() {
   if (loading) {
     return (
       <AppPage
-        title="Database Incident"
-        subtitle="Inizializzazione sistema"
+        title="Incident"
+        subtitle="Caricamento degli incident…"
         maxWidth="full"
       >
         <AppCard className="flex min-h-[420px] flex-col items-center justify-center">
           <div className="mb-4 h-10 w-10 animate-spin rounded-full border-[3px] border-slate-100 border-t-blue-600" />
-          <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-slate-400">
+          <span className="text-[11px] font-bold uppercase tracking-[0.2em] text-slate-400">
             Inizializzazione Sistema
           </span>
         </AppCard>
@@ -670,7 +670,7 @@ export default function StoricoTicketPage() {
 
   if (error) {
     return (
-      <AppPage title="Database Attività" subtitle="Errore caricamento dati" maxWidth="full">
+      <AppPage title="Incident" subtitle="Non è stato possibile caricare i dati. Ricarica la pagina per riprovare." maxWidth="full">
         <AppCard className="text-sm font-semibold text-red-600">Errore: {error}</AppCard>
       </AppPage>
     );
@@ -678,8 +678,8 @@ export default function StoricoTicketPage() {
 
   return (
     <AppPage
-      title="Database Attività"
-      subtitle={`Numero Attività = ${filteredTickets.length}`}
+      title="Incident"
+      subtitle={`${filteredTickets.length} ${filteredTickets.length === 1 ? "risultato" : "risultati"}`}
       maxWidth="full"
       actions={
         <AppCard className="flex flex-wrap items-center gap-6 p-2">
@@ -699,7 +699,7 @@ export default function StoricoTicketPage() {
 
             <div className="flex items-center gap-10 bg-slate-50 p-1 rounded-xl border border-slate-100">
               <select
-                className="bg-transparent px-2 py-1 text-[10px] font-bold uppercase text-slate-600 outline-none w-28"
+                className="bg-transparent px-2 py-1 text-[11px] font-bold uppercase text-slate-600 outline-none w-28"
                 value={selectedCliente}
                 onChange={(e) => setSelectedCliente(e.target.value)}
               >
@@ -712,7 +712,7 @@ export default function StoricoTicketPage() {
               </select>
 
               <select
-                className="bg-transparent px-2 py-1 text-[10px] font-bold uppercase text-slate-600 outline-none w-28"
+                className="bg-transparent px-2 py-1 text-[11px] font-bold uppercase text-slate-600 outline-none w-28"
                 value={selectedSprint}
                 onChange={(e) => setSelectedSprint(e.target.value)}
               >
@@ -725,7 +725,7 @@ export default function StoricoTicketPage() {
               </select>
              
               <select
-                className="bg-transparent px-2 py-1 text-[10px] font-bold uppercase text-slate-600 outline-none w-32"
+                className="bg-transparent px-2 py-1 text-[11px] font-bold uppercase text-slate-600 outline-none w-32"
                 value={selectedStato}
                 onChange={(e) => setSelectedStato(e.target.value)}
               >
@@ -738,7 +738,7 @@ export default function StoricoTicketPage() {
               </select>
 
               <select
-                className="bg-transparent px-2 py-1 text-[10px] font-bold uppercase text-slate-600 outline-none w-32"
+                className="bg-transparent px-2 py-1 text-[11px] font-bold uppercase text-slate-600 outline-none w-32"
                 value={selectedAssegnatario}
                 onChange={(e) => setSelectedAssegnatario(e.target.value)}
               >
@@ -751,7 +751,7 @@ export default function StoricoTicketPage() {
               </select>
             </div>
                 <div className="flex items-center gap-2">
-  <span className="text-[10px] font-bold uppercase text-slate-400">Ricorsivo</span>
+  <span className="text-[11px] font-bold uppercase text-slate-400">Ricorsivo</span>
 
   <AppButton
     type="button"
@@ -761,7 +761,7 @@ export default function StoricoTicketPage() {
         prev === '' ? 'si' : prev === 'si' ? 'no' : ''
       )
     }
-    className={`gap-2 text-[10px] font-black uppercase ${
+    className={`gap-2 text-[11px] font-black uppercase ${
       selectedRicorsivo === 'si'
         ? 'border-blue-200 bg-blue-50 text-blue-600 hover:bg-blue-100'
         : selectedRicorsivo === 'no'
@@ -785,7 +785,7 @@ export default function StoricoTicketPage() {
               type="button"
               variant={filterAttenzioneBusiness ? 'primary' : 'secondary'}
               onClick={() => setFilterAttenzioneBusiness(!filterAttenzioneBusiness)}
-              className="gap-2 text-[10px] font-bold uppercase tracking-tight"
+              className="gap-2 text-[11px] font-bold uppercase tracking-tight"
             >
               <AlertTriangle size={14} />
               Att. Business
@@ -797,7 +797,7 @@ export default function StoricoTicketPage() {
               onClick={() =>
                 setFilterIncFiglioMancante(!filterIncFiglioMancante)
               }
-              className="gap-2 text-[10px] font-bold uppercase tracking-tight"
+              className="gap-2 text-[11px] font-bold uppercase tracking-tight"
               title="Incident con INC padre presente ma N° INC (figlio) ancora vuoto"
             >
               <ExternalLink size={14} />
@@ -830,7 +830,7 @@ export default function StoricoTicketPage() {
               type="button"
               variant="secondary"
               onClick={() => setShowExport(true)}
-              className="gap-2 text-[10px] font-bold uppercase tracking-tight"
+              className="gap-2 text-[11px] font-bold uppercase tracking-tight"
               title="Scarica in Excel gli incident filtrati"
             >
               <Download size={14} />
@@ -885,7 +885,7 @@ export default function StoricoTicketPage() {
                       key={col.id}
                       onClick={() => handleSort(col.id)}
                       style={getStickyStyles(col, true)}
-                      className={`px-5 py-4 text-[10px] font-bold uppercase tracking-widest text-slate-400 cursor-pointer select-none hover:text-slate-700 transition-colors ${getColWidthClass(
+                      className={`px-5 py-4 text-[11px] font-bold uppercase tracking-widest text-slate-400 cursor-pointer select-none hover:text-slate-700 transition-colors ${getColWidthClass(
                         col.id
                       )} ${col.pinned ? 'sticky' : ''}`}
                     >
@@ -922,7 +922,7 @@ export default function StoricoTicketPage() {
                           />
                         )}
                         {col.id === 'numero_ore' && (
-                          <span className="text-[10px] font-bold text-slate-700">
+                          <span className="text-[11px] font-bold text-slate-700">
                             {(t.numero_ore || 0).toLocaleString('it-IT', {
                               minimumFractionDigits: 2,
                               maximumFractionDigits: 2,
@@ -931,7 +931,7 @@ export default function StoricoTicketPage() {
                         )}
                         {col.id === 'tipo_di_attivita' && (
                           <select
-                            className="bg-transparent text-[10px] font-bold text-slate-600 outline-none"
+                            className="bg-transparent text-[11px] font-bold text-slate-600 outline-none"
                             value={t.tipo_di_attivita || ''}
                             onChange={(e) =>
                               handleUpdate(t.id, 'tipo_di_attivita', e.target.value)
@@ -954,7 +954,7 @@ export default function StoricoTicketPage() {
 
                         {col.id === 'sprint' && (
                           <select
-                            className="bg-transparent text-[10px] font-bold text-slate-600 outline-none"
+                            className="bg-transparent text-[11px] font-bold text-slate-600 outline-none"
                             value={t.sprint || ''}
                             onChange={(e) => handleUpdate(t.id, 'sprint', e.target.value)}
                           >
@@ -969,10 +969,10 @@ export default function StoricoTicketPage() {
 
                         {col.id === 'stato' && (
                           <select
-                            className={`text-[9px] font-bold uppercase px-2 py-1 rounded-lg outline-none cursor-pointer border ${
+                            className={`text-[11px] font-bold uppercase px-2 py-1 rounded-lg outline-none cursor-pointer border ${
                               t.stato === 'Attenzione Business'
-                                ? 'bg-amber-500 text-[#ffffff] border-amber-600'
-                                : 'bg-slate-900 text-[#ffffff] border-transparent'
+                                ? 'bg-amber-500 text-[var(--paper-100)] border-amber-600'
+                                : 'bg-slate-900 text-[var(--paper-100)] border-transparent'
                             }`}
                             value={t.stato || ''}
                             onChange={(e) => handleUpdate(t.id, 'stato', e.target.value)}
@@ -991,7 +991,7 @@ export default function StoricoTicketPage() {
                               href={getUrl(t.link_tag)}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="inline-block bg-blue-50 text-blue-600 border border-blue-100 px-2 py-1 rounded text-[10px] font-mono font-bold hover:bg-blue-600 hover:text-[#ffffff] transition-colors"
+                              className="inline-block bg-blue-50 text-blue-600 border border-blue-100 px-2 py-1 rounded text-[11px] font-mono font-bold hover:bg-blue-600 hover:text-[var(--paper-100)] transition-colors"
                             >
                               {t.n_tag || 'Link'}
                             </a>
@@ -1043,9 +1043,9 @@ export default function StoricoTicketPage() {
 
                                       handleUpdate(t.id, 'applicativo', next);
                                     }}
-                                    className={`px-2 py-1 rounded-md border text-[9px] font-bold uppercase transition-colors ${
+                                    className={`px-2 py-1 rounded-md border text-[11px] font-bold uppercase transition-colors ${
                                       selected
-                                        ? 'bg-blue-600 text-[#ffffff] border-blue-600'
+                                        ? 'bg-blue-600 text-[var(--paper-100)] border-blue-600'
                                         : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
                                     }`}
                                   >
@@ -1059,7 +1059,7 @@ export default function StoricoTicketPage() {
 
                         {col.id === 'numero_storia' && (
                           <input
-                            className="bg-slate-50 border-transparent px-2 py-1 rounded text-[10px] font-mono w-20"
+                            className="bg-slate-50 border-transparent px-2 py-1 rounded text-[11px] font-mono w-20"
                             value={t.numero_storia || ''}
                             onChange={(e) =>
                               handleUpdate(t.id, 'numero_storia', e.target.value)
@@ -1070,7 +1070,7 @@ export default function StoricoTicketPage() {
                           <button
                             type="button"
                             onClick={() => handleUpdate(t.id, 'ricorsivo', !t.ricorsivo)}
-                            className={`inline-flex items-center gap-2 px-2.5 py-1.5 rounded-xl border text-[10px] font-bold uppercase transition-all ${
+                            className={`inline-flex items-center gap-2 px-2.5 py-1.5 rounded-xl border text-[11px] font-bold uppercase transition-all ${
                               t.ricorsivo
                                 ? 'bg-blue-50 text-blue-600 border-blue-200 hover:bg-blue-100'
                                 : 'bg-slate-50 text-slate-400 border-slate-200 hover:bg-slate-100'
@@ -1088,7 +1088,7 @@ export default function StoricoTicketPage() {
                                 type="number"
                                 min="0"
                                 max="100"
-                                className="bg-slate-100/50 border-transparent px-1 py-0.5 rounded text-[10px] font-mono font-bold text-slate-600 w-10 outline-none focus:ring-1 focus:ring-green-500 focus:bg-white transition-all appearance-none"
+                                className="bg-slate-100/50 border-transparent px-1 py-0.5 rounded text-[11px] font-mono font-bold text-slate-600 w-10 outline-none focus:ring-1 focus:ring-green-500 focus:bg-white transition-all appearance-none"
                                 value={t.percentuale_avanzamento ?? 0}
                                 onChange={(e) => {
                                   const val = Math.min(
@@ -1144,7 +1144,7 @@ export default function StoricoTicketPage() {
 
                         {col.id === 'assignee' && (
                           <select
-                            className="bg-transparent text-[10px] font-bold uppercase outline-none text-slate-600"
+                            className="bg-transparent text-[11px] font-bold uppercase outline-none text-slate-600"
                             value={t.assignee || ''}
                             onChange={(e) => handleUpdate(t.id, 'assignee', e.target.value)}
                           >
@@ -1159,7 +1159,7 @@ export default function StoricoTicketPage() {
 
                         {col.id === 'cliente' && (
                           <select
-                            className="bg-transparent text-[10px] font-bold uppercase outline-none text-slate-600"
+                            className="bg-transparent text-[11px] font-bold uppercase outline-none text-slate-600"
                             value={t.cliente_id || ''}
                             onChange={(e) => handleUpdate(t.id, 'cliente_id', e.target.value)}
                           >
@@ -1174,7 +1174,7 @@ export default function StoricoTicketPage() {
 
                         {col.id === 'priorita' && (
                           <select
-                            className={`text-[9px] font-bold uppercase px-2 py-1 rounded-lg outline-none border ${
+                            className={`text-[11px] font-bold uppercase px-2 py-1 rounded-lg outline-none border ${
                               t.priorita === 'Alta'
                                 ? 'bg-red-50 text-red-600 border-red-100'
                                 : t.priorita === 'Media'
@@ -1205,7 +1205,7 @@ export default function StoricoTicketPage() {
 
                             return (
                               <span
-                                className={`text-[10px] font-bold ${
+                                className={`text-[11px] font-bold ${
                                   isStale ? 'text-red-500' : 'text-slate-400'
                                 }`}
                               >
@@ -1224,7 +1224,7 @@ export default function StoricoTicketPage() {
                           <div className="relative flex items-center gap-2 group">
                             <input
                               type="date"
-                              className={`border-transparent px-2 py-1 rounded-lg text-[10px] font-bold outline-none focus:ring-1 focus:ring-blue-500 focus:bg-white transition-all cursor-pointer appearance-none ${
+                              className={`border-transparent px-2 py-1 rounded-lg text-[11px] font-bold outline-none focus:ring-1 focus:ring-blue-500 focus:bg-white transition-all cursor-pointer appearance-none ${
                                 t.rilascio_collaudo_eseguito
                                   ? 'bg-green-50 text-green-700'
                                   : 'bg-slate-100/50 text-slate-600'
@@ -1235,7 +1235,7 @@ export default function StoricoTicketPage() {
                               }
                             />
 
-                            <label className="flex items-center gap-1 text-[9px] font-bold uppercase text-slate-500 cursor-pointer">
+                            <label className="flex items-center gap-1 text-[11px] font-bold uppercase text-slate-500 cursor-pointer">
                               <input
                                 type="checkbox"
                                 checked={!!t.rilascio_collaudo_eseguito}
@@ -1267,7 +1267,7 @@ export default function StoricoTicketPage() {
                           <div className="relative flex items-center gap-2 group">
                             <input
                               type="date"
-                              className={`border-transparent px-2 py-1 rounded-lg text-[10px] font-bold outline-none focus:ring-1 focus:ring-blue-500 focus:bg-white transition-all cursor-pointer appearance-none ${
+                              className={`border-transparent px-2 py-1 rounded-lg text-[11px] font-bold outline-none focus:ring-1 focus:ring-blue-500 focus:bg-white transition-all cursor-pointer appearance-none ${
                                 t.rilascio_produzione_eseguito
                                   ? 'bg-green-50 text-green-700'
                                   : 'bg-slate-100/50 text-slate-600'
@@ -1278,7 +1278,7 @@ export default function StoricoTicketPage() {
                               }
                             />
 
-                            <label className="flex items-center gap-1 text-[9px] font-bold uppercase text-slate-500 cursor-pointer">
+                            <label className="flex items-center gap-1 text-[11px] font-bold uppercase text-slate-500 cursor-pointer">
                               <input
                                 type="checkbox"
                                 checked={!!t.rilascio_produzione_eseguito}
@@ -1310,7 +1310,7 @@ export default function StoricoTicketPage() {
                           <div className="relative flex items-center group">
                             <input
                               type="date"
-                              className="bg-slate-100/50 border-transparent px-2 py-1 rounded-lg text-[10px] font-bold text-slate-600 outline-none focus:ring-1 focus:ring-blue-500 focus:bg-white transition-all cursor-pointer appearance-none"
+                              className="bg-slate-100/50 border-transparent px-2 py-1 rounded-lg text-[11px] font-bold text-slate-600 outline-none focus:ring-1 focus:ring-blue-500 focus:bg-white transition-all cursor-pointer appearance-none"
                               value={t.data_chiusura_attivita || ''}
                               onChange={(e) =>
                                 handleUpdate(t.id, 'data_chiusura_attivita', e.target.value)
@@ -1331,7 +1331,7 @@ export default function StoricoTicketPage() {
                         )}
 
                         {col.id === 'data_apertura_attivita' && (
-                          <span className="text-[10px] font-bold text-slate-600">
+                          <span className="text-[11px] font-bold text-slate-600">
                             {formatDateOnly(t.creato_at)}
                           </span>
                         )}

@@ -62,7 +62,7 @@ const parseDroppable = (droppableId: string) => {
   return { section: section as "work" | "sprint", key: key || UNASSIGNED_KEY };
 };
 
-const BRAND = "#0150a0";
+const BRAND = "var(--ui-link)";
 const BRAND_BG = "#eaf2fb";
 const BRAND_SOFT_TEXT = "#0150a0CC";
 const BRAND_BORDER = "#0150a033";
@@ -462,8 +462,8 @@ export default function TicketsDashboardByAssignee() {
   if (loading) {
     return (
       <AppPage
-        title="Attività in corso"
-        subtitle="Caricamento dashboard ticket"
+        title="Attività in lavorazione"
+        subtitle="Caricamento delle attività…"
         icon={<AppWindow className="h-5 w-5" />}
       >
         <AppCard className="flex h-[300px] items-center justify-center p-8">
@@ -477,8 +477,8 @@ export default function TicketsDashboardByAssignee() {
 
   return (
     <AppPage
-      title="Attività in corso"
-      subtitle={`Tutti i ticket con sprint = "${filterSprint}" — drag: work TRUE / sprint FALSE`}
+      title="Attività in lavorazione"
+      subtitle={`Ticket dello sprint “${filterSprint}”`}
       icon={<AppWindow className="h-5 w-5" />}
       maxWidth="full"
       actions={
@@ -490,7 +490,7 @@ export default function TicketsDashboardByAssignee() {
                 type="button"
                 variant={filterSprint === type ? "primary" : "ghost"}
                 onClick={() => setFilterSprint(type)}
-                className="px-6 py-1.5 text-[10px] font-black uppercase"
+                className="px-6 py-1.5 text-[11px] font-black uppercase"
               >
                 {type}
               </AppButton>
@@ -541,7 +541,7 @@ export default function TicketsDashboardByAssignee() {
                 <AppButton
                   type="button"
                   variant="secondary"
-                  className="rounded-full px-3 py-1.5 text-[10px] font-black uppercase"
+                  className="rounded-full px-3 py-1.5 text-[11px] font-black uppercase"
                   aria-label={
                     showRecurringSection
                       ? "Chiudi attività ricorsive"
@@ -563,7 +563,7 @@ export default function TicketsDashboardByAssignee() {
                     }
                   />
                   <div>
-                    <div className="text-[10px] font-black uppercase tracking-[0.25em]">
+                    <div className="text-[11px] font-black uppercase tracking-[0.25em]">
                       Attività Ricorsive
                     </div>
                     <div className="text-[12px] font-bold opacity-70">
@@ -634,7 +634,7 @@ export default function TicketsDashboardByAssignee() {
                 <AppCard
                   key={col.key}
                   padded={false}
-                  className="flex w-96 flex-shrink-0 flex-col gap-4 border-gray-200 bg-[#0150a0]/30 p-3"
+                  className="flex w-96 flex-shrink-0 flex-col gap-4 border-gray-200 bg-[var(--cobalt-500)]/30 p-3"
                 >
                   <div className="flex items-center justify-between px-5 py-4 rounded-l bg-white shadow-sm border border-gray-100">
                     <div className="min-w-0">
@@ -652,7 +652,7 @@ export default function TicketsDashboardByAssignee() {
                       className="flex items-center justify-between px-5 py-4 rounded-l shadow-sm mb-4"
                       style={{ background: BRAND_BG, color: BRAND }}
                     >
-                      <span className="text-[10px] font-black uppercase tracking-widest">
+                      <span className="text-[11px] font-black uppercase tracking-widest">
                         In lavorazione ora
                       </span>
                       <span className="text-xs font-black bg-white/50 px-2 py-0.5 rounded-l">
@@ -715,7 +715,7 @@ export default function TicketsDashboardByAssignee() {
                         <ChevronDown size={14} />
                       )}
 
-                      <span className="text-[10px] font-black uppercase tracking-widest text-wrap">
+                      <span className="text-[11px] font-black uppercase tracking-widest text-wrap">
                         In {filterSprint}
                       </span>
 
@@ -793,14 +793,14 @@ function TicketCard({
     >
       <div className="flex flex-wrap gap-2 items-center mb-3">
         <span
-          className="text-[9px] font-black px-3 py-1 rounded-full uppercase"
+          className="text-[11px] font-black px-3 py-1 rounded-full uppercase"
           style={{ color: BRAND, background: BRAND_BG }}
         >
           {ticket.clienti?.nome || "N/D"}
         </span>
 
         {ticket.ricorsivo && (
-          <span className="text-[9px] font-black px-3 py-1 rounded-full uppercase bg-violet-50 text-violet-600">
+          <span className="text-[11px] font-black px-3 py-1 rounded-full uppercase bg-violet-50 text-violet-600">
             Ricorsivo
           </span>
         )}
@@ -809,7 +809,7 @@ function TicketCard({
           {ticket.percentuale_avanzamento !== undefined &&
             ticket.percentuale_avanzamento !== null && (
               <span
-                className="flex items-center justify-center min-w-[24px] h-5 px-1.5 text-[9px] font-black text-[#ffffff] bg-emerald-500 rounded-full shadow-sm"
+                className="flex items-center justify-center min-w-[24px] h-5 px-1.5 text-[11px] font-black text-[var(--paper-100)] bg-emerald-500 rounded-full shadow-sm"
                 title="Avanzamento"
               >
                 {ticket.percentuale_avanzamento}%
@@ -819,7 +819,7 @@ function TicketCard({
           {ticket.numero_priorita !== undefined &&
             ticket.numero_priorita !== null && (
               <span
-                className="flex items-center justify-center w-5 h-5 text-[10px] font-bold text-[#ffffff] bg-red-500 rounded-full shadow-sm"
+                className="flex items-center justify-center w-5 h-5 text-[11px] font-bold text-[var(--paper-100)] bg-red-500 rounded-full shadow-sm"
                 title="Priorità"
               >
                 {ticket.numero_priorita}
@@ -836,7 +836,7 @@ function TicketCard({
             {ticket.applicativo.map((app, idx) => (
               <span
                 key={idx}
-                className="text-[9px] font-bold text-gray-400 bg-gray-50 px-2 py-1 rounded-md flex items-center gap-1"
+                className="text-[11px] font-bold text-gray-400 bg-gray-50 px-2 py-1 rounded-md flex items-center gap-1"
               >
                 <AppWindow size={10} />
                 {app}
@@ -855,7 +855,7 @@ function TicketCard({
         {ticket._tipo === "incident" ? (
           <span
             title="Incident"
-            className="flex items-center gap-1 rounded-md bg-red-50 px-1.5 py-0.5 text-[9px] font-black uppercase tracking-tight text-red-600"
+            className="flex items-center gap-1 rounded-md bg-red-50 px-1.5 py-0.5 text-[11px] font-black uppercase tracking-tight text-red-600"
           >
             <Zap size={10} className="stroke-[2.5]" />
             Incident
@@ -863,7 +863,7 @@ function TicketCard({
         ) : (
           <span
             title="Attività"
-            className="flex items-center gap-1 rounded-md bg-blue-50 px-1.5 py-0.5 text-[9px] font-black uppercase tracking-tight text-[#0150a0]"
+            className="flex items-center gap-1 rounded-md bg-blue-50 px-1.5 py-0.5 text-[11px] font-black uppercase tracking-tight text-[var(--ui-link)]"
           >
             <ClipboardList size={10} className="stroke-[2.5]" />
             Attività

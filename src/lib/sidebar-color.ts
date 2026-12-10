@@ -3,7 +3,7 @@
 
 export const SIDEBAR_COLOR_PRESETS = [
   { value: "", label: "Predefinito" },
-  { value: "#0150a0", label: "Blu HRM" },
+  { value: "#1A3DC2", label: "Blu HRM" },
   { value: "#0f172a", label: "Notte" },
   { value: "#1f2937", label: "Grafite" },
   { value: "#065f46", label: "Verde bosco" },

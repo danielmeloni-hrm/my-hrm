@@ -16,6 +16,8 @@ import {
 } from "lucide-react";
 import AbilitazioneUtentiModal from "@/components/clienti/AbilitazioneUtentiModal";
 import ModalPortal from "@/components/ui/ModalPortal";
+import { alertDialog, confirmDialog } from '@/lib/dialogs'
+import { toast } from '@/lib/toast'
 
 const supabase = createClient();
 
@@ -152,7 +154,7 @@ export default function ClientiPage() {
   setSavingSteps(false);
 
   if (error) {
-    alert(`Errore salvataggio flusso: ${error.message}`);
+    void alertDialog(`Errore salvataggio flusso: ${error.message}`);
     return;
   }
 
@@ -176,7 +178,7 @@ export default function ClientiPage() {
               placeholder="Cerca cliente..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full rounded-xl border border-transparent bg-slate-50 pl-10 pr-4 py-2.5 text-sm outline-none transition-all focus:border-slate-300 focus:bg-white focus:ring-2 focus:ring-[#0150a0]/20"
+              className="w-full rounded-xl border border-transparent bg-slate-50 pl-10 pr-4 py-2.5 text-sm outline-none transition-all focus:border-slate-300 focus:bg-white focus:ring-2 focus:ring-[var(--focus-ring)]/20"
             />
           </div>
         </AppCard>
@@ -219,7 +221,7 @@ export default function ClientiPage() {
                           onClick={() => openFlussoProgetto(cliente)}
                           className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100"
                         >
-                          <Workflow className="h-4 w-4 text-[#0150a0]" />
+                          <Workflow className="h-4 w-4 text-[var(--ui-link)]" />
                           Flusso Progetto
                         </button>
 
@@ -230,7 +232,7 @@ export default function ClientiPage() {
                           }}
                           className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100"
                         >
-                          <UserPlus className="h-4 w-4 text-[#0150a0]" />
+                          <UserPlus className="h-4 w-4 text-[var(--ui-link)]" />
                           Abilitazione Utenti
                         </button>
                       </div>
@@ -239,7 +241,7 @@ export default function ClientiPage() {
 
                   <div className="flex items-center gap-3 pr-10">
                     <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-100">
-                      <Building2 className="h-5 w-5 text-[#0150a0]" />
+                      <Building2 className="h-5 w-5 text-[var(--ui-link)]" />
                     </div>
 
                     <div>
@@ -297,7 +299,7 @@ export default function ClientiPage() {
                     onClick={() => toggleStep(step.key)}
                     className={`flex w-full items-center justify-between rounded-xl border p-4 text-left transition ${
                       active
-                        ? "border-[#0150a0] bg-blue-50"
+                        ? "border-[var(--ui-link)] bg-blue-50"
                         : "border-gray-200 bg-white hover:bg-gray-50"
                     }`}
                   >
@@ -311,7 +313,7 @@ export default function ClientiPage() {
                     <span
                       className={`rounded-full px-3 py-1 text-xs font-bold ${
                         active
-                          ? "bg-[#0150a0] text-[#ffffff]"
+                          ? "bg-[var(--cobalt-500)] text-[var(--paper-100)]"
                           : "bg-gray-100 text-gray-500"
                       }`}
                     >
@@ -333,7 +335,7 @@ export default function ClientiPage() {
               <button
                 onClick={saveFlussoProgetto}
                 disabled={savingSteps}
-                className="flex items-center gap-2 rounded-xl bg-[#0150a0] px-4 py-2 text-sm font-semibold text-[#ffffff] hover:bg-[#014080] disabled:opacity-60"
+                className="flex items-center gap-2 rounded-xl bg-[var(--cobalt-500)] px-4 py-2 text-sm font-semibold text-[var(--paper-100)] hover:bg-[var(--cobalt-600)] disabled:opacity-60"
               >
                 <Save className="h-4 w-4" />
                 {savingSteps ? "Salvataggio..." : "Salva flusso"}

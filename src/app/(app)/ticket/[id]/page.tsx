@@ -1,10 +1,14 @@
 'use client'
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase'
 import { useTicket } from '../../hooks/useTicket'
 import MailThread from '@/components/ticket/MailThread'
+import TicketEmailSummary from '@/components/ticket/TicketEmailSummary'
+import TicketEmailNotesSync from '@/components/ticket/TicketEmailNotesSync'
+import { isNotaDaEmail, senzaMarcatoreEmail } from '@/lib/storia-ticket'
+import NotaEmailView, { IconeNotaEmail } from '@/components/ticket/NotaEmailView'
 import ReleasePipeline from '@/components/ticket/ReleasePipeline'
 import TicketTasks, {
   elencoCodiciTask,
@@ -29,7 +33,10 @@ import {
   CalendarRange,
   Pin,
   CheckSquare,
-  Plus,Phone, FileText,Mail,
+  Plus,
+  Phone,
+  FileText,
+  Mail,
   Link2,
 } from 'lucide-react'
 import {
@@ -41,6 +48,8 @@ import {
   TIPOLOGIA_TICKET,
   PRIORITA_LIST,
 } from "@/components/parametri_ticket/attivita";
+import { alertDialog, confirmDialog } from '@/lib/dialogs'
+import { toast } from '@/lib/toast'
 
 /**
  * Gli stati arrivano da STATO_TICKET_LIST (@/components/parametri_ticket/attivita),
@@ -97,14 +106,14 @@ const PRIORITA_OPTIONS = ['Bassa', 'Media', 'Alta', 'Urgente']
 const ui = {
   card: 'bg-white border border-gray-200 rounded-xl shadow-sm',
   sectionTitle:
-    'text-xs font-black text-[#0150a0] uppercase tracking-widest border-b border-gray-100 pb-3',
-  label: 'text-[10px] font-black uppercase tracking-widest text-gray-400',
+    'text-xs font-black text-[var(--ui-link)] uppercase tracking-widest border-b border-gray-100 pb-3',
+  label: 'text-[11px] font-black uppercase tracking-widest text-gray-400',
   field:
-    'w-full bg-gray-50 border border-gray-200 rounded-lg px-3 py-3 text-sm font-semibold text-gray-800 outline-none transition-all focus:ring-2 focus:ring-[#0150a0]/20 focus:border-[#0150a0]/30',
+    'w-full bg-gray-50 border border-gray-200 rounded-lg px-3 py-3 text-sm font-semibold text-gray-800 outline-none transition-all focus:ring-2 focus:ring-[var(--focus-ring)]/20 focus:border-[var(--ui-link)]/30',
   select:
-    'w-full bg-gray-50 border border-gray-200 rounded-lg px-3 py-3 text-sm font-semibold text-gray-800 outline-none transition-all focus:ring-2 focus:ring-[#0150a0]/20 focus:border-[#0150a0]/30',
+    'w-full bg-gray-50 border border-gray-200 rounded-lg px-3 py-3 text-sm font-semibold text-gray-800 outline-none transition-all focus:ring-2 focus:ring-[var(--focus-ring)]/20 focus:border-[var(--ui-link)]/30',
   textarea:
-    'w-full bg-gray-50 border border-gray-200 rounded-lg px-4 py-3 text-sm text-gray-700 outline-none resize-none transition-all focus:ring-2 focus:ring-[#0150a0]/20 focus:border-[#0150a0]/30',
+    'w-full bg-gray-50 border border-gray-200 rounded-lg px-4 py-3 text-sm text-gray-700 outline-none resize-none transition-all focus:ring-2 focus:ring-[var(--focus-ring)]/20 focus:border-[var(--ui-link)]/30',
   metaBlock: 'flex flex-col gap-2',
 }
 
@@ -148,7 +157,16 @@ export default function TicketDettaglioPage() {
   const [canShowTicketHours, setCanShowTicketHours] = useState<boolean>(false)
   const router = useRouter()
   const supabase = createClient()
-  const { ticketData, handleUpdate, loading, saving, colleghi, clienti } = useTicket(id)
+  const { ticketData, handleUpdate, loading, saving, colleghi, clienti, setTicketData } = useTicket(id)
+
+  // Note prese dalle email dall'AI: aggiornano solo lo stato locale, il
+  // salvataggio l'ha già fatto l'API.
+  const aggiornaStoriaDaEmail = useCallback(
+    (storia: string[]) => {
+      setTicketData((prev: any) => (prev ? { ...prev, storia_ticket: storia } : prev))
+    },
+    [setTicketData]
+  )
 
   // Elenco applicativi caricato da database (fallback alla lista statica).
   const [applicativiDb, setApplicativiDb] = useState<string[] | null>(null)
@@ -398,7 +416,7 @@ useEffect(() => {
   const getProgressColor = (percent: number) => {
     if (percent < 30) return 'bg-[#dbeafe]'
     if (percent < 70) return 'bg-[#4f8fd8]'
-    return 'bg-[#0150a0]'
+    return 'bg-[var(--cobalt-500)]'
   }
 
   const formatDisplayDate = (value?: string | null) => {
@@ -491,9 +509,13 @@ const newEntry = `[${logDate}]${flags ? `[${flags}]` : ''} ${newLogNote.trim()}`
   }
 
   const handleDelete = async () => {
-    const confirmed = window.confirm(
-      'Sei sicuro di voler eliminare questo ticket? Questa azione non può essere annullata.'
-    )
+    const confirmed = await confirmDialog({
+      title: 'Eliminare questo ticket?',
+      message:
+        'Il ticket sparirà da board, tabelle e calendario insieme alla sua storia. L’operazione non si può annullare.',
+      confirmLabel: 'Elimina ticket',
+      tone: 'danger',
+    })
     if (!confirmed || !id) return
 
     try {
@@ -511,7 +533,7 @@ const newEntry = `[${logDate}]${flags ? `[${flags}]` : ''} ${newLogNote.trim()}`
       router.push('/tutti-i-ticket')
       router.refresh()
     } catch (error: any) {
-      alert(`Errore durante l'eliminazione: ${error.message}`)
+      void alertDialog(`Errore durante l'eliminazione: ${error.message}`)
     } finally {
       setDeleting(false)
     }
@@ -562,7 +584,7 @@ const newEntry = `[${logDate}]${flags ? `[${flags}]` : ''} ${newLogNote.trim()}`
           type="button"
           onClick={() => apriTaskDaStoria(task.codice)}
           title={task.titolo ? `Apri task: ${task.titolo}` : 'Apri task'}
-          className="inline-flex items-center gap-1 rounded-md border border-[#d3e0f3] bg-[#e6eef8] px-1.5 py-0.5 align-baseline font-mono text-[11px] font-bold text-[#0150a0] hover:bg-[#d9e7f7] hover:underline transition-colors"
+          className="inline-flex items-center gap-1 rounded-md border border-[var(--border)] bg-[color-mix(in_srgb,var(--ui-link)_10%,transparent)] px-1.5 py-0.5 align-baseline font-mono text-[11px] font-bold text-[var(--ui-link)] hover:bg-[color-mix(in_srgb,var(--ui-link)_10%,transparent)] hover:underline transition-colors"
         >
           <Link2 size={11} />
           {task.codice}
@@ -587,9 +609,9 @@ const newEntry = `[${logDate}]${flags ? `[${flags}]` : ''} ${newLogNote.trim()}`
         <div className="flex flex-col gap-4 mb-8 xl:flex-row xl:items-center xl:justify-between">
           <button
             onClick={() => router.back()}
-            className="group inline-flex items-center gap-3 text-gray-500 hover:text-[#0150a0] transition-all font-black uppercase text-[10px] tracking-widest"
+            className="group inline-flex items-center gap-3 text-gray-500 hover:text-[var(--ui-link)] transition-all font-black uppercase text-[11px] tracking-widest"
           >
-            <div className="p-2.5 bg-white rounded-xl shadow-sm border border-gray-200 group-hover:border-[#0150a0]/20">
+            <div className="p-2.5 bg-white rounded-xl shadow-sm border border-gray-200 group-hover:border-[var(--ui-link)]/20">
               <ArrowLeft size={14} />
             </div>
             Torna alla Dashboard
@@ -619,15 +641,15 @@ const newEntry = `[${logDate}]${flags ? `[${flags}]` : ''} ${newLogNote.trim()}`
               <div className="flex items-center gap-2 border-r border-gray-200 pr-4">
                 <div
                   className={`w-2 h-2 rounded-full ${
-                    saving ? 'bg-[#0150a0] animate-pulse' : 'bg-emerald-500'
+                    saving ? 'bg-[var(--cobalt-500)] animate-pulse' : 'bg-emerald-500'
                   }`}
                 />
-                <span className="text-[10px] font-black uppercase text-gray-500 tracking-widest">
+                <span className="text-[11px] font-black uppercase text-gray-500 tracking-widest">
                   {saving ? 'Sincronizzazione...' : 'Dati salvati'}
                 </span>
               </div>
 
-              <span className="text-[10px] font-mono font-bold text-gray-300 tracking-widest">
+              <span className="text-[11px] font-mono font-bold text-gray-300 tracking-widest">
                 ID: {id?.toString().slice(0, 8)}
               </span>
             </div>
@@ -635,7 +657,7 @@ const newEntry = `[${logDate}]${flags ? `[${flags}]` : ''} ${newLogNote.trim()}`
             <button
               onClick={handleDelete}
               disabled={deleting}
-              className="inline-flex items-center gap-2 px-4 py-3 rounded-xl border border-red-200 bg-red-50 text-red-600 shadow-sm font-black uppercase text-[10px] tracking-widest transition-all hover:bg-red-100 disabled:opacity-50"
+              className="inline-flex items-center gap-2 px-4 py-3 rounded-xl border border-red-200 bg-red-50 text-red-600 shadow-sm font-black uppercase text-[11px] tracking-widest transition-all hover:bg-red-100 disabled:opacity-50"
             >
               <Trash2 size={14} />
               {deleting ? 'Eliminazione...' : 'Elimina ticket'}
@@ -645,7 +667,7 @@ const newEntry = `[${logDate}]${flags ? `[${flags}]` : ''} ${newLogNote.trim()}`
               <button
                 type="button"
                 onClick={() => setShowVisibilityPanel((prev) => !prev)}
-                className="inline-flex items-center gap-2 px-4 py-3 rounded-xl border border-gray-200 bg-white text-gray-600 shadow-sm font-black uppercase text-[10px] tracking-widest transition-all hover:bg-gray-50"
+                className="inline-flex items-center gap-2 px-4 py-3 rounded-xl border border-gray-200 bg-white text-gray-600 shadow-sm font-black uppercase text-[11px] tracking-widest transition-all hover:bg-gray-50"
               >
                 {showVisibilityPanel ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
                 Componenti
@@ -706,7 +728,7 @@ const newEntry = `[${logDate}]${flags ? `[${flags}]` : ''} ${newLogNote.trim()}`
                     href={ticketData.link_tag}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="flex-1 inline-flex items-center justify-between gap-2 bg-gray-50 border border-gray-200 rounded-lg px-3 py-2 text-sm font-semibold text-[#0150a0] hover:bg-[#f5f9ff] transition-all"
+                    className="flex-1 inline-flex items-center justify-between gap-2 bg-gray-50 border border-gray-200 rounded-lg px-3 py-2 text-sm font-semibold text-[var(--ui-link)] hover:bg-[color-mix(in_srgb,var(--ui-link)_10%,transparent)] transition-all"
                   >
                     <span className="truncate">{ticketData.n_tag || '#0000'}</span>
                     <ExternalLink size={14} />
@@ -743,7 +765,7 @@ const newEntry = `[${logDate}]${flags ? `[${flags}]` : ''} ${newLogNote.trim()}`
                       href={collegatoLink}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="w-full inline-flex items-center justify-between gap-2 bg-gray-50 border border-gray-200 rounded-lg px-3 py-2 text-sm font-semibold text-[#0150a0] hover:bg-[#f5f9ff] transition-all"
+                      className="w-full inline-flex items-center justify-between gap-2 bg-gray-50 border border-gray-200 rounded-lg px-3 py-2 text-sm font-semibold text-[var(--ui-link)] hover:bg-[color-mix(in_srgb,var(--ui-link)_10%,transparent)] transition-all"
                     >
                       <span className="truncate">{collegato}</span>
                       <ExternalLink size={14} />
@@ -850,10 +872,10 @@ const newEntry = `[${logDate}]${flags ? `[${flags}]` : ''} ${newLogNote.trim()}`
 
             <div className={`${ui.metaBlock} xl:col-span-1`}>
               <div className="flex items-center justify-between">
-                <span className={`${ui.label} text-[#0150a0] flex items-center gap-1`}>
+                <span className={`${ui.label} text-[var(--ui-link)] flex items-center gap-1`}>
                   <Activity size={10} /> Avanzamento
                 </span>
-                <span className="text-[10px] font-black text-[#0150a0] bg-[#e6eef8] px-2 py-1 rounded-md">
+                <span className="text-[11px] font-black text-[var(--ui-link)] bg-[color-mix(in_srgb,var(--ui-link)_10%,transparent)] px-2 py-1 rounded-md">
                   {ticketData.percentuale_avanzamento || 0}%
                 </span>
               </div>
@@ -903,13 +925,13 @@ const newEntry = `[${logDate}]${flags ? `[${flags}]` : ''} ${newLogNote.trim()}`
           {summaryCards.map((card) => (
             <div
               key={card.label}
-              className="rounded-lg border border-[#d9e7f7] bg-white px-3 py-2 shadow-sm"
+              className="rounded-lg border border-[var(--border)] bg-white px-3 py-2 shadow-sm"
             >
               <div className="text-[8px] font-black uppercase tracking-[0.14em] text-[#7a93b2] mb-1">
                 {card.label}
               </div>
 
-              <div className="text-sm lg:text-base font-black tracking-tight text-[#0150a0] leading-none">
+              <div className="text-sm lg:text-base font-black tracking-tight text-[var(--ui-link)] leading-none">
                 {card.value}
               </div>
             </div>
@@ -920,9 +942,9 @@ const newEntry = `[${logDate}]${flags ? `[${flags}]` : ''} ${newLogNote.trim()}`
           <div className="lg:col-span-8 space-y-6">
             {openSections.storiaAttivita && (
               <div className={`${ui.card} overflow-hidden flex flex-col h-[650px]`}>
-                <div className="px-8 py-4 border-b border-gray-100 flex items-center gap-2 bg-[#f8fbff]">
-                  <MessageSquare size={16} className="text-[#0150a0]" />
-                  <span className="text-[10px] font-black uppercase text-[#0150a0] tracking-widest">
+                <div className="px-8 py-4 border-b border-gray-100 flex items-center gap-2 bg-[color-mix(in_srgb,var(--ui-link)_10%,transparent)]">
+                  <MessageSquare size={16} className="text-[var(--ui-link)]" />
+                  <span className="text-[11px] font-black uppercase text-[var(--ui-link)] tracking-widest">
                     Storia dell'attività
                   </span>
                 </div>
@@ -940,13 +962,16 @@ const newEntry = `[${logDate}]${flags ? `[${flags}]` : ''} ${newLogNote.trim()}`
 
                         return (
                           <div key={key} className="space-y-3">
-                            <div className="text-[10px] font-black uppercase tracking-widest text-[#0150a0]">
+                            <div className="text-[11px] font-black uppercase tracking-widest text-[var(--ui-link)]">
                               {MONTH_NAMES[parseInt(month, 10) - 1]} {year}
                             </div>
 
                             <ul className="space-y-2">
                               {grouped[key].map((note, i) => {
-                               const flagsMatch = note.match(/\[(.*?)\]/g)
+                               const daEmail = isNotaDaEmail(note)
+                               // Nelle note dalle email il nome del thread sta tra quadre:
+                               // non va scambiato per un flag CALL/VRBL/PING.
+                               const flagsMatch = daEmail ? null : note.match(/\[(.*?)\]/g)
 
                                 const flagsText = flagsMatch?.find((item) =>
                                   item.includes('CALL') || item.includes('VRBL') || item.includes('PING')
@@ -956,9 +981,9 @@ const newEntry = `[${logDate}]${flags ? `[${flags}]` : ''} ${newLogNote.trim()}`
                                 const hasVrbl = flagsText.includes('VRBL')
                                 const hasPing = flagsText.includes('PING')
 
-                                const cleanNote = note
-                                  .replace(/\[(CALL|VRBL|PING)(\|(CALL|VRBL|PING))*\]/g, '')
-                                  .trim()
+                                const cleanNote = senzaMarcatoreEmail(
+                                  note.replace(/\[(CALL|VRBL|PING)(\|(CALL|VRBL|PING))*\]/g, '')
+                                ).trim()
                                 const dateText = cleanNote.split(' ')[0]
                                 const bodyText = cleanNote.replace(dateText, '').trim()
                                 const rawLog = ((ticketData.storia_ticket || []) as string[]).find(
@@ -982,16 +1007,17 @@ const newEntry = `[${logDate}]${flags ? `[${flags}]` : ''} ${newLogNote.trim()}`
                                         {dateText}
                                       </div>
 
-                                      <div className="flex gap-1 mt-1 text-[#0150a0]">
+                                      <div className="flex gap-1 mt-1 text-[var(--ui-link)]">
                                         {hasCall && <Phone size={14} />}
                                         {hasVrbl && <FileText size={14} className="text-red-500" />}
                                         {hasPing && <Mail size={14} className="text-emerald-500" />}
+                                        {daEmail && <IconeNotaEmail />}
                                       </div>
                                     </div>
 
                                     {/* TESTO */}
                                     <div className="flex-1 text-sm text-gray-700 whitespace-pre-wrap">
-                                      {renderTestoConTask(bodyText)}
+                                      {daEmail ? <NotaEmailView testo={bodyText} /> : renderTestoConTask(bodyText)}
                                     </div>
 
                                     <button
@@ -1040,9 +1066,9 @@ const newEntry = `[${logDate}]${flags ? `[${flags}]` : ''} ${newLogNote.trim()}`
     <button
       type="button"
       onClick={() => setIsCall(!isCall)}
-      className={`px-2 py-1 rounded-full text-[10px] font-black uppercase tracking-widest border transition-all ${
+      className={`px-2 py-1 rounded-full text-[11px] font-black uppercase tracking-widest border transition-all ${
         isCall
-          ? 'bg-[#0150a0] text-[#ffffff] border-[#0150a0]'
+          ? 'bg-[var(--cobalt-500)] text-[var(--paper-100)] border-[var(--ui-link)]'
           : 'bg-white text-gray-400 border-gray-200'
       }`}
     >
@@ -1052,9 +1078,9 @@ const newEntry = `[${logDate}]${flags ? `[${flags}]` : ''} ${newLogNote.trim()}`
     <button
       type="button"
       onClick={() => setIsVrbl(!isVrbl)}
-      className={`px-2 py-1 rounded-full text-[10px] font-black uppercase tracking-widest border transition-all ${
+      className={`px-2 py-1 rounded-full text-[11px] font-black uppercase tracking-widest border transition-all ${
         isVrbl
-          ? 'bg-[#0150a0] text-[#ffffff] border-[#0150a0]'
+          ? 'bg-[var(--cobalt-500)] text-[var(--paper-100)] border-[var(--ui-link)]'
           : 'bg-white text-gray-400 border-gray-200'
       }`}
     >
@@ -1063,9 +1089,9 @@ const newEntry = `[${logDate}]${flags ? `[${flags}]` : ''} ${newLogNote.trim()}`
     <button
       type="button"
       onClick={() => setIsPing(!isPing)}
-      className={`px-2 py-1 rounded-full text-[10px] font-black uppercase tracking-widest border transition-all ${
+      className={`px-2 py-1 rounded-full text-[11px] font-black uppercase tracking-widest border transition-all ${
         isPing
-          ? 'bg-[#0150a0] text-[#ffffff] border-[#0150a0]'
+          ? 'bg-[var(--cobalt-500)] text-[var(--paper-100)] border-[var(--ui-link)]'
           : 'bg-white text-gray-400 border-gray-200'
       }`}
     >
@@ -1096,7 +1122,7 @@ const newEntry = `[${logDate}]${flags ? `[${flags}]` : ''} ${newLogNote.trim()}`
   {/* BUTTON */}
   <button
     onClick={addLogNote}
-    className="w-full px-4 py-2 rounded-md bg-[#0150a0] text-[#ffffff] text-[10px] font-black uppercase tracking-widest hover:bg-[#013f82] transition-all shadow-sm"
+    className="w-full px-4 py-2 rounded-md bg-[var(--cobalt-500)] text-[var(--paper-100)] text-[11px] font-black uppercase tracking-widest hover:bg-[var(--cobalt-600)] transition-all shadow-sm"
   >
     Aggiungi
   </button>
@@ -1134,6 +1160,14 @@ const newEntry = `[${logDate}]${flags ? `[${flags}]` : ''} ${newLogNote.trim()}`
           </div>
 
           <div className="lg:col-span-4 space-y-8">
+            {/* Resoconto AI delle email in cui compare il tag del ticket */}
+            <TicketEmailSummary ticketId={String(id)} nTag={ticketData.n_tag} />
+            <TicketEmailNotesSync
+              ticketId={String(id)}
+              nTag={ticketData.n_tag}
+              onStoria={aggiornaStoriaDaEmail}
+            />
+
             <div className="space-y-4">
               <div className="flex flex-wrap gap-3">
                 {Array.isArray(ticketData.files_link) &&
@@ -1142,7 +1176,7 @@ const newEntry = `[${logDate}]${flags ? `[${flags}]` : ''} ${newLogNote.trim()}`
                       key={idx}
                       className="flex items-center gap-3 px-4 py-2 bg-white border border-gray-200 rounded-lg shadow-sm hover:border-gray-300 transition-all group"
                     >
-                      <ExternalLink size={14} className="text-[#0150a0]" />
+                      <ExternalLink size={14} className="text-[var(--ui-link)]" />
                       <a
                         href={file.link}
                         target="_blank"
@@ -1164,7 +1198,7 @@ const newEntry = `[${logDate}]${flags ? `[${flags}]` : ''} ${newLogNote.trim()}`
                 <button
                   type="button"
                   onClick={() => setShowFileModal(true)}
-                  className="w-12 h-12 flex items-center justify-center rounded-xl border-2 border-dashed border-gray-300 text-gray-400 hover:border-[#0150a0] hover:text-[#0150a0] hover:bg-blue-50 transition-all"
+                  className="w-12 h-12 flex items-center justify-center rounded-xl border-2 border-dashed border-gray-300 text-gray-400 hover:border-[var(--ui-link)] hover:text-[var(--ui-link)] hover:bg-blue-50 transition-all"
                 >
                   <span className="text-2xl font-light">+</span>
                 </button>
@@ -1175,7 +1209,7 @@ const newEntry = `[${logDate}]${flags ? `[${flags}]` : ''} ${newLogNote.trim()}`
               <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
                 <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto bg-white rounded-2xl shadow-2xl p-8 space-y-6">
                   <div className="flex justify-between items-center">
-                    <h3 className="text-sm font-black uppercase tracking-widest text-[#0150a0]">
+                    <h3 className="text-sm font-black uppercase tracking-widest text-[var(--ui-link)]">
                       Aggiungi Documenti
                     </h3>
                     <button
@@ -1233,7 +1267,7 @@ const newEntry = `[${logDate}]${flags ? `[${flags}]` : ''} ${newLogNote.trim()}`
                   <button
                     type="button"
                     onClick={addFileRow}
-                    className="w-full py-3 border-2 border-dashed border-gray-200 rounded-xl text-[10px] font-black uppercase tracking-widest text-gray-400 hover:bg-gray-50 transition-all"
+                    className="w-full py-3 border-2 border-dashed border-gray-200 rounded-xl text-[11px] font-black uppercase tracking-widest text-gray-400 hover:bg-gray-50 transition-all"
                   >
                     + Aggiungi un altro documento
                   </button>
@@ -1252,7 +1286,7 @@ const newEntry = `[${logDate}]${flags ? `[${flags}]` : ''} ${newLogNote.trim()}`
                     <button
                       type="button"
                       onClick={saveNewFiles}
-                      className="px-8 py-3 bg-[#0150a0] text-[#ffffff] rounded-xl text-xs font-black uppercase tracking-widest hover:bg-[#013f82] shadow-lg shadow-blue-900/20"
+                      className="px-8 py-3 bg-[var(--cobalt-500)] text-[var(--paper-100)] rounded-xl text-xs font-black uppercase tracking-widest hover:bg-[var(--cobalt-600)] shadow-lg shadow-blue-900/20"
                     >
                       Salva Documenti
                     </button>
@@ -1268,13 +1302,13 @@ const newEntry = `[${logDate}]${flags ? `[${flags}]` : ''} ${newLogNote.trim()}`
                   onClick={() => toggleSection('noteImportanti')}
                   className="w-full p-6 flex items-center justify-between text-left"
                 >
-                  <SectionLabel className="flex items-center gap-1 text-[#0150a0]">
+                  <SectionLabel className="flex items-center gap-1 text-[var(--ui-link)]">
                     <TriangleAlert size={10} />
                     Note importanti
                   </SectionLabel>
 
                   <div className="flex items-center gap-3">
-                    <span className="text-[10px] font-black uppercase tracking-widest text-gray-400">
+                    <span className="text-[11px] font-black uppercase tracking-widest text-gray-400">
                       {saving ? 'Salvataggio...' : 'Salvato'}
                     </span>
                     {openSections.noteImportanti ? (
@@ -1330,10 +1364,10 @@ const newEntry = `[${logDate}]${flags ? `[${flags}]` : ''} ${newLogNote.trim()}`
                               key={app}
                               type="button"
                               onClick={() => toggleApplicativo(app)}
-                              className={`px-3 py-1.5 rounded-lg text-[10px] font-bold uppercase border transition-all ${
+                              className={`px-3 py-1.5 rounded-lg text-[11px] font-bold uppercase border transition-all ${
                                 active
-                                  ? 'bg-[#0150a0] text-[#ffffff] border-[#0150a0] shadow-sm'
-                                  : 'bg-[#e6eef8] text-[#0150a0] border-[#d3e0f3] hover:bg-[#d9e7f7]'
+                                  ? 'bg-[var(--cobalt-500)] text-[var(--paper-100)] border-[var(--ui-link)] shadow-sm'
+                                  : 'bg-[color-mix(in_srgb,var(--ui-link)_10%,transparent)] text-[var(--ui-link)] border-[var(--border)] hover:bg-[color-mix(in_srgb,var(--ui-link)_10%,transparent)]'
                               }`}
                             >
                               {app}
@@ -1504,12 +1538,12 @@ const newEntry = `[${logDate}]${flags ? `[${flags}]` : ''} ${newLogNote.trim()}`
                     <div className="grid grid-cols-1 md:grid-cols-[1fr_auto] gap-4 items-end">
                       <div className="space-y-2">
                         <label className={ui.label}>Numero di ore</label>
-                        <div className="flex items-center justify-between rounded-xl border border-[#d9e7f7] bg-[#f8fbff] px-4 py-4">
+                        <div className="flex items-center justify-between rounded-xl border border-[var(--border)] bg-[color-mix(in_srgb,var(--ui-link)_10%,transparent)] px-4 py-4">
                           <div>
-                            <div className="text-[10px] font-black uppercase tracking-[0.14em] text-[#7a93b2]">
+                            <div className="text-[11px] font-black uppercase tracking-[0.14em] text-[#7a93b2]">
                               Totale attività
                             </div>
-                            <div className="mt-1 text-2xl font-black tracking-tight text-[#0150a0]">
+                            <div className="mt-1 text-2xl font-black tracking-tight text-[var(--ui-link)]">
                               {tagHours !== null
                                 ? tagHours.toLocaleString('it-IT', {
                                     minimumFractionDigits: 2,
@@ -1526,9 +1560,9 @@ const newEntry = `[${logDate}]${flags ? `[${flags}]` : ''} ${newLogNote.trim()}`
                         onClick={() =>
                           handleUpdate('pin_ore_in_header', !ticketData.pin_ore_in_header)
                         }
-                        className={`inline-flex items-center gap-2 px-4 py-3 rounded-xl border text-[10px] font-black uppercase tracking-widest transition-all ${
+                        className={`inline-flex items-center gap-2 px-4 py-3 rounded-xl border text-[11px] font-black uppercase tracking-widest transition-all ${
                           ticketData.pin_ore_in_header
-                            ? 'bg-[#0150a0] text-[#ffffff] border-[#0150a0] shadow-sm'
+                            ? 'bg-[var(--cobalt-500)] text-[var(--paper-100)] border-[var(--ui-link)] shadow-sm'
                             : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50'
                         }`}
                       >
@@ -1554,33 +1588,33 @@ const newEntry = `[${logDate}]${flags ? `[${flags}]` : ''} ${newLogNote.trim()}`
         {showTagEditor && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 backdrop-blur-sm">
             <div className="max-h-[90vh] w-full max-w-md overflow-y-auto bg-white rounded-2xl shadow-xl border border-gray-200 p-6 space-y-5">
-              <h3 className="text-sm font-black uppercase tracking-widest text-[#0150a0]">
+              <h3 className="text-sm font-black uppercase tracking-widest text-[var(--ui-link)]">
                 Modifica Ticket
               </h3>
 
               <div className="space-y-4">
                 <div className="space-y-1">
-                  <label className="text-[10px] font-black uppercase text-gray-400">
+                  <label className="text-[11px] font-black uppercase text-gray-400">
                     {isIncident ? 'Numero Incident' : 'Numero Tag'}
                   </label>
                   <input
                     type="text"
                     value={tempTag}
                     onChange={(e) => setTempTag(e.target.value)}
-                    className="w-full bg-gray-50 border border-gray-200 rounded-lg px-3 py-2 text-sm font-semibold outline-none focus:ring-2 focus:ring-[#0150a0]/20"
+                    className="w-full bg-gray-50 border border-gray-200 rounded-lg px-3 py-2 text-sm font-semibold outline-none focus:ring-2 focus:ring-[var(--focus-ring)]/20"
                     placeholder="#0000"
                   />
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-[10px] font-black uppercase text-gray-400">
+                  <label className="text-[11px] font-black uppercase text-gray-400">
                     {isIncident ? 'Link Incident' : 'Link Ticket'}
                   </label>
                   <input
                     type="url"
                     value={tempLink}
                     onChange={(e) => setTempLink(e.target.value)}
-                    className="w-full bg-gray-50 border border-gray-200 rounded-lg px-3 py-2 text-sm font-medium outline-none focus:ring-2 focus:ring-[#0150a0]/20"
+                    className="w-full bg-gray-50 border border-gray-200 rounded-lg px-3 py-2 text-sm font-medium outline-none focus:ring-2 focus:ring-[var(--focus-ring)]/20"
                     placeholder="https://..."
                   />
                 </div>
@@ -1588,27 +1622,27 @@ const newEntry = `[${logDate}]${flags ? `[${flags}]` : ''} ${newLogNote.trim()}`
                 <div className="pt-2 border-t border-gray-100" />
 
                 <div className="space-y-1">
-                  <label className="text-[10px] font-black uppercase text-gray-400">
+                  <label className="text-[11px] font-black uppercase text-gray-400">
                     {isIncident ? 'Incident Figlio' : 'Change collegata'}
                   </label>
                   <input
                     type="text"
                     value={tempTicketCollegato}
                     onChange={(e) => setTempTicketCollegato(e.target.value)}
-                    className="w-full bg-gray-50 border border-gray-200 rounded-lg px-3 py-2 text-sm font-semibold outline-none focus:ring-2 focus:ring-[#0150a0]/20"
+                    className="w-full bg-gray-50 border border-gray-200 rounded-lg px-3 py-2 text-sm font-semibold outline-none focus:ring-2 focus:ring-[var(--focus-ring)]/20"
                     placeholder="es. TAG0123456"
                   />
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-[10px] font-black uppercase text-gray-400">
+                  <label className="text-[11px] font-black uppercase text-gray-400">
                     {isIncident ? 'Link Incident Figlio' : 'Link Change collegata'}
                   </label>
                   <input
                     type="url"
                     value={tempTicketCollegatoLink}
                     onChange={(e) => setTempTicketCollegatoLink(e.target.value)}
-                    className="w-full bg-gray-50 border border-gray-200 rounded-lg px-3 py-2 text-sm font-medium outline-none focus:ring-2 focus:ring-[#0150a0]/20"
+                    className="w-full bg-gray-50 border border-gray-200 rounded-lg px-3 py-2 text-sm font-medium outline-none focus:ring-2 focus:ring-[var(--focus-ring)]/20"
                     placeholder="https://..."
                   />
                 </div>
@@ -1640,7 +1674,7 @@ const newEntry = `[${logDate}]${flags ? `[${flags}]` : ''} ${newLogNote.trim()}`
                     }
                     setShowTagEditor(false)
                   }}
-                  className="px-4 py-2 rounded-lg bg-[#0150a0] text-[#ffffff] text-xs font-black uppercase tracking-widest hover:bg-[#013f82]"
+                  className="px-4 py-2 rounded-lg bg-[var(--cobalt-500)] text-[var(--paper-100)] text-xs font-black uppercase tracking-widest hover:bg-[var(--cobalt-600)]"
                 >
                   Salva
                 </button>

@@ -125,13 +125,16 @@ export default function TicketChangeToaster() {
   if (toasts.length === 0) return null;
 
   return (
-    <div className="pointer-events-none fixed right-4 top-4 z-[200] flex w-[min(360px,calc(100vw-2rem))] flex-col gap-3">
+    <div
+      className="pointer-events-none fixed right-4 top-4 z-[200] flex w-[min(360px,calc(100vw-2rem))] flex-col gap-3"
+      aria-live="polite"
+    >
       {toasts.map((toast) => {
         const isPing = toast.kind === "ping";
 
         const accentClasses = isPing
-          ? "border-l-amber-400 bg-amber-50"
-          : "border-l-[#0150a0] bg-white";
+          ? "border-l-[var(--st-warn)]"
+          : "border-l-[var(--ui-link)]";
 
         return (
           <div
@@ -145,15 +148,15 @@ export default function TicketChangeToaster() {
                 openToast(toast);
               }
             }}
-            className={`animate-app-fade-in pointer-events-auto cursor-pointer overflow-hidden rounded-2xl border border-slate-200/80 border-l-4 shadow-[0_2px_4px_rgba(15,23,42,0.06),0_16px_32px_-12px_rgba(15,23,42,0.18)] transition-all hover:-translate-x-0.5 hover:shadow-[0_4px_8px_rgba(15,23,42,0.08),0_20px_40px_-12px_rgba(15,23,42,0.24)] ${accentClasses}`}
+            className={`animate-app-fade-in pointer-events-auto cursor-pointer overflow-hidden rounded-[var(--radius-md)] border border-[var(--border)] border-l-4 bg-[var(--ui-card)] text-[var(--ui-fg)] shadow-[var(--shadow-lg)] transition-shadow ${accentClasses}`}
             title={isPing ? "Apri la nota" : "Apri il ticket"}
           >
             <div className="flex items-start gap-3 p-4">
               <div
                 className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
                   isPing
-                    ? "bg-amber-100 text-amber-600"
-                    : "bg-[#e6eef8] text-[#0150a0]"
+                    ? "bg-[color-mix(in_srgb,var(--st-warn)_16%,transparent)] text-[var(--ui-fg)]"
+                    : "bg-[color-mix(in_srgb,var(--ui-link)_10%,transparent)] text-[var(--ui-link)]"
                 }`}
               >
                 {isPing ? <AtSign size={16} /> : <BellRing size={16} />}
@@ -162,7 +165,7 @@ export default function TicketChangeToaster() {
               <div className="min-w-0 flex-1">
                 <div className="flex items-start justify-between gap-2">
                   <span
-                    className="truncate text-[13px] font-black uppercase tracking-tight text-slate-900"
+                    className="truncate font-mono text-[12px] uppercase tracking-[0.1em] text-[var(--ui-display)]"
                     title={
                       toast.kind === "ping"
                         ? toast.noteTitle || undefined
@@ -182,7 +185,7 @@ export default function TicketChangeToaster() {
                       e.stopPropagation();
                       dismiss(toast.key);
                     }}
-                    className="shrink-0 rounded-lg p-1 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
+                    className="-mr-2 -mt-2 grid h-11 w-11 shrink-0 place-items-center rounded-full text-[var(--ui-fg-2)] transition-colors hover:bg-[var(--ui-sunken)]"
                     aria-label="Chiudi notifica"
                   >
                     <X size={14} />
@@ -190,19 +193,20 @@ export default function TicketChangeToaster() {
                 </div>
 
                 {toast.kind === "ping" ? (
-                  <p className="mt-1.5 text-xs font-semibold text-amber-700">
-                    Ti ha menzionato in una nota — clicca per aprirla
+                  <p className="mt-1.5 text-sm text-[var(--ui-fg)]">
+                    Ti ha menzionato in una nota. Apri la notifica per leggerla.
                   </p>
                 ) : (
                   <div className="mt-1.5 space-y-1">
                     {toast.changes.map((change, i) => (
                       <div
                         key={i}
-                        className="flex items-start gap-1.5 text-xs font-semibold text-slate-700"
+                        className="flex items-start gap-1.5 text-sm text-[var(--ui-fg)]"
                       >
                         <PencilLine
                           size={11}
-                          className="mt-0.5 shrink-0 text-slate-400"
+                          className="mt-1 shrink-0 text-[var(--ui-fg-2)]"
+                          aria-hidden
                         />
                         <span className="break-words">{change}</span>
                       </div>
@@ -212,18 +216,18 @@ export default function TicketChangeToaster() {
 
                 <div
                   className={`mt-2 flex items-center justify-between border-t pt-2 ${
-                    isPing ? "border-amber-200/70" : "border-slate-100"
+                    "border-[var(--ui-divider)]"
                   }`}
                 >
-                  <span className="text-[10px] font-black uppercase tracking-widest text-slate-400">
+                  <span className="ui-meta">
                     {isPing ? "Ping di" : "Modificato da"}{" "}
                     <span
-                      className={isPing ? "text-amber-600" : "text-[#0150a0]"}
+                      className="text-[var(--ui-fg)]"
                     >
                       {toast.authorName}
                     </span>
                   </span>
-                  <span className="text-[10px] font-bold text-slate-400">
+                  <span className="ui-meta">
                     {formatTime(toast.at)}
                   </span>
                 </div>

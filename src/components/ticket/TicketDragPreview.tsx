@@ -62,20 +62,20 @@ export default function TicketDragPreview({
     >
       <div className="pr-7 pl-7 space-y-3">
         <div className="flex items-center gap-2 flex-wrap">
-          <span className="text-[9px] font-black text-[#0150a0] bg-[#e6eef8] px-2 py-1 rounded-lg uppercase tracking-widest truncate max-w-[120px]">
+          <span className="text-[11px] font-black text-[var(--ui-link)] bg-[color-mix(in_srgb,var(--ui-link)_10%,transparent)] px-2 py-1 rounded-lg uppercase tracking-widest truncate max-w-[120px]">
             {ticket.clienti?.nome || "N/D"}
           </span>
 
-          <span className="text-[9px] font-black text-gray-700 bg-gray-100 px-2 py-1 rounded-lg uppercase">
+          <span className="text-[11px] font-black text-gray-700 bg-gray-100 px-2 py-1 rounded-lg uppercase">
             {Array.isArray(ticket.applicativo)
               ? ticket.applicativo.join(", ")
               : ticket.applicativo || "APP"}
           </span>
 
           <div
-            className={`w-12 h-7 text-[10px] font-black text-center rounded-lg border flex items-center justify-center ${
+            className={`w-12 h-7 text-[11px] font-black text-center rounded-lg border flex items-center justify-center ${
               (ticket.percentuale_avanzamento || 0) > 0
-                ? "border-emerald-500 bg-emerald-500 text-[#ffffff]"
+                ? "border-emerald-500 bg-emerald-500 text-[var(--paper-100)]"
                 : "border-gray-200 bg-gray-50 text-gray-400"
             }`}
           >
@@ -88,13 +88,13 @@ export default function TicketDragPreview({
             {ticket.titolo}
           </p>
 
-          <p className="text-[10px] font-bold uppercase text-gray-500">
+          <p className="text-[11px] font-bold uppercase text-gray-500">
             {ticket.n_tag || "TAG"}
           </p>
 
           <div className="flex items-start gap-1.5 text-gray-500">
             <TriangleAlert size={10} className="text-amber-500 mt-[2px] shrink-0" />
-            <p className="text-[10px] font-bold uppercase text-gray-600">
+            <p className="text-[11px] font-bold uppercase text-gray-600">
               {ticket.note_importanti || "Note importanti"}
             </p>
           </div>
@@ -103,7 +103,7 @@ export default function TicketDragPreview({
         <div className="pt-3 border-t border-gray-100 flex items-center justify-between">
           <div className="flex items-center gap-1.5 min-w-0">
             <Activity size={10} className={pingStyles.icon} />
-            <span className={`text-[10px] font-black uppercase truncate ${pingStyles.container}`}>
+            <span className={`text-[11px] font-black uppercase truncate ${pingStyles.container}`}>
               {formatDateShort(ticket.ultimo_ping)}
             </span>
           </div>

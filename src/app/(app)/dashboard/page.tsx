@@ -148,7 +148,7 @@ const columnIdToStatus: Record<string, string> = {
 };
 
 const ui = {
-  label: "text-[10px] font-black uppercase tracking-widest text-gray-400",
+  label: "text-[11px] font-black uppercase tracking-widest text-gray-400",
 };
 
 const zoomStyles = {
@@ -240,7 +240,7 @@ function DroppableColumn({
       ref={setNodeRef}
       className={cn(
         `flex-1 space-y-3 min-h-[620px] p-2.5 rounded-2xl ${bgColorClass} bg-opacity-30 border border-white/50 transition-all duration-200`,
-        isOver && "ring-4 ring-[#0150a0]/10 bg-white/50 scale-[1.01]"
+        isOver && "ring-4 ring-[var(--focus-ring)]/10 bg-white/50 scale-[1.01]"
       )}
     >
       {children}
@@ -641,8 +641,8 @@ export default function SprintBoardRefactor() {
   if (!isMounted) {
     return (
       <AppPage
-        title="Sprint Board"
-        subtitle="Caricamento board operativo"
+        title="Sprint"
+        subtitle="Caricamento della board…"
         icon={<LayoutDashboard size={22} />}
         maxWidth="full"
       >
@@ -657,8 +657,8 @@ export default function SprintBoardRefactor() {
 
   return (
     <AppPage
-      title="Sprint Board"
-      subtitle="Aggiornamento realtime attivo"
+      title="Sprint"
+      subtitle="Le schede si aggiornano da sole quando cambiano."
       icon={<LayoutDashboard size={22} />}
       maxWidth="full"
       actions={
@@ -667,7 +667,7 @@ export default function SprintBoardRefactor() {
             type="button"
             variant={filterOnlyExpired ? "danger" : "secondary"}
             onClick={() => setFilterOnlyExpired(!filterOnlyExpired)}
-            className="gap-2 text-[10px] font-black uppercase"
+            className="gap-2 text-[11px] font-black uppercase"
           >
             <Activity
               size={12}
@@ -680,7 +680,7 @@ export default function SprintBoardRefactor() {
             type="button"
             variant={filterMe ? "primary" : "secondary"}
             onClick={() => setFilterMe(!filterMe)}
-            className="gap-2 text-[10px] font-black uppercase"
+            className="gap-2 text-[11px] font-black uppercase"
           >
             {filterMe ? <User size={12} /> : <Users size={12} />}
             {filterMe ? "Miei Task" : "Tutti i Task"}
@@ -736,7 +736,7 @@ export default function SprintBoardRefactor() {
                   key={s}
                   type="button"
                   onClick={() => setSelectedSprint(s)}
-                  className={`rounded-lg px-5 py-2.5 text-[10px] font-black uppercase transition-all ${
+                  className={`rounded-lg px-5 py-2.5 text-[11px] font-black uppercase transition-all ${
                     selectedSprint === s
                       ? "bg-white text-slate-900 shadow-sm"
                       : "text-slate-500 hover:text-slate-700"
@@ -751,7 +751,7 @@ export default function SprintBoardRefactor() {
               <button
                 type="button"
                 onClick={() => setSortMode("priorita")}
-                className={`rounded-lg px-4 py-2.5 text-[10px] font-black uppercase transition-all ${
+                className={`rounded-lg px-4 py-2.5 text-[11px] font-black uppercase transition-all ${
                   sortMode === "priorita"
                     ? "bg-white text-slate-900 shadow-sm"
                     : "text-slate-500 hover:text-slate-700"
@@ -763,7 +763,7 @@ export default function SprintBoardRefactor() {
               <button
                 type="button"
                 onClick={() => setSortMode("n_tag")}
-                className={`rounded-lg px-4 py-2.5 text-[10px] font-black uppercase transition-all ${
+                className={`rounded-lg px-4 py-2.5 text-[11px] font-black uppercase transition-all ${
                   sortMode === "n_tag"
                     ? "bg-white text-slate-900 shadow-sm"
                     : "text-slate-500 hover:text-slate-700"
@@ -784,7 +784,8 @@ export default function SprintBoardRefactor() {
         onDragCancel={handleDragCancel}
         onDragEnd={handleDragEnd}
       >
-        <div className="flex gap-6 overflow-x-auto pb-10 custom-scrollbar">
+        <p className="ui-board-hint mb-3">Scorri in orizzontale per vedere le altre colonne. Con la tastiera: porta il focus sulla board e usa le frecce.</p>
+        <div className="ui-board gap-4 pb-10" tabIndex={0} aria-label="Colonne della board Sprint">
           {allBoardColumns.map((col) => {
             if (visibleColumns[col.id] === false) return null;
 
@@ -796,7 +797,7 @@ export default function SprintBoardRefactor() {
               <div
                 key={col.id}
                 style={{ width: `${currentStyles.colWidth}px` }}
-                className="flex-shrink-0 flex flex-col gap-4"
+                className="flex-shrink-0 flex flex-col gap-4 rounded-[var(--radius-md)] bg-[var(--ui-sunken)] p-4 min-h-[320px]"
               >
                 <div className="px-1">
                   <AppCard
@@ -816,7 +817,7 @@ export default function SprintBoardRefactor() {
                     </div>
 
                     <span
-                      className={`rounded-lg bg-white/90 px-2.5 py-1 text-[10px] font-black shadow-sm ${col.textColorClass}`}
+                      className={`rounded-lg bg-white/90 px-2.5 py-1 text-[11px] font-black shadow-sm ${col.textColorClass}`}
                     >
                       {columnTickets.length}
                     </span>
@@ -891,7 +892,7 @@ export default function SprintBoardRefactor() {
                   Impostazioni Board
                 </h2>
 
-                <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">
+                <p className="text-[11px] font-bold uppercase tracking-widest text-slate-400">
                   Personalizza la tua vista
                 </p>
               </div>
@@ -908,7 +909,7 @@ export default function SprintBoardRefactor() {
             </div>
 
             <div className="max-h-[calc(100vh-150px)] space-y-3 overflow-y-auto pr-2">
-              <p className="mb-4 text-[10px] font-black uppercase tracking-[0.2em] text-slate-400">
+              <p className="mb-4 text-[11px] font-black uppercase tracking-[0.2em] text-slate-400">
                 Visibilità Colonne
               </p>
 

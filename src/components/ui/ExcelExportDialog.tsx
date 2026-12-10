@@ -144,7 +144,7 @@ export default function ExcelExportDialog({
               <button
                 onClick={scarica}
                 disabled={colonneOrdinate.length === 0 || scaricando}
-                className="flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-[#ffffff] hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+                className="flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-[var(--paper-100)] hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <Download className="h-4 w-4" />
                 {scaricando ? "Preparazione..." : "Scarica Excel"}

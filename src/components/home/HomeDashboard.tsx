@@ -188,7 +188,7 @@ function WidgetCard({
                 {titolo}
               </h2>
               <p
-                className="truncate text-[10px] font-bold uppercase tracking-tight text-slate-400"
+                className="truncate text-[11px] font-bold uppercase tracking-tight text-slate-400"
                 title={descrizione}
               >
                 {descrizione}
@@ -210,7 +210,7 @@ function WidgetCard({
                 onPointerDown={(event) => event.stopPropagation()}
                 className={`flex h-7 w-7 items-center justify-center rounded-lg transition ${
                   pannelloColori
-                    ? "bg-slate-900 text-[#ffffff]"
+                    ? "bg-slate-900 text-[var(--paper-100)]"
                     : "bg-slate-50 text-slate-400 hover:bg-slate-100"
                 }`}
                 aria-label="Colore della card"
@@ -224,7 +224,7 @@ function WidgetCard({
                 type="button"
                 onClick={() => onEditConfig(item.key)}
                 onPointerDown={(event) => event.stopPropagation()}
-                className="flex h-7 w-7 items-center justify-center rounded-lg bg-slate-50 text-slate-400 transition hover:bg-blue-50 hover:text-[#0150a0]"
+                className="flex h-7 w-7 items-center justify-center rounded-lg bg-slate-50 text-slate-400 transition hover:bg-blue-50 hover:text-[var(--ui-link)]"
                 aria-label="Configura card"
               >
                 <Pencil size={13} />
@@ -281,7 +281,7 @@ function WidgetCard({
             </div>
 
             <div className="mt-3 flex items-center gap-2">
-              <label className="flex cursor-pointer items-center gap-2 text-[10px] font-black uppercase tracking-tight text-slate-500">
+              <label className="flex cursor-pointer items-center gap-2 text-[11px] font-black uppercase tracking-tight text-slate-500">
                 <input
                   type="color"
                   value={coloreAttuale || "#3b82f6"}
@@ -300,14 +300,14 @@ function WidgetCard({
                   onClick={() =>
                     onRecolor(item.key, item.color ?? DEFAULT_WIDGET_COLOR, undefined)
                   }
-                  className="rounded-lg bg-slate-100 px-2 py-1 text-[10px] font-black text-slate-500 transition hover:bg-slate-200"
+                  className="rounded-lg bg-slate-100 px-2 py-1 text-[11px] font-black text-slate-500 transition hover:bg-slate-200"
                 >
                   Torna alla palette
                 </button>
               )}
             </div>
 
-            <p className="mt-2 text-[10px] font-medium text-slate-400">
+            <p className="mt-2 text-[11px] font-medium text-slate-400">
               Il colore scelto viene velato: lo sfondo resta chiaro e il testo
               leggibile, anche in tema scuro.
             </p>
@@ -331,7 +331,7 @@ function WidgetCard({
 
         {editing && (
           <>
-            <div className="mt-2 hidden shrink-0 items-center justify-end gap-2 text-[10px] font-black uppercase tracking-tight text-slate-400 lg:flex">
+            <div className="mt-2 hidden shrink-0 items-center justify-end gap-2 text-[11px] font-black uppercase tracking-tight text-slate-400 lg:flex">
               {item.larghezza}/{COLONNE_GRIGLIA} col · {item.altezza} righe
             </div>
 
@@ -773,12 +773,12 @@ export default function HomeDashboard({ data }: Props) {
   return (
     <div>
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.25em] text-slate-400">
+        <div className="flex items-center gap-2 text-[11px] font-black uppercase tracking-[0.25em] text-slate-400">
           <LayoutGrid size={14} />
           Control center
           {saving && <span className="text-slate-300">· salvataggio…</span>}
           {filtriAttivi && (
-            <span className="rounded-md bg-blue-50 px-1.5 py-0.5 text-[9px] text-[#0150a0]">
+            <span className="rounded-md bg-blue-50 px-1.5 py-0.5 text-[11px] text-[var(--ui-link)]">
               {datiFiltrati.tickets.length} ticket filtrati
             </span>
           )}
@@ -791,7 +791,7 @@ export default function HomeDashboard({ data }: Props) {
               onClick={() => setSoloMiei(true)}
               className={`px-3 py-1.5 text-xs font-black transition ${
                 soloMiei
-                  ? "bg-slate-900 text-[#ffffff]"
+                  ? "bg-slate-900 text-[var(--paper-100)]"
                   : "text-slate-500 hover:bg-slate-50"
               }`}
             >
@@ -804,7 +804,7 @@ export default function HomeDashboard({ data }: Props) {
               className={`px-3 py-1.5 text-xs font-black transition ${
                 soloMiei
                   ? "text-slate-500 hover:bg-slate-50"
-                  : "bg-slate-900 text-[#ffffff]"
+                  : "bg-slate-900 text-[var(--paper-100)]"
               }`}
             >
               Tutti
@@ -869,7 +869,7 @@ export default function HomeDashboard({ data }: Props) {
                 <Plus size={14} />
                 Aggiungi card
                 {disponibili.length > 0 && (
-                  <span className="rounded-md bg-slate-100 px-1.5 text-[10px]">
+                  <span className="rounded-md bg-slate-100 px-1.5 text-[11px]">
                     {disponibili.length}
                   </span>
                 )}
@@ -894,7 +894,7 @@ export default function HomeDashboard({ data }: Props) {
             }}
             className={`inline-flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-black shadow-sm transition ${
               editing
-                ? "bg-slate-900 text-[#ffffff] hover:bg-slate-800"
+                ? "bg-slate-900 text-[var(--paper-100)] hover:bg-slate-800"
                 : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
             }`}
           >
@@ -926,9 +926,9 @@ export default function HomeDashboard({ data }: Props) {
                   key={widget.id}
                   type="button"
                   onClick={() => addWidget(widget.id)}
-                  className="rounded-xl border border-slate-100 bg-slate-50/60 p-4 text-left transition hover:border-[#0150a0]/30 hover:bg-blue-50/40"
+                  className="rounded-xl border border-slate-100 bg-slate-50/60 p-4 text-left transition hover:border-[var(--ui-link)]/30 hover:bg-blue-50/40"
                 >
-                  <span className="text-[9px] font-black uppercase tracking-[0.2em] text-slate-400">
+                  <span className="text-[11px] font-black uppercase tracking-[0.2em] text-slate-400">
                     {widget.gruppo}
                   </span>
                   <p className="mt-1 text-[13px] font-black text-slate-800">
@@ -955,7 +955,7 @@ export default function HomeDashboard({ data }: Props) {
               setEditing(true);
               setCatalogOpen(true);
             }}
-            className="mt-3 inline-flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2 text-xs font-black text-[#ffffff]"
+            className="mt-3 inline-flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2 text-xs font-black text-[var(--paper-100)]"
           >
             <Plus size={14} />
             Aggiungi la prima card
@@ -1009,7 +1009,7 @@ export default function HomeDashboard({ data }: Props) {
 
           <DragOverlay>
             {activeTitolo && (
-              <div className="rounded-2xl border border-[#0150a0]/30 bg-white p-5 shadow-2xl">
+              <div className="rounded-2xl border border-[var(--ui-link)]/30 bg-white p-5 shadow-2xl">
                 <p className="text-[13px] font-black uppercase tracking-tight text-slate-800">
                   {activeTitolo}
                 </p>

@@ -74,7 +74,7 @@ export default function RegisterPage() {
     <div className="min-h-screen relative flex items-center justify-center p-4">
       {/* SFONDO */}
       <div className="absolute inset-0 overflow-hidden z-0">
-        <div className="absolute inset-0 bg-gradient-to-br from-[#0150a0] via-[#1b66b3] to-[#0b3e7a]" />
+        <div className="absolute inset-0 bg-gradient-to-br from-[var(--ui-link)] via-[#1b66b3] to-[#0b3e7a]" />
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_25%_15%,rgba(255,255,255,0.18),transparent_45%)]" />
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_80%_70%,rgba(255,255,255,0.10),transparent_55%)]" />
         <div className="absolute inset-0 bg-black/10" />
@@ -124,7 +124,7 @@ export default function RegisterPage() {
       type="text"
       value={nome}
       onChange={(e) => setNome(e.target.value)}
-      className="w-full px-4 py-2 border rounded-xl outline-none focus:ring-2 focus:ring-[#0150a0] text-black"
+      className="w-full px-4 py-2 border rounded-xl outline-none focus:ring-2 focus:ring-[var(--focus-ring)] text-black"
       placeholder="Nome"
     />
   </div>
@@ -138,7 +138,7 @@ export default function RegisterPage() {
       type="text"
       value={cognome}
       onChange={(e) => setCognome(e.target.value)}
-      className="w-full px-4 py-2 border rounded-xl outline-none focus:ring-2 focus:ring-[#0150a0] text-black"
+      className="w-full px-4 py-2 border rounded-xl outline-none focus:ring-2 focus:ring-[var(--focus-ring)] text-black"
       placeholder="Cognome"
     />
   </div>
@@ -153,7 +153,7 @@ export default function RegisterPage() {
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="w-full pl-10 pr-4 py-2 border rounded-xl outline-none focus:ring-2 focus:ring-[#0150a0] text-black"
+                className="w-full pl-10 pr-4 py-2 border rounded-xl outline-none focus:ring-2 focus:ring-[var(--focus-ring)] text-black"
                 placeholder="nome@azienda.it"
                 autoComplete="email"
               />
@@ -169,7 +169,7 @@ export default function RegisterPage() {
                 type={showPassword ? 'text' : 'password'}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="w-full pl-10 pr-12 py-2 border rounded-xl outline-none focus:ring-2 focus:ring-[#0150a0] text-black"
+                className="w-full pl-10 pr-12 py-2 border rounded-xl outline-none focus:ring-2 focus:ring-[var(--focus-ring)] text-black"
                 placeholder="Min 8 caratteri"
                 autoComplete="new-password"
               />
@@ -193,7 +193,7 @@ export default function RegisterPage() {
                 type={showPassword ? 'text' : 'password'}
                 value={confirm}
                 onChange={(e) => setConfirm(e.target.value)}
-                className="w-full pl-10 pr-4 py-2 border rounded-xl outline-none focus:ring-2 focus:ring-[#0150a0] text-black"
+                className="w-full pl-10 pr-4 py-2 border rounded-xl outline-none focus:ring-2 focus:ring-[var(--focus-ring)] text-black"
                 placeholder="Ripeti password"
                 autoComplete="new-password"
               />
@@ -203,7 +203,7 @@ export default function RegisterPage() {
           <button
             type="submit"
             disabled={loading}
-            className="w-full bg-[#0150a0] text-[#ffffff] py-3 rounded-xl font-bold hover:bg-[#013d7a] transition flex items-center justify-center gap-2 disabled:opacity-60"
+            className="w-full bg-[var(--cobalt-500)] text-[var(--paper-100)] py-3 rounded-xl font-bold hover:bg-[var(--cobalt-600)] transition flex items-center justify-center gap-2 disabled:opacity-60"
           >
             {loading ? 'Registrazione...' : 'Registrati'} <ArrowRight size={18} />
           </button>
@@ -211,7 +211,7 @@ export default function RegisterPage() {
 
         <p className="mt-6 text-center text-sm text-gray-500">
           Hai già un account?{' '}
-          <Link href="/login" className="text-[#0150a0] font-bold hover:underline">
+          <Link href="/login" className="text-[var(--ui-link)] font-bold hover:underline">
             Accedi
           </Link>
         </p>

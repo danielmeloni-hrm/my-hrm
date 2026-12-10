@@ -1,7 +1,13 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { MessageSquare, RotateCcw, Settings2, X } from "lucide-react";
+import {
+  MessageSquare,
+  RotateCcw,
+  Settings2,
+  X,
+  Mail,
+} from "lucide-react";
 import { createClient } from "@/lib/supabase";
 import {
   CAMPI_DETTAGLIO,
@@ -16,7 +22,9 @@ import {
 } from "@/lib/ticket-modal-fields";
 import type { Ticket } from "@/components/ticket/TicketCard";
 import MailThread from "@/components/ticket/MailThread";
-import ModalPortal from "@/components/ui/ModalPortal";
+import SheetDialog from "@/components/ui/SheetDialog";
+import { isNotaDaEmail } from "@/lib/storia-ticket";
+import NotaEmailView, { IconeNotaEmail } from "@/components/ticket/NotaEmailView";
 
 type TicketDetailModalProps = {
   selectedTicket: Ticket | null;
@@ -114,6 +122,25 @@ function groupLogsByMonth(logs: string[] = []) {
       return acc;
     },
     {}
+  );
+}
+
+/** Voce della storia: le note prese dalle email hanno le icone mail + AI e l'elenco delle note. */
+function NotaStoria({ raw, display }: { raw: string; display: string }) {
+  if (!isNotaDaEmail(raw)) return <>{display}</>
+
+  const m = display.match(/^(\d{2}\/\d{2})\s+([\s\S]*)$/);
+  const data = m?.[1] ?? "";
+  const testo = m ? m[2] : display;
+
+  return (
+    <span className="flex items-start gap-3">
+      <span className="flex shrink-0 flex-col gap-1">
+        {data && <span className="font-semibold text-[var(--ui-fg-2)]">{data}</span>}
+        <IconeNotaEmail />
+      </span>
+      <NotaEmailView testo={testo} />
+    </span>
   );
 }
 
@@ -275,26 +302,18 @@ export default function TicketDetailModal({
   const sortedKeys = Object.keys(groupedLogs).sort();
 
   return (
-    <ModalPortal>
-      <div
-        className="fixed inset-0 z-[120] flex items-center justify-center bg-black/40 p-4 backdrop-blur-[2px]"
-        onClick={() => setSelectedTicket(null)}
-      >
-        <div
-          className="flex max-h-[92vh] w-full max-w-6xl flex-col overflow-hidden rounded-[28px] border border-gray-200 bg-white shadow-2xl"
-          onClick={(e) => e.stopPropagation()}
-        >
-        <div className="px-6 lg:px-8 py-5 border-b border-gray-200 bg-white flex items-start justify-between gap-4">
+    <SheetDialog onClose={() => setSelectedTicket(null)} labelledBy="ticket-detail-title">
+        <div className="ui-drawer-head flex-col !items-stretch">
           <div className="space-y-3 min-w-0 w-full">
             <div className="flex items-center gap-2 flex-wrap">
               {mostra("badge_cliente") && (
-                <span className="text-[10px] font-black uppercase tracking-widest text-[#0150a0] bg-[#e6eef8] px-2.5 py-1 rounded-lg">
+                <span className="text-[11px] font-black uppercase tracking-widest text-[var(--ui-link)] bg-[color-mix(in_srgb,var(--ui-link)_10%,transparent)] px-2.5 py-1 rounded-lg">
                   {selectedTicket.clienti?.nome || "N/D"}
                 </span>
               )}
 
               {mostra("badge_applicativo") && (
-                <span className="text-[10px] font-black uppercase tracking-widest text-gray-500 bg-gray-100 px-2.5 py-1 rounded-lg">
+                <span className="text-[11px] font-black uppercase tracking-widest text-gray-500 bg-gray-100 px-2.5 py-1 rounded-lg">
                   {Array.isArray(selectedTicket.applicativo)
                     ? selectedTicket.applicativo.join(", ")
                     : selectedTicket.applicativo || "APP"}
@@ -302,21 +321,25 @@ export default function TicketDetailModal({
               )}
 
               {mostra("badge_tag") && !!selectedTicket.n_tag && (
-                <span className="text-[10px] font-black uppercase tracking-widest text-amber-700 bg-amber-100 px-2.5 py-1 rounded-lg">
+                <span className="text-[11px] font-black uppercase tracking-widest text-amber-700 bg-amber-100 px-2.5 py-1 rounded-lg">
                   {selectedTicket.n_tag}
                 </span>
               )}
 
               {mostra("badge_sprint") && !!selectedTicket.sprint && (
-                <span className="text-[10px] font-black uppercase tracking-widest text-violet-700 bg-violet-100 px-2.5 py-1 rounded-lg">
+                <span className="text-[11px] font-black uppercase tracking-widest text-violet-700 bg-violet-100 px-2.5 py-1 rounded-lg">
                   {selectedTicket.sprint}
                 </span>
               )}
             </div>
 
-            <div className="flex items-center justify-between gap-4">
-              <div className="min-w-0">
-                <h2 className="text-2xl font-black tracking-tight text-gray-900 leading-tight">
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div className="min-w-0 flex-1 basis-[260px]">
+                <p className="ui-eyebrow !mb-1">
+                  Attività
+                  {selectedTicket.n_tag ? ` · ${selectedTicket.n_tag}` : ""}
+                </p>
+                <h2 id="ticket-detail-title">
                   {selectedTicket.titolo}
                 </h2>
               </div>
@@ -326,10 +349,12 @@ export default function TicketDetailModal({
                   type="button"
                   onClick={() => setPannelloAperto((prev) => !prev)}
                   title="Personalizza cosa vedere"
+                  aria-label="Personalizza cosa vedere"
+                  aria-expanded={pannelloAperto}
                   className={cn(
                     "flex h-9 w-9 items-center justify-center rounded-xl border transition-all",
                     pannelloAperto
-                      ? "border-[#0150a0] bg-[#0150a0] text-[#ffffff]"
+                      ? "border-[var(--ui-link)] bg-[var(--cobalt-500)] text-[var(--paper-100)]"
                       : "border-gray-200 bg-white text-gray-500 hover:bg-gray-50"
                   )}
                 >
@@ -341,7 +366,7 @@ export default function TicketDetailModal({
                   href={ticketUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest border border-[#0150a0] text-[#0150a0] hover:bg-[#0150a0] hover:text-[#ffffff] transition-all"
+                  className="px-4 py-2 rounded-xl text-[11px] font-black uppercase tracking-widest border border-[var(--ui-link)] text-[var(--ui-link)] hover:bg-[var(--cobalt-500)] hover:text-[var(--paper-100)] transition-all"
                 >
                   Apri ticket
                 </a>
@@ -351,9 +376,9 @@ export default function TicketDetailModal({
                 <button
                   onClick={() => handleToggleInLavorazione(selectedTicket)}
                   className={cn(
-                    "shrink-0 px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest border transition-all",
+                    "shrink-0 px-4 py-2 rounded-xl text-[11px] font-black uppercase tracking-widest border transition-all",
                     selectedTicket.in_lavorazione_ora
-                      ? "bg-red-500 text-[#ffffff] border-red-500"
+                      ? "bg-red-500 text-[var(--paper-100)] border-red-500"
                       : "bg-white text-gray-600 border-gray-200"
                   )}
                 >
@@ -362,6 +387,16 @@ export default function TicketDetailModal({
                     : "Non in lavorazione"}
                 </button>
                 )}
+
+                <button
+                  type="button"
+                  className="ui-icon-btn"
+                  aria-label="Chiudi"
+                  title="Chiudi"
+                  onClick={() => setSelectedTicket(null)}
+                >
+                  <X className="ui-icon" strokeWidth={1.5} aria-hidden />
+                </button>
               </div>
             </div>
           </div>
@@ -400,9 +435,9 @@ export default function TicketDetailModal({
               </div>
             </div>
 
-            <div className="grid gap-5 md:grid-cols-2">
+            <div className="grid gap-5 @md:grid-cols-2">
               <div>
-                <p className="mb-2 text-[10px] font-black uppercase tracking-widest text-gray-400">
+                <p className="mb-2 text-[11px] font-black uppercase tracking-widest text-gray-400">
                   Sezioni
                 </p>
 
@@ -418,7 +453,7 @@ export default function TicketDetailModal({
                         className={cn(
                           "rounded-lg px-2.5 py-1.5 text-[11px] font-bold transition",
                           attivo
-                            ? "bg-[#0150a0] text-[#ffffff]"
+                            ? "bg-[var(--cobalt-500)] text-[var(--paper-100)]"
                             : "bg-gray-100 text-gray-500 hover:bg-gray-200"
                         )}
                       >
@@ -430,7 +465,7 @@ export default function TicketDetailModal({
               </div>
 
               <div>
-                <p className="mb-2 text-[10px] font-black uppercase tracking-widest text-gray-400">
+                <p className="mb-2 text-[11px] font-black uppercase tracking-widest text-gray-400">
                   Campi della scheda dettagli
                 </p>
 
@@ -446,7 +481,7 @@ export default function TicketDetailModal({
                         className={cn(
                           "rounded-lg px-2.5 py-1.5 text-[11px] font-bold transition",
                           attivo
-                            ? "bg-emerald-600 text-[#ffffff]"
+                            ? "bg-emerald-600 text-[var(--paper-100)]"
                             : "bg-gray-100 text-gray-500 hover:bg-gray-200"
                         )}
                       >
@@ -467,15 +502,15 @@ export default function TicketDetailModal({
         )}
 
         <div className="p-6 lg:p-8 overflow-y-auto bg-[#f8fafc]">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10">
-            <div className="lg:col-span-8 space-y-6">
+          <div className="grid grid-cols-1 @3xl:grid-cols-12 gap-8 lg:gap-10">
+            <div className="@3xl:col-span-8 space-y-6">
               {mostra("storia") && (
               <div
                 className={`${cardClass} flex h-[clamp(320px,55vh,650px)] flex-col overflow-hidden`}
               >
-                <div className="px-8 py-4 border-b border-gray-100 flex items-center gap-2 bg-[#f8fbff]">
-                  <MessageSquare size={16} className="text-[#0150a0]" />
-                  <span className="text-[10px] font-black uppercase text-[#0150a0] tracking-widest">
+                <div className="px-8 py-4 border-b border-gray-100 flex items-center gap-2 bg-[color-mix(in_srgb,var(--ui-link)_10%,transparent)]">
+                  <MessageSquare size={16} className="text-[var(--ui-link)]" />
+                  <span className="text-[11px] font-black uppercase text-[var(--ui-link)] tracking-widest">
                     Storia dell'attività
                   </span>
                 </div>
@@ -491,7 +526,7 @@ export default function TicketDetailModal({
                         if (key === "senza-data") {
                           return (
                             <div key={key} className="space-y-3">
-                              <div className="text-[10px] font-black uppercase tracking-widest text-[#0150a0]">
+                              <div className="text-[11px] font-black uppercase tracking-widest text-[var(--ui-link)]">
                                 Senza data
                               </div>
 
@@ -502,7 +537,7 @@ export default function TicketDetailModal({
                                     className="flex items-start justify-between gap-4 rounded-lg px-4 py-3"
                                   >
                                     <span className="text-sm text-gray-700">
-                                      {note.display}
+                                      <NotaStoria raw={note.raw} display={note.display} />
                                     </span>
 
                                     <button
@@ -523,7 +558,7 @@ export default function TicketDetailModal({
 
                         return (
                           <div key={key} className="space-y-3">
-                            <div className="text-[10px] font-black uppercase tracking-widest text-[#0150a0]">
+                            <div className="text-[11px] font-black uppercase tracking-widest text-[var(--ui-link)]">
                               {MONTH_NAMES[parseInt(month, 10) - 1]} {year}
                             </div>
 
@@ -534,7 +569,7 @@ export default function TicketDetailModal({
                                   className="flex items-start justify-between gap-4 rounded-lg px-4 py-3"
                                 >
                                   <span className="text-sm text-gray-700">
-                                    {note.display}
+                                    <NotaStoria raw={note.raw} display={note.display} />
                                   </span>
 
                                   <button
@@ -579,13 +614,13 @@ export default function TicketDetailModal({
                     <button
                       onClick={() => void addLogNote()}
                       disabled={!newLogNote.trim() || salvataggioNota}
-                      className="rounded-md bg-[#0150a0] px-4 py-2 text-[10px] font-black uppercase tracking-widest text-[#ffffff] shadow-sm transition-all hover:bg-[#013f82] disabled:cursor-not-allowed disabled:opacity-40"
+                      className="rounded-md bg-[var(--cobalt-500)] px-4 py-2 text-[11px] font-black uppercase tracking-widest text-[var(--paper-100)] shadow-sm transition-all hover:bg-[var(--cobalt-600)] disabled:cursor-not-allowed disabled:opacity-40"
                     >
                       {salvataggioNota ? "Salvo…" : "Aggiungi"}
                     </button>
 
                     {erroreNota && (
-                      <p className="md:col-span-3 text-xs font-bold text-red-600">
+                      <p className="@md:col-span-3 text-xs font-bold text-red-600">
                         {erroreNota}
                       </p>
                     )}
@@ -595,7 +630,7 @@ export default function TicketDetailModal({
               )}
             </div>
 
-            <div className="lg:col-span-4 space-y-4">
+            <div className="@3xl:col-span-4 space-y-4">
               {mostra("dettagli") && config.campi.length > 0 && (
                 <div className={cardClass}>
                   <div className="p-4">
@@ -656,7 +691,7 @@ export default function TicketDetailModal({
                         }
                         className="w-20 bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-sm font-black text-gray-800 outline-none text-center [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                       />
-                      <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-black text-gray-400 pointer-events-none">
+                      <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-black text-gray-400 pointer-events-none">
                         %
                       </span>
                     </div>
@@ -718,8 +753,6 @@ export default function TicketDetailModal({
             </div>
           </div>
         </div>
-        </div>
-      </div>
-    </ModalPortal>
+    </SheetDialog>
   );
 }

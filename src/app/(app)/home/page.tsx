@@ -1,9 +1,11 @@
 'use client'
 
+import Link from 'next/link'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { createClient } from '@/lib/supabase'
 import AppPage from '@/components/ui/AppPage'
 import HomeDashboard from '@/components/home/HomeDashboard'
+import HomeOverview from '@/components/home/HomeOverview'
 import type { HomeData } from '@/components/home/widgets'
 import { useRealtimeTable } from '@/hooks/useRealtimeTable'
 
@@ -23,6 +25,8 @@ export default function HomePage() {
   const [nomeUtente, setNomeUtente] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const [errore, setErrore] = useState<string | null>(null)
+  /** Orario dell'ultimo caricamento riuscito dei ticket. */
+  const [syncedAt, setSyncedAt] = useState<Date | null>(null)
 
   const fetchTickets = useCallback(async () => {
     const conRelazioni = await supabase
@@ -33,6 +37,7 @@ export default function HomePage() {
     if (!conRelazioni.error) {
       setErrore(null)
       setTickets(conRelazioni.data ?? [])
+      setSyncedAt(new Date())
       return
     }
 
@@ -72,6 +77,7 @@ export default function HomePage() {
           : null,
       }))
     )
+    setSyncedAt(new Date())
   }, [supabase])
 
   useEffect(() => {
@@ -131,51 +137,53 @@ export default function HomePage() {
     [tickets, profili, userId]
   )
 
-  const oggi = new Date()
+  const ora = new Date().getHours()
+  const saluto = ora < 13 ? 'Buongiorno' : ora < 18 ? 'Buon pomeriggio' : 'Buonasera'
+  const titolo = `${saluto}${nomeUtente ? ` ${nomeUtente}` : ''},`
+
+  const azioni = (
+    <Link href="/new_ticket" className="ui-btn ui-btn-primary">
+      Crea attività
+      <span className="arr" aria-hidden="true">
+        →
+      </span>
+    </Link>
+  )
 
   if (loading) {
     return (
-      <AppPage maxWidth="full">
-        <div className="flex min-h-[70vh] flex-col items-center justify-center gap-4">
-          <div className="h-8 w-8 animate-spin rounded-full border-4 border-blue-600 border-t-transparent" />
-          <span className="text-[10px] font-black uppercase tracking-[0.3em] text-gray-400">
-            Loading Control Center...
-          </span>
-        </div>
+      <AppPage title={titolo} titleAccent="ecco la tua giornata." actions={azioni}>
+        <p className="ui-meta" role="status">
+          Caricamento dei ticket…
+        </p>
       </AppPage>
     )
   }
 
   return (
-    <AppPage maxWidth="full">
-      <div className="w-full">
-        <div className="mb-6 flex flex-col gap-3 sm:mb-8 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
-          <div className="min-w-0">
-            <div className="mb-1.5 flex items-center gap-2 sm:mb-2">
-              <div className="h-2 w-2 animate-pulse rounded-full bg-blue-600" />
-              <span className="text-[9px] font-black uppercase tracking-[0.3em] text-gray-400 sm:text-[10px]">
-                System Live
-              </span>
-            </div>
+    <AppPage
+      title={titolo}
+      titleAccent="ecco la tua giornata."
+      syncedAt={errore ? null : syncedAt}
+      actions={azioni}
+    >
+      {errore && (
+        <p className="ui-card mb-6 text-[var(--ui-danger-text)]" role="alert">
+          Non sono riuscito a caricare i ticket: {errore}. Ricarica la pagina per riprovare.
+        </p>
+      )}
 
-            <h1 className="truncate text-2xl font-black tracking-tighter text-gray-900 sm:text-3xl lg:text-4xl">
-              Benvenuto {nomeUtente || 'Utente'}
-            </h1>
-          </div>
+      <HomeOverview tickets={tickets} userId={userId} />
 
-          <p className="shrink-0 text-[9px] font-black uppercase tracking-widest text-gray-400 sm:text-[10px]">
-            {new Intl.DateTimeFormat('it-IT', { dateStyle: 'full' }).format(oggi)}
-          </p>
+      <section id="le-tue-card" className="mt-12 flex flex-col gap-6 scroll-mt-6" aria-labelledby="h-card">
+        <div className="ui-section-head">
+          <p className="ui-eyebrow">Personalizza vista</p>
+          <h2 className="ui-h2" id="h-card">
+            Le tue card
+          </h2>
         </div>
-
-        {errore && (
-          <div className="mb-5 rounded-2xl border border-red-100 bg-red-50 px-4 py-3 text-xs font-bold text-red-700">
-            Non sono riuscito a caricare i ticket: {errore}
-          </div>
-        )}
-
         <HomeDashboard data={data} />
-      </div>
+      </section>
     </AppPage>
   )
 }

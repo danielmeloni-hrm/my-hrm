@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { createClient } from "@/lib/supabase";
-import { Bot } from "lucide-react";
+import { MessageCircle, Minus, RotateCcw } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 
@@ -151,71 +151,83 @@ export default function AiChatWidget() {
     }
   }
 
+  const nuovaConversazione = () => {
+    setConversationId(null);
+    setMessages([]);
+    setInput("");
+  };
+
   return (
     <>
       <button
+        type="button"
         onClick={() => setOpen(!open)}
-        className="fixed bottom-6 right-6 z-50 flex h-14 w-14 items-center justify-center rounded-2xl bg-[#00529F] shadow-xl transition hover:scale-105"
+        className="ui-assist"
+        aria-label="Assistente"
+        aria-expanded={open}
+        aria-controls="assistente-panel"
       >
-        <Bot className="h-8 w-8 text-[#ffffff]" />
+        <MessageCircle className="h-[22px] w-[22px]" strokeWidth={1.5} aria-hidden />
       </button>
 
       {open && (
-        <div className="fixed bottom-24 right-6 z-50 flex h-[560px] w-[420px] flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl">
-          <div className="flex items-center gap-3 border-b border-slate-200 bg-slate-50 px-5 py-4">
-            <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#00529F]">
-              <Bot className="h-7 w-7 text-[#ffffff]" />
-            </div>
-
-            <div className="flex-1">
-              <h2 className="text-sm font-semibold text-slate-900">
-                Assistente MyHRM
+        <section
+          id="assistente-panel"
+          className="ui-assist-panel"
+          role="dialog"
+          aria-labelledby="assistente-titolo"
+        >
+          <div className="flex items-center gap-3 border-b border-[var(--ui-divider)] px-5 py-4">
+            <div className="min-w-0 flex-1">
+              <h2 id="assistente-titolo" className="m-0 text-base font-semibold text-[var(--ui-display)]">
+                Assistente
               </h2>
-              <p className="text-xs text-slate-500">
-                Ticket, clienti, documenti e attività
-              </p>
+              <p className="ui-meta m-0">Ticket, clienti, documenti e attività</p>
             </div>
 
             <button
-              onClick={() => {
-                setOpen(false);
-                setConversationId(null);
-                setMessages([]);
-                setInput("");
-              }}
-              className="rounded-full px-2 py-1 text-slate-400 hover:bg-slate-200 hover:text-slate-700"
+              type="button"
+              onClick={nuovaConversazione}
+              className="ui-icon-btn"
+              aria-label="Nuova conversazione"
+              title="Nuova conversazione"
             >
-              ✕
+              <RotateCcw className="ui-icon" strokeWidth={1.5} aria-hidden />
+            </button>
+            <button
+              type="button"
+              onClick={() => setOpen(false)}
+              className="ui-icon-btn"
+              aria-label="Riduci l’assistente"
+              title="Riduci l’assistente"
+            >
+              <Minus className="ui-icon" strokeWidth={1.5} aria-hidden />
             </button>
           </div>
 
-          <div className="flex-1 space-y-4 overflow-y-auto bg-slate-50 px-4 py-5">
+          <div className="flex-1 space-y-4 overflow-y-auto bg-[var(--bg)] px-4 py-5" aria-live="polite">
             {messages.length === 0 && (
-              <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-4 text-sm text-slate-500">
-                Ciao, sono l’assistente AI di MyHRM. Puoi chiedermi informazioni
-                su ticket, clienti, documenti operativi e thread email.
-              </div>
+              <p className="m-0 rounded-[var(--radius-md)] border border-dashed border-[var(--ui-field-border)] bg-[var(--ui-card)] p-4 text-sm text-[var(--ui-fg-2)]">
+                Chiedimi informazioni su ticket, clienti, documenti operativi e thread email.
+                Rispondo solo con i dati che trovo.
+              </p>
             )}
 
             {messages.map((msg, index) => (
               <div
                 key={index}
-                className={`flex ${
-                  msg.role === "user" ? "justify-end" : "justify-start"
-                }`}
+                className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}
               >
                 <div
-                  className={`max-w-[85%] rounded-2xl px-4 py-3 text-sm leading-relaxed ${
+                  className={`max-w-[85%] rounded-[var(--radius-md)] px-4 py-3 text-sm leading-relaxed ${
                     msg.role === "user"
-                      ? "rounded-br-md bg-[#00529F] text-[#ffffff]"
-                      : "rounded-bl-md border border-slate-200 bg-white text-slate-800"
+                      ? "bg-[var(--ui-ink-bg)] text-[var(--ui-ink-fg)]"
+                      : "border border-[var(--border)] bg-[var(--ui-card)] text-[var(--ui-fg)]"
                   }`}
                 >
                   {msg.role === "assistant" ? (
-                    <div className="prose prose-sm max-w-none prose-p:my-2 prose-ul:my-2 prose-li:my-1 prose-strong:text-slate-900">
-                      <ReactMarkdown remarkPlugins={[remarkGfm]}>
-                        {msg.content}
-                      </ReactMarkdown>
+                    <div className="prose prose-sm max-w-none text-inherit prose-p:my-2 prose-ul:my-2 prose-li:my-1">
+                      <ReactMarkdown remarkPlugins={[remarkGfm]}>{msg.content}</ReactMarkdown>
                     </div>
                   ) : (
                     <div className="whitespace-pre-wrap">{msg.content}</div>
@@ -225,54 +237,45 @@ export default function AiChatWidget() {
             ))}
 
             {pendingAction && (
-              <div className="overflow-hidden rounded-2xl border border-amber-200 bg-amber-50">
-                <div className="flex items-center justify-between gap-2 border-b border-amber-200 bg-amber-100/70 px-4 py-2">
-                  <span className="text-[10px] font-black uppercase tracking-widest text-amber-800">
+              <div className="overflow-hidden rounded-[var(--radius-md)] border border-[var(--st-warn)] bg-[var(--ui-card)]">
+                <div className="flex items-center justify-between gap-2 border-b border-[var(--ui-divider)] px-4 py-2">
+                  <span className="ui-label">
                     {ACTION_LABELS[pendingAction.action.action] ?? "Azione"}
                   </span>
-                  <span className="truncate text-[10px] font-bold text-amber-700">
-                    {pendingAction.action.ticketLabel}
-                  </span>
+                  <span className="ui-meta truncate">{pendingAction.action.ticketLabel}</span>
                 </div>
 
                 <div className="px-4 py-3">
-                  <p className="mb-2 text-sm font-bold text-amber-900">
-                    {pendingAction.action.summary}
-                  </p>
+                  <p className="mb-2 text-sm font-medium">{pendingAction.action.summary}</p>
 
-                  <div className="space-y-1">
+                  <dl className="m-0 space-y-1">
                     {pendingAction.action.changes.map((change, index) => (
                       <div
                         key={`${change.campo}-${index}`}
-                        className="flex items-start justify-between gap-2 rounded-xl bg-white px-3 py-1.5 text-[11px]"
+                        className="flex items-start justify-between gap-2 rounded-[var(--radius-md)] bg-[var(--bg)] px-3 py-1.5 text-[12px]"
                       >
-                        <span className="font-black text-slate-500">
-                          {change.campo}
-                        </span>
-                        <span className="text-right font-bold text-slate-900">
-                          {change.valore}
-                        </span>
+                        <dt className="font-mono text-[var(--ui-fg-2)]">{change.campo}</dt>
+                        <dd className="m-0 text-right font-medium">{change.valore}</dd>
                       </div>
                     ))}
-                  </div>
+                  </dl>
 
-                  <div className="mt-3 flex gap-2">
-                    <button
-                      type="button"
-                      onClick={() => resolveAction(true)}
-                      disabled={executingAction}
-                      className="rounded-xl bg-green-600 px-3 py-2 text-xs font-black text-[#ffffff] hover:bg-green-700 disabled:opacity-50"
-                    >
-                      {executingAction ? "Eseguo..." : "Conferma"}
-                    </button>
-
+                  <div className="mt-3 flex flex-wrap gap-2">
                     <button
                       type="button"
                       onClick={() => resolveAction(false)}
                       disabled={executingAction}
-                      className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-black text-slate-600 hover:bg-slate-50 disabled:opacity-50"
+                      className="ui-btn ui-btn-ghost ui-btn-sm"
                     >
                       Annulla
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => resolveAction(true)}
+                      disabled={executingAction}
+                      className="ui-btn ui-btn-ink ui-btn-sm"
+                    >
+                      {executingAction ? "Eseguo…" : "Conferma"}
                     </button>
                   </div>
                 </div>
@@ -280,19 +283,27 @@ export default function AiChatWidget() {
             )}
 
             {loading && (
-              <div className="flex justify-start">
-                <div className="rounded-2xl rounded-bl-md border border-slate-200 bg-white px-4 py-3 text-sm text-slate-500">
-                  Sto analizzando i dati...
-                </div>
-              </div>
+              <p className="ui-meta m-0" role="status">
+                Sto analizzando i dati…
+              </p>
             )}
           </div>
 
-          <div className="border-t border-slate-200 bg-white p-4">
+          <form
+            className="border-t border-[var(--ui-divider)] p-4"
+            onSubmit={(e) => {
+              e.preventDefault();
+              sendMessage();
+            }}
+          >
+            <label htmlFor="assistente-input" className="sr-only">
+              Domanda per l’assistente
+            </label>
             <div className="flex items-end gap-2">
               <textarea
-                className="max-h-24 min-h-[44px] flex-1 resize-none rounded-2xl border border-slate-300 px-4 py-3 text-sm outline-none focus:border-[#00529F]"
-                placeholder="Scrivi una domanda..."
+                id="assistente-input"
+                className="max-h-24 min-h-[44px] flex-1 resize-none rounded-[22px] border border-[var(--ui-field-border)] bg-[var(--bg)] px-4 py-3 text-sm text-[var(--ui-fg)]"
+                placeholder="Scrivi una domanda…"
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={(e) => {
@@ -304,15 +315,15 @@ export default function AiChatWidget() {
               />
 
               <button
-                onClick={sendMessage}
+                type="submit"
                 disabled={loading || !input.trim()}
-                className="h-11 rounded-2xl bg-[#00529F] px-5 text-sm font-medium text-[#ffffff] hover:bg-[#003F7A] disabled:opacity-50"
+                className="ui-btn ui-btn-ink"
               >
                 Invia
               </button>
             </div>
-          </div>
-        </div>
+          </form>
+        </section>
       )}
     </>
   );

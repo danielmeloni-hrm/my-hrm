@@ -25,7 +25,7 @@ type Cliente = { id: string; nome: string | null };
 type StatoTicket = (typeof STATO_TICKET_LIST)[number];
 type PrioritaTicket = (typeof PRIORITA_LIST)[number];
 
-const BRAND = "#0150a0";
+const BRAND = "var(--ui-link)";
 const BRAND_BG = "#eaf2fb";
 
 type Applicativo = (typeof APPLICATIVI_LIST)[number];
@@ -105,11 +105,11 @@ function Field({
   return (
     <div className="space-y-2">
       <div className="flex items-baseline justify-between gap-3">
-        <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest">
+        <label className="block text-[11px] font-black text-slate-400 uppercase tracking-widest">
           {label}
         </label>
         {hint ? (
-          <div className="text-[9px] font-bold text-slate-300 italic">
+          <div className="text-[11px] font-bold text-slate-300 italic">
             {hint}
           </div>
         ) : null}
@@ -147,7 +147,7 @@ function TicketSquare({
       className={cn(
         "w-10 h-10 rounded-xl border-2 flex items-center justify-center font-black text-sm transition-all",
         active
-          ? `${palette.split(" ")[0]} border-transparent text-[#ffffff] shadow-md scale-105`
+          ? `${palette.split(" ")[0]} border-transparent text-[var(--paper-100)] shadow-md scale-105`
           : `bg-white ${palette.split(" ")[1]} text-slate-300 ${palette.split(" ")[3]}`
       )}
     >
@@ -524,36 +524,25 @@ export default function CreateAttivitaOrChangePage() {
       <div className="w-full">
         <div className="mb-10 flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
           <div>
-            <div
-              className="text-[10px] font-black uppercase tracking-[0.4em] mb-1"
-              style={{ color: BRAND }}
-            >
-              Management System
-            </div>
+            <p className="ui-eyebrow mb-4">Lavoro</p>
 
-            <h1 className="text-4xl font-black tracking-tight text-slate-900 flex items-center gap-3">
-              Nuov
+            <h1 className="ui-title">
               {mode === "change"
-                ? "a Change"
+                ? "Nuova change"
                 : mode === "incident"
-                ? "o Incident"
-                : "a Attività"}
-              <span className="h-2 w-2 rounded-full bg-green-500 animate-pulse" />
+                ? "Nuovo incident"
+                : "Nuova attività"}
             </h1>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3 bg-white p-2 rounded-[24px] shadow-sm border border-slate-100">
-            <div className="flex bg-slate-100 rounded-2xl p-1">
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="ui-seg" role="group" aria-label="Tipo di ticket">
               {TIPOLOGIA_TICKET.map((m) => (
                 <button
                   key={m}
+                  type="button"
+                  aria-pressed={mode === m.toLowerCase()}
                   onClick={() => setMode(m.toLowerCase() as Mode)}
-                  className={cn(
-                    "px-6 py-2 rounded-xl text-[10px] font-black uppercase transition-all duration-300",
-                    mode === m.toLowerCase()
-                      ? "bg-white text-slate-900 shadow-sm scale-105"
-                      : "text-slate-400 hover:text-slate-600"
-                  )}
                 >
                   {m}
                 </button>
@@ -574,7 +563,7 @@ export default function CreateAttivitaOrChangePage() {
                 (!createdTicketId &&
                   (isTaskMode ? !aForm.titolo : !cForm.change_id))
               }
-              className="px-8 py-2.5 rounded-xl text-[10px] font-black uppercase text-[#ffffff] transition-all shadow-lg active:scale-95 disabled:opacity-50 disabled:grayscale"
+              className="px-8 py-2.5 rounded-xl text-[11px] font-black uppercase text-[var(--paper-100)] transition-all shadow-lg active:scale-95 disabled:opacity-50 disabled:grayscale"
               style={{ background: createdTicketId ? "#16a34a" : BRAND }}
             >
               {saving
@@ -659,7 +648,7 @@ export default function CreateAttivitaOrChangePage() {
           type="button"
           onClick={createNewCliente}
           disabled={creatingCliente || !newClienteName.trim()}
-          className="px-4 py-3 rounded-2xl text-[#ffffff] text-xs font-black uppercase disabled:opacity-50"
+          className="px-4 py-3 rounded-2xl text-[var(--paper-100)] text-xs font-black uppercase disabled:opacity-50"
           style={{ background: BRAND }}
         >
           {creatingCliente ? "Salvataggio..." : "Aggiungi"}
@@ -1060,9 +1049,9 @@ export default function CreateAttivitaOrChangePage() {
                                   }))
                                 }
                                 className={cn(
-                                  "py-2 rounded-xl text-[10px] font-bold border transition-all",
+                                  "py-2 rounded-xl text-[11px] font-bold border transition-all",
                                   active
-                                    ? "bg-slate-900 text-[#ffffff] border-transparent shadow-sm"
+                                    ? "bg-slate-900 text-[var(--paper-100)] border-transparent shadow-sm"
                                     : "bg-white text-slate-400 border-slate-100"
                                 )}
                               >
@@ -1081,7 +1070,7 @@ export default function CreateAttivitaOrChangePage() {
                               type="button"
                               onClick={() => setAForm((p) => ({ ...p, sprint: s }))}
                               className={cn(
-                                "py-2 rounded-xl text-[10px] font-black uppercase transition-all",
+                                "py-2 rounded-xl text-[11px] font-black uppercase transition-all",
                                 aForm.sprint === s
                                   ? "bg-white shadow-sm text-slate-900"
                                   : "text-slate-400"
@@ -1145,9 +1134,9 @@ export default function CreateAttivitaOrChangePage() {
                               }
                             }}
                             className={cn(
-                              "px-2 py-3 rounded-xl text-[9px] font-black uppercase border transition-all text-center",
+                              "px-2 py-3 rounded-xl text-[11px] font-black uppercase border transition-all text-center",
                               active
-                                ? "text-[#ffffff] border-transparent shadow-md scale-[1.02]"
+                                ? "text-[var(--paper-100)] border-transparent shadow-md scale-[1.02]"
                                 : "bg-white text-slate-400 border-slate-100"
                             )}
                             style={active ? { background: BRAND } : {}}

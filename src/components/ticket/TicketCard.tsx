@@ -202,24 +202,24 @@ export default function TicketCard({
           className="absolute inset-x-2 top-2 z-50 animate-in fade-in zoom-in duration-300"
           onClick={(e) => { e.stopPropagation(); setShowConflictPopup(false); }}
         >
-          <div className="bg-yellow-500 text-[#ffffff] p-3 rounded-lg shadow-2xl border border-yellow-600 relative overflow-hidden">
+          <div className="bg-yellow-500 text-[var(--paper-100)] p-3 rounded-lg shadow-2xl border border-yellow-600 relative overflow-hidden">
             <div className="absolute right-[-10px] bottom-[-10px] opacity-10 pointer-events-none">
               <AlertTriangle size={60} />
             </div>
 
             <div className="flex items-start justify-between mb-1">
               <div className="flex items-center gap-2">
-                <Activity size={14} className="animate-pulse text-[#ffffff]" />
-                <h4 className="text-[10px] font-black uppercase tracking-tighter">Aggiornamento Live</h4>
+                <Activity size={14} className="animate-pulse text-[var(--paper-100)]" />
+                <h4 className="text-[11px] font-black uppercase tracking-tighter">Aggiornamento Live</h4>
               </div>
               <X size={14} className="cursor-pointer hover:bg-black/10 rounded" />
             </div>
 
             <div className="space-y-1">
-              <p className="text-[10px] font-bold line-clamp-1 opacity-90">{ticket.titolo}</p>
+              <p className="text-[11px] font-bold line-clamp-1 opacity-90">{ticket.titolo}</p>
               <div className="pt-1 border-t border-white/20">
                 {variazioni.map((mod, i) => (
-                  <div key={i} className="text-[9px] font-black flex items-center gap-1">
+                  <div key={i} className="text-[11px] font-black flex items-center gap-1">
                     <div className="w-1 h-1 bg-white rounded-full" /> {mod.toUpperCase()}
                   </div>
                 ))}
@@ -258,7 +258,7 @@ export default function TicketCard({
         
         {/* HEADER: CLIENTE, APP, % */}
         <div className="flex items-center gap-2 flex-wrap pr-14">
-          <span className="text-[9px] font-black text-[#0150a0] bg-[#e6eef8] px-2 py-1 rounded-lg uppercase tracking-widest truncate max-w-[100px]">
+          <span className="text-[11px] font-black text-[var(--ui-link)] bg-[color-mix(in_srgb,var(--ui-link)_10%,transparent)] px-2 py-1 rounded-lg uppercase tracking-widest truncate max-w-[100px]">
             {ticket.clienti?.nome || "N/D"}
           </span>
 
@@ -266,7 +266,7 @@ export default function TicketCard({
             onFocus={handleFocus}
             onClick={(e) => e.stopPropagation()}
             onPointerDown={(e) => e.stopPropagation()}
-            className="text-[9px] font-black text-gray-700 bg-gray-100 px-2 py-1 rounded-lg uppercase outline-none border border-transparent focus:border-gray-300 w-16 text-center"
+            className="text-[11px] font-black text-gray-700 bg-gray-100 px-2 py-1 rounded-lg uppercase outline-none border border-transparent focus:border-gray-300 w-16 text-center"
             value={Array.isArray(ticket.applicativo) ? ticket.applicativo.join(", ") : ticket.applicativo || ""}
             placeholder="APP"
             onBlur={(e) => handleBlur(ticket.id, { applicativo: e.target.value })}
@@ -282,12 +282,12 @@ export default function TicketCard({
               value={ticket.percentuale_avanzamento || 0}
               onBlur={(e) => handleBlur(ticket.id, { percentuale_avanzamento: parseInt(e.target.value) || 0 })}
               onChange={(e) => setTickets(prev => prev.map(t => t.id === ticket.id ? { ...t, percentuale_avanzamento: parseInt(e.target.value) || 0 } : t))}
-              className={`w-11 h-7 text-[10px] font-black text-center rounded-lg border outline-none ${
-                (ticket.percentuale_avanzamento || 0) > 0 ? "border-emerald-500 bg-emerald-500 text-[#ffffff]" : "border-gray-200 bg-gray-50 text-gray-400"
+              className={`w-11 h-7 text-[11px] font-black text-center rounded-lg border outline-none ${
+                (ticket.percentuale_avanzamento || 0) > 0 ? "border-emerald-500 bg-emerald-500 text-[var(--paper-100)]" : "border-gray-200 bg-gray-50 text-gray-400"
               }`}
             />
             {(ticket.percentuale_avanzamento || 0) > 0 && (
-              <span className="absolute right-1 top-1/2 -translate-y-1/2 text-[7px] font-black text-[#ffffff]/70 pointer-events-none">%</span>
+              <span className="absolute right-1 top-1/2 -translate-y-1/2 text-[7px] font-black text-[var(--paper-100)]/70 pointer-events-none">%</span>
             )}
           </div>
         </div>
@@ -297,7 +297,7 @@ export default function TicketCard({
           <textarea
             onFocus={handleFocus}
             rows={2}
-            className={`${currentStyles.title} w-full font-black text-gray-900 leading-tight outline-none border-none resize-none bg-transparent focus:text-[#0150a0]`}
+            className={`${currentStyles.title} w-full font-black text-gray-900 leading-tight outline-none border-none resize-none bg-transparent focus:text-[var(--ui-link)]`}
             value={ticket.titolo}
             onClick={(e) => e.stopPropagation()}
             onPointerDown={(e) => e.stopPropagation()}
@@ -308,7 +308,7 @@ export default function TicketCard({
           <textarea
             onFocus={handleFocus}
             rows={1}
-            className="text-[10px] font-bold uppercase outline-none border-none bg-transparent w-full text-gray-400 hover:text-gray-600 focus:text-gray-900"
+            className="text-[11px] font-bold uppercase outline-none border-none bg-transparent w-full text-gray-400 hover:text-gray-600 focus:text-gray-900"
             value={ticket.n_tag || ""}
             placeholder="TAG"
             onClick={(e) => e.stopPropagation()}
@@ -322,7 +322,7 @@ export default function TicketCard({
             <TriangleAlert size={10} className="text-amber-500 mt-[2px] shrink-0" />
             <input
               onFocus={handleFocus}
-              className="text-[10px] font-bold uppercase outline-none border-none bg-transparent w-full text-gray-600 focus:text-black"
+              className="text-[11px] font-bold uppercase outline-none border-none bg-transparent w-full text-gray-600 focus:text-black"
               value={ticket.note_importanti || ""}
               placeholder="Note importanti"
               onClick={(e) => e.stopPropagation()}
@@ -337,14 +337,14 @@ export default function TicketCard({
         <div className="pt-3 border-t border-gray-100 flex items-center justify-between">
           <div className="flex items-center gap-1.5 min-w-0">
             <Activity size={10} className={pingStyles.icon} />
-            <span className={`text-[10px] font-black uppercase truncate ${pingStyles.container}`}>
+            <span className={`text-[11px] font-black uppercase truncate ${pingStyles.container}`}>
               {formatDateShort(ticket.ultimo_ping)}
             </span>
           </div>
 
           <button
             onClick={(e) => { e.stopPropagation(); setSelectedTicket({ ...ticket }); }}
-            className="p-1.5 bg-gray-900 text-[#ffffff] rounded-lg hover:bg-[#0150a0] transition-all"
+            className="p-1.5 bg-gray-900 text-[var(--paper-100)] rounded-lg hover:bg-[var(--cobalt-500)] transition-all"
           >
             <ChevronRight size={10} />
           </button>

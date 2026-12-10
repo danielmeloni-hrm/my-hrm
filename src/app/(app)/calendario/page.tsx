@@ -15,6 +15,8 @@ import {
 } from 'lucide-react'
 import Link from 'next/link'
 import AppCalendarPage from '@/components/ui/AppCalendarPage'
+import { alertDialog, confirmDialog } from '@/lib/dialogs'
+import { toast } from '@/lib/toast'
 
 const GOOGLE_CALENDARS = [
   {
@@ -364,7 +366,7 @@ export default function ReleaseCalendar() {
 
     if (error) {
       setTickets(oldTickets)
-      alert('Errore salvataggio')
+      void alertDialog('Errore salvataggio')
     }
   }
 
@@ -403,23 +405,21 @@ export default function ReleaseCalendar() {
 
   return (
     <AppCalendarPage
-      title="Calendario Operativo"
+      title="Calendario"
+      titleAccent="rilasci"
       subtitle={currentDate.toLocaleDateString('it-IT', {
         month: 'long',
         year: 'numeric'
       })}
       actions={
         <div className="flex flex-wrap items-center gap-3">
-          <div className="flex bg-white p-1 rounded-2xl border border-gray-100 shadow-sm">
+          <div className="ui-seg" role="group" aria-label="Vista">
             {['week', 'month'].map(mode => (
               <button
                 key={mode}
+                type="button"
+                aria-pressed={viewMode === mode}
                 onClick={() => setViewMode(mode as 'week' | 'month')}
-                className={`px-6 py-2 rounded-xl text-[10px] font-black uppercase transition-all ${
-                  viewMode === mode
-                    ? 'bg-black text-[#ffffff]'
-                    : 'text-gray-400 hover:text-black'
-                }`}
               >
                 {mode === 'week' ? 'Settimana' : 'Mese'}
               </button>
@@ -427,15 +427,19 @@ export default function ReleaseCalendar() {
           </div>
 
           <button
+            type="button"
             onClick={() => navigate(-1)}
-            className="p-3 bg-white border border-gray-100 rounded-2xl hover:bg-gray-50 shadow-sm"
+            className="ui-icon-btn"
+            aria-label={viewMode === 'week' ? 'Settimana precedente' : 'Mese precedente'}
           >
             <ChevronLeft size={18} />
           </button>
 
           <button
+            type="button"
             onClick={() => navigate(1)}
-            className="p-3 bg-white border border-gray-100 rounded-2xl hover:bg-gray-50 shadow-sm"
+            className="ui-icon-btn"
+            aria-label={viewMode === 'week' ? 'Settimana successiva' : 'Mese successivo'}
           >
             <ChevronRight size={18} />
           </button>
@@ -449,7 +453,7 @@ export default function ReleaseCalendar() {
             <select
               value={clienteFilter}
               onChange={e => setClienteFilter(e.target.value)}
-              className="bg-transparent text-[10px] font-black uppercase outline-none cursor-pointer min-w-[130px]"
+              className="bg-transparent text-[11px] font-black uppercase outline-none cursor-pointer min-w-[130px]"
             >
               <option value="ALL">TUTTI I CLIENTI</option>
 
@@ -470,7 +474,7 @@ export default function ReleaseCalendar() {
                   [cal.id]: !prev[cal.id]
                 }))
               }
-              className={`flex items-center gap-2 px-4 py-2.5 rounded-2xl border text-[9px] font-black uppercase transition-all shadow-sm ${
+              className={`flex items-center gap-2 px-4 py-2.5 rounded-2xl border text-[11px] font-black uppercase transition-all shadow-sm ${
                 activeCalendars[cal.id]
                   ? `${cal.bg} ${cal.text} ${cal.border}`
                   : 'bg-white text-gray-300 border-gray-100 opacity-60'
@@ -486,14 +490,14 @@ export default function ReleaseCalendar() {
         <>
           <div className="flex items-center gap-2 bg-white px-3 py-1.5 rounded-full border border-gray-100 shadow-sm">
             <span className="w-2 h-2 bg-red-500 rounded-full animate-pulse" />
-            <span className="text-[10px] font-black text-red-600 uppercase">
+            <span className="text-[11px] font-black text-red-600 uppercase">
               PROD: {stats.prod}
             </span>
           </div>
 
           <div className="flex items-center gap-2 bg-white px-3 py-1.5 rounded-full border border-gray-100 shadow-sm">
             <span className="w-2 h-2 bg-purple-500 rounded-full" />
-            <span className="text-[10px] font-black text-purple-600 uppercase">
+            <span className="text-[11px] font-black text-purple-600 uppercase">
               COLLAUDO: {stats.coll}
             </span>
           </div>
@@ -518,14 +522,17 @@ export default function ReleaseCalendar() {
                       isToday ? 'bg-blue-50/70' : 'bg-white hover:bg-gray-50'
                     }`}
                   >
-                    <div className="text-[9px] font-black uppercase text-gray-400">
+                    <div className="text-[11px] font-black uppercase text-gray-400">
                       {day.toLocaleDateString('it-IT', { weekday: 'short' })}
                     </div>
 
                     <div
-                      className={`text-2xl font-black ${
-                        isToday ? 'text-blue-600' : 'text-black'
+                      className={`inline-block text-2xl font-semibold ${
+                        isToday
+                          ? 'rounded-full bg-[var(--accent)] px-2.5 text-[var(--accent-fg)]'
+                          : 'text-[var(--ui-fg)]'
                       }`}
+                      aria-current={isToday ? 'date' : undefined}
                     >
                       {day.getDate()}
                     </div>
@@ -535,8 +542,8 @@ export default function ReleaseCalendar() {
             </div>
 
             <div className="grid grid-cols-[72px_repeat(7,1fr)] border-b border-gray-100">
-              <div className="p-3 text-[9px] font-black text-gray-300 uppercase bg-gray-50">
-                Day
+              <div className="p-3 font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--ui-fg-2)] bg-[var(--ui-sunken)]">
+                Giorno
               </div>
 
               {days.map(day => {
@@ -576,7 +583,7 @@ export default function ReleaseCalendar() {
                                   </span>
                                 </div>
 
-                                <div className="text-[10px] font-black uppercase truncate">
+                                <div className="text-[11px] font-black uppercase truncate">
                                   #{rel.n_tag}
                                 </div>
 
@@ -600,7 +607,7 @@ export default function ReleaseCalendar() {
                               </span>
                             </div>
 
-                            <div className="text-[10px] font-black uppercase truncate">
+                            <div className="text-[11px] font-black uppercase truncate">
                               {event.summary || 'Evento senza titolo'}
                             </div>
                           </div>
@@ -622,7 +629,7 @@ export default function ReleaseCalendar() {
                 {hours.slice(0, -1).map(hour => (
                   <div
                     key={hour}
-                    className="border-b border-gray-100 text-[10px] font-black text-gray-300 text-center pt-2"
+                    className="border-b border-gray-100 text-[11px] font-black text-gray-300 text-center pt-2"
                     style={{ height: `${HOUR_HEIGHT}px` }}
                   >
                     {String(hour).padStart(2, '0')}:00
@@ -736,7 +743,7 @@ export default function ReleaseCalendar() {
                         }`}
                       >
                         <div className="flex flex-col mb-4">
-                          <span className="text-[9px] font-black text-gray-300 uppercase italic">
+                          <span className="text-[11px] font-black text-gray-300 uppercase italic">
                             {day.toLocaleDateString('it-IT', { weekday: 'short' })}
                           </span>
 
@@ -782,7 +789,7 @@ export default function ReleaseCalendar() {
                                     #{rel.n_tag}
                                   </h5>
 
-                                  <span className="text-[9px] font-bold line-clamp-1 italic opacity-80">
+                                  <span className="text-[11px] font-bold line-clamp-1 italic opacity-80">
                                     {rel.titolo}
                                   </span>
                                 </div>
@@ -872,19 +879,19 @@ export default function ReleaseCalendar() {
                   }`}
                 >
                   <div className="flex justify-between items-center mb-4">
-                    <span className="text-[9px] font-black px-3 py-1 rounded-full uppercase bg-white/70">
+                    <span className="text-[11px] font-black px-3 py-1 rounded-full uppercase bg-white/70">
                       {t.type}
                     </span>
 
                     <Link
                       href={`/ticket/${t.id}`}
-                      className="p-2.5 bg-white rounded-full shadow-sm border border-white/60 hover:bg-black hover:text-[#ffffff] transition-all"
+                      className="p-2.5 bg-white rounded-full shadow-sm border border-white/60 hover:bg-black hover:text-[var(--paper-100)] transition-all"
                     >
                       <ChevronRight size={16} />
                     </Link>
                   </div>
 
-                  <h4 className="text-[10px] font-black uppercase mb-1 tracking-widest opacity-70">
+                  <h4 className="text-[11px] font-black uppercase mb-1 tracking-widest opacity-70">
                     {t.clienti?.nome}
                   </h4>
 
@@ -893,11 +900,11 @@ export default function ReleaseCalendar() {
                   </h2>
 
                   <div className="flex justify-between items-center pt-4 border-t border-dashed border-current/20">
-                    <span className="text-[10px] font-black uppercase bg-white/70 px-2.5 py-1 rounded-lg">
+                    <span className="text-[11px] font-black uppercase bg-white/70 px-2.5 py-1 rounded-lg">
                       {t.stato}
                     </span>
 
-                    <span className="text-[10px] font-bold tracking-[0.2em] opacity-60">
+                    <span className="text-[11px] font-bold tracking-[0.2em] opacity-60">
                       #{t.n_tag}
                     </span>
                   </div>
@@ -911,7 +918,7 @@ export default function ReleaseCalendar() {
                 >
                   <div className="flex items-center gap-2 mb-4">
                     <span className={`w-2.5 h-2.5 rounded-full ${event.calendarDot}`} />
-                    <span className="text-[9px] font-black uppercase opacity-70">
+                    <span className="text-[11px] font-black uppercase opacity-70">
                       {event.calendarLabel}
                     </span>
                   </div>
@@ -920,7 +927,7 @@ export default function ReleaseCalendar() {
                     "{event.summary || 'Evento senza titolo'}"
                   </h2>
 
-                  <div className="text-[10px] font-black uppercase opacity-70">
+                  <div className="text-[11px] font-black uppercase opacity-70">
                     {event.start?.dateTime
                       ? `${new Date(event.start.dateTime).toLocaleTimeString('it-IT', {
                           hour: '2-digit',

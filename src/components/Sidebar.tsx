@@ -1,416 +1,270 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
-import Image from 'next/image'
 import { usePathname, useRouter } from 'next/navigation'
-import type { LucideIcon } from 'lucide-react'
 import {
-  LayoutGrid,
-  Ticket,
-  ChevronLeft,
-  ChevronRight,
-  Settings,
-  BarChart3,
+  ChevronDown,
+  ExternalLink,
   LogOut,
-  PlusCircle,
-  StickyNote,
-  Kanban,
-  CalendarDays,
-  KeyRound,
-  BookMarked,
-  Home,
-  FileText,
-  Database,
-  FolderKanban,
-  ClipboardList,Mail,
-  Bot,
   Menu,
+  PanelBottom,
+  PanelLeft,
+  SlidersHorizontal,
   X,
-  Users,
-  AlertTriangle,
-  Rocket,
-  Wrench,
 } from 'lucide-react'
 
-import { getSidebarPalette, isHexColor } from '@/lib/sidebar-color'
-
-type IconType = 'lucide' | 'emoji'
-
-type MenuItem = {
-  name: string
-  path: string
-  defaultIcon: string
-  defaultEmoji: string
-  defaultColor: string
-}
-
-type SidebarPosition = 'left' | 'right' | 'bottom'
-
-type SidebarItemConfig = {
-  iconType: IconType
-  icon: string
-  emoji: string
-  color: string
-}
-
-type SidebarItemsConfig = Record<string, SidebarItemConfig>
+import { createClient } from '@/lib/supabase'
+import HrmLogo from '@/components/HrmLogo'
+import { toast } from '@/lib/toast'
+import {
+  NAV_GROUPS,
+  filterVisible,
+  findNavGroup,
+  isItemActive,
+  type NavGroup,
+  type NavItem,
+} from '@/lib/nav-config'
+import {
+  applyNavMode,
+  hasStoredNavMode,
+  navModeFromPosition,
+  setNavMode,
+  useNavMode,
+  type NavMode,
+} from '@/lib/nav-mode'
 
 type SidebarSettingsResponse = {
-  sidebar_visible_paths?: string[]
-  sidebar_position?: SidebarPosition
-  sidebar_items_config?: Partial<Record<string, Partial<SidebarItemConfig>>>
-  sidebar_color?: string | null
-  sidebar_order?: string[] | null
+  sidebar_visible_paths?: string[] | null
+  sidebar_position?: string | null
 }
 
-export default function Sidebar() {
-  const [isCollapsed, setIsCollapsed] = useState(false)
-  const [mobileOpen, setMobileOpen] = useState(false)
-  const [visiblePaths, setVisiblePaths] = useState<string[] | null>(null)
-  const [position, setPosition] = useState<SidebarPosition>('left')
-  const [itemsConfig, setItemsConfig] = useState<SidebarItemsConfig>({})
-  const [sidebarColor, setSidebarColor] = useState<string | null>(null)
-  const [orderPaths, setOrderPaths] = useState<string[] | null>(null)
+type Profilo = {
+  nome: string | null
+  nome_completo: string | null
+}
 
-  const pathname = usePathname()
-  const router = useRouter()
+function iniziali(nome: string) {
+  const parti = nome.trim().split(/\s+/).filter(Boolean)
+  if (parti.length === 0) return '–'
+  const prima = parti[0]?.[0] ?? ''
+  const ultima = parti.length > 1 ? parti[parti.length - 1]?.[0] ?? '' : ''
+  return (prima + ultima).toUpperCase()
+}
 
-  // Su mobile il menu è un pannello sovrapposto: si chiude cambiando pagina.
-  useEffect(() => {
-    setMobileOpen(false)
-  }, [pathname])
+const ICON_PROPS = { className: 'ui-icon', strokeWidth: 1.5, 'aria-hidden': true } as const
 
-  // Blocca lo scorrimento della pagina mentre il pannello è aperto.
-  useEffect(() => {
-    if (typeof document === 'undefined') return
+function NavEntry({
+  item,
+  pathname,
+  className,
+  onNavigate,
+}: {
+  item: NavItem
+  pathname: string | null
+  className: string
+  onNavigate?: () => void
+}) {
+  const { Icon } = item
 
-    document.body.style.overflow = mobileOpen ? 'hidden' : ''
-
-    return () => {
-      document.body.style.overflow = ''
-    }
-  }, [mobileOpen])
-
-  const iconMap: Record<string, LucideIcon> = useMemo(
-    () => ({
-      PlusCircle,
-      LayoutGrid,
-      StickyNote,
-      Ticket,
-      Kanban,
-      CalendarDays,
-      BarChart3,
-      KeyRound,
-      BookMarked,
-      Home,
-      FileText,
-      Database,
-      FolderKanban,
-      ClipboardList, Mail,
-    Bot,
-    Users,
-    AlertTriangle,
-    Rocket,
-    Wrench,
-    }),
-    []
-  )
-
-  const menuItems: MenuItem[] = useMemo(
-    () => [
-      {
-        name: 'Home',
-        path: '/home',
-        defaultIcon: 'Home',
-        defaultEmoji: '🏠',
-        defaultColor: '#0150a0',
-      },
-      {
-        name: 'Nuova Attività',
-        path: '/new_ticket',
-        defaultIcon: 'PlusCircle',
-        defaultEmoji: '➕',
-        defaultColor: '#0150a0',
-      },
-      {
-        name: 'Attività in Lavorazione',
-        path: '/dashboard_in_lavorazione',
-        defaultIcon: 'LayoutGrid',
-        defaultEmoji: '📊',
-        defaultColor: '#2563eb',
-      },
-      {
-        name: 'Note Board',
-        path: '/note_board',
-        defaultIcon: 'StickyNote',
-        defaultEmoji: '📝',
-        defaultColor: '#9333ea',
-      },
-      {
-        name: 'Sprint Board',
-        path: '/dashboard',
-        defaultIcon: 'Kanban',
-        defaultEmoji: '🚀',
-        defaultColor: '#16a34a',
-      },
-      {
-        name: 'Opex Board',
-        path: '/dashboard_opex',
-        defaultIcon: 'Kanban',
-        defaultEmoji: '🛠️',
-        defaultColor: '#ea580c',
-      },
-      {
-        name: 'Tutte Attività',
-        path: '/tutti-i-ticket',
-        defaultIcon: 'Ticket',
-        defaultEmoji: '🎫',
-        defaultColor: '#0150a0',
-      },
-      {
-        name: 'Tutti Incident',
-        path: '/tutti-gli-incident',
-        defaultIcon: 'Ticket',
-        defaultEmoji: '🚨',
-        defaultColor: '#dc2626',
-      },
-      {
-        name: 'Tutte le Change',
-        path: '/changes',
-        defaultIcon: 'Ticket',
-        defaultEmoji: '🔄',
-        defaultColor: '#0891b2',
-      },
-      {
-        name: 'Email',
-        path: '/topic_email',
-        defaultIcon: 'Mail',
-        defaultEmoji: '➕',
-        defaultColor: '#0150a0',
-      },
-      {
-        name: 'Documenti & Progetti',
-        path: '/progetti',
-        defaultIcon: 'BookMarked',
-        defaultEmoji: '📁',
-        defaultColor: '#4b5563',
-      },
-      {
-        name: 'Flussi Operativi',
-        path: '/flussi_operativi',
-        defaultIcon: 'ClipboardList',
-        defaultEmoji: '🔀',
-        defaultColor: '#0e7490',
-      },
-      {
-        name: 'Calendario Rilasci',
-        path: '/calendario',
-        defaultIcon: 'CalendarDays',
-        defaultEmoji: '📅',
-        defaultColor: '#16a34a',
-      },
-      {
-        name: 'Calendario Rilasci CHG',
-        path: '/calendario_chg',
-        defaultIcon: 'CalendarDays',
-        defaultEmoji: '🗓️',
-        defaultColor: '#0891b2',
-      },
-      {
-        name: 'Report',
-        path: '/report_progetti',
-        defaultIcon: 'BarChart3',
-        defaultEmoji: '📈',
-        defaultColor: '#9333ea',
-      },
-      {
-        name: 'Password',
-        path: '/password',
-        defaultIcon: 'KeyRound',
-        defaultEmoji: '🔐',
-        defaultColor: '#111827',
-      },
-//      {name: 'Assistente AI',         path: '/ai',         defaultIcon: 'Bot', defaultEmoji: '🤖',         defaultColor: '#00529F',      },
-      {
-        name: 'Segnalazioni',
-        path: '/segnalazioni',
-        defaultIcon: 'AlertTriangle',
-        defaultEmoji: '⚠️',
-        defaultColor: '#dc2626',
-      },
-      {
-        name: 'Risorse',
-        path: '/risorse',
-        defaultIcon: 'Users',
-        defaultEmoji: '🧑‍💻',
-        defaultColor: '#7c3aed',
-      },
-      {
-        name: 'Clienti',
-        path: '/clienti',
-        defaultIcon: 'Users',
-        defaultEmoji: '👥',
-        defaultColor: '#00529F',
-      },
-      {
-        name: 'Sprint (SN)',
-        path: 'https://esselunga.service-now.com/rm_story_list.do?sysparm_view=unified_agile_board&sysparm_query=^ORDERBYglobal_rank^sprint=acddf36f2beef2d0bad7f0b16e91bfd1^assignment_group=4ea500b11bee0914efde5421604bcb5d',
-        defaultIcon: 'Rocket',
-        defaultEmoji: '🏃',
-        defaultColor: '#16a34a',
-      },
-      {
-        name: 'Opex (SN)',
-        path: 'https://esselunga.service-now.com/rm_story_list.do?sysparm_view=unified_agile_board&sysparm_query=^ORDERBYglobal_rank^sprint=c424047b2be236d0bad7f0b16e91bffe^assignment_group=6b47e7723385fa18cf0f7e282e5c7b6d',
-        defaultIcon: 'Wrench',
-        defaultEmoji: '🛠️',
-        defaultColor: '#ea580c',
-      },
-    ],
-    []
-  )
-
-  const buildDefaultItemsConfig = (): SidebarItemsConfig => {
-    return menuItems.reduce<SidebarItemsConfig>((acc, item) => {
-      acc[item.path] = {
-        iconType: 'lucide',
-        icon: item.defaultIcon,
-        emoji: item.defaultEmoji,
-        color: item.defaultColor,
-      }
-
-      return acc
-    }, {})
-  }
-
-  const normalizeItemsConfig = (
-    storedConfig: SidebarSettingsResponse['sidebar_items_config'],
-    defaultConfig: SidebarItemsConfig
-  ): SidebarItemsConfig => {
-    const merged: SidebarItemsConfig = { ...defaultConfig }
-
-    Object.entries(storedConfig ?? {}).forEach(([path, config]) => {
-      const fallback = defaultConfig[path]
-
-      if (!fallback) return
-
-      merged[path] = {
-        iconType:
-          config?.iconType === 'emoji' || config?.iconType === 'lucide'
-            ? config.iconType
-            : fallback.iconType,
-        icon: typeof config?.icon === 'string' ? config.icon : fallback.icon,
-        emoji: typeof config?.emoji === 'string' ? config.emoji : fallback.emoji,
-        color: typeof config?.color === 'string' ? config.color : fallback.color,
-      }
-    })
-
-    return merged
-  }
-
-  const getItemConfig = (item: MenuItem): SidebarItemConfig => {
+  if (item.external) {
     return (
-      itemsConfig[item.path] ?? {
-        iconType: 'lucide',
-        icon: item.defaultIcon,
-        emoji: item.defaultEmoji,
-        color: item.defaultColor,
-      }
+      <a
+        href={item.path}
+        target="_blank"
+        rel="noopener noreferrer"
+        className={className}
+        onClick={onNavigate}
+      >
+        <Icon {...ICON_PROPS} />
+        {item.name}
+        <ExternalLink className="ext" strokeWidth={1.5} aria-hidden />
+        <span className="sr-only">(apre ServiceNow)</span>
+      </a>
     )
   }
 
-  const getIconComponent = (iconKey: string): LucideIcon => {
-    return iconMap[iconKey] ?? LayoutGrid
-  }
+  const attivo = isItemActive(item, pathname)
 
-  // Colori derivati dallo sfondo scelto: testo e superfici si adattano da soli.
-  const palette = getSidebarPalette(sidebarColor)
+  return (
+    <Link
+      href={item.path}
+      className={className}
+      aria-current={attivo ? 'page' : undefined}
+      onClick={onNavigate}
+    >
+      <Icon {...ICON_PROPS} />
+      {item.name}
+    </Link>
+  )
+}
+
+export default function Sidebar() {
+  const pathname = usePathname()
+  const router = useRouter()
+  const supabase = useMemo(() => createClient(), [])
+  const navMode = useNavMode()
+
+  const [visiblePaths, setVisiblePaths] = useState<string[] | null>(null)
+  const [nomeUtente, setNomeUtente] = useState<string>('')
+  const [mobileOpen, setMobileOpen] = useState(false)
+  const [openGroup, setOpenGroup] = useState<string | null>(null)
+
+  const sideRef = useRef<HTMLElement>(null)
+  const dockRef = useRef<HTMLElement>(null)
+  const menuButtonRef = useRef<HTMLButtonElement>(null)
+  const pendingFocus = useRef<NavMode | null>(null)
+
+  /* ---------------- preferenze e utente ---------------- */
+
+  const loadSettings = useCallback(async () => {
+    try {
+      const res = await fetch('/api/settings/sidebar', { cache: 'no-store' })
+      const j: SidebarSettingsResponse | null = await res.json().catch(() => null)
+
+      setVisiblePaths(
+        Array.isArray(j?.sidebar_visible_paths) && j.sidebar_visible_paths.length > 0
+          ? j.sidebar_visible_paths
+          : null
+      )
+
+      // Su un dispositivo nuovo adottiamo la posizione salvata nel profilo.
+      if (!hasStoredNavMode() && j?.sidebar_position) {
+        applyNavMode(navModeFromPosition(j.sidebar_position))
+      }
+    } catch {
+      setVisiblePaths(null)
+    }
+  }, [])
 
   useEffect(() => {
-    const loadSidebar = async () => {
-      const defaultConfig = buildDefaultItemsConfig()
+    loadSettings()
+    window.addEventListener('sidebar-updated', loadSettings)
+    return () => window.removeEventListener('sidebar-updated', loadSettings)
+  }, [loadSettings])
 
-      try {
-        const res = await fetch('/api/settings/sidebar', {
-          cache: 'no-store',
-        })
+  useEffect(() => {
+    let annullato = false
 
-        const j: SidebarSettingsResponse | null = await res.json().catch(() => null)
+    async function caricaUtente() {
+      const {
+        data: { user },
+        error: userError,
+      } = await supabase.auth.getUser()
 
-        if (Array.isArray(j?.sidebar_visible_paths) && j.sidebar_visible_paths.length > 0) {
-          setVisiblePaths(j.sidebar_visible_paths)
-        } else {
-          setVisiblePaths(null)
-        }
+      if (annullato || userError || !user) return
 
-        if (
-          j?.sidebar_position === 'left' ||
-          j?.sidebar_position === 'right' ||
-          j?.sidebar_position === 'bottom'
-        ) {
-          setPosition(j.sidebar_position)
-        } else {
-          setPosition('left')
-        }
+      const { data: profilo, error: profiloError } = await supabase
+        .from('profili')
+        .select('nome, nome_completo')
+        .eq('id', user.id)
+        .maybeSingle<Profilo>()
 
-        setSidebarColor(isHexColor(j?.sidebar_color) ? j.sidebar_color : null)
-        setOrderPaths(
-          Array.isArray(j?.sidebar_order) && j.sidebar_order.length > 0
-            ? j.sidebar_order
-            : null
-        )
-        setItemsConfig(normalizeItemsConfig(j?.sidebar_items_config, defaultConfig))
-      } catch {
-        setVisiblePaths(null)
-        setPosition('left')
-        setItemsConfig(defaultConfig)
+      if (annullato) return
+
+      const nome =
+        (!profiloError && (profilo?.nome_completo || profilo?.nome)) ||
+        user.email ||
+        ''
+      setNomeUtente(nome)
+    }
+
+    caricaUtente()
+
+    return () => {
+      annullato = true
+    }
+  }, [supabase])
+
+  const gruppi: NavGroup[] = useMemo(
+    () =>
+      NAV_GROUPS.map((g) => ({ ...g, items: filterVisible(g.items, visiblePaths) })).filter(
+        (g) => g.items.length > 0
+      ),
+    [visiblePaths]
+  )
+
+  const gruppoCorrente = findNavGroup(pathname)
+
+  /* ---------------- chiusure ---------------- */
+
+  // Cambiando pagina si chiudono il pannello mobile e i menu della barra.
+  useEffect(() => {
+    setMobileOpen(false)
+    setOpenGroup(null)
+  }, [pathname])
+
+  // Blocca lo scorrimento mentre il pannello mobile è aperto.
+  useEffect(() => {
+    if (!mobileOpen) return
+    const precedente = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+
+    const primo = sideRef.current?.querySelector<HTMLElement>('a, button')
+    primo?.focus()
+
+    return () => {
+      document.body.style.overflow = precedente
+    }
+  }, [mobileOpen])
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+
+      if (openGroup) {
+        const gruppo = openGroup
+        setOpenGroup(null)
+        dockRef.current
+          ?.querySelector<HTMLButtonElement>(`[data-group="${gruppo}"]`)
+          ?.focus()
+      }
+
+      if (mobileOpen) {
+        setMobileOpen(false)
+        menuButtonRef.current?.focus()
       }
     }
 
-    loadSidebar()
-
-    // Anteprima dal vivo: le impostazioni inviano il colore mentre lo scegli,
-    // senza aspettare il salvataggio.
-    const onPreview = (event: Event) => {
-      const detail = (event as CustomEvent<string | null>).detail
-      setSidebarColor(isHexColor(detail) ? detail : null)
+    const onClick = (e: MouseEvent) => {
+      if (!openGroup) return
+      const target = e.target as Node
+      if (!dockRef.current?.contains(target)) setOpenGroup(null)
     }
 
-    window.addEventListener('sidebar-updated', loadSidebar)
-    window.addEventListener('sidebar-color-preview', onPreview)
-
+    document.addEventListener('keydown', onKey)
+    document.addEventListener('mousedown', onClick)
     return () => {
-      window.removeEventListener('sidebar-updated', loadSidebar)
-      window.removeEventListener('sidebar-color-preview', onPreview)
+      document.removeEventListener('keydown', onKey)
+      document.removeEventListener('mousedown', onClick)
     }
-  }, [menuItems])
+  }, [openGroup, mobileOpen])
 
-  const filteredMenu = useMemo(() => {
-    // Le voci nuove (aggiunte dopo il salvataggio delle preferenze utente)
-    // sono visibili di default finché l'utente non risalva le impostazioni
-    const NEW_DEFAULT_VISIBLE_PATHS = ['/flussi_operativi', '/home', '/risorse', '/segnalazioni']
+  // Aprendo un menu della barra, il focus va sulla prima voce.
+  useEffect(() => {
+    if (!openGroup) return
+    const primo = dockRef.current?.querySelector<HTMLElement>(
+      `#dock-menu-${CSS.escape(openGroup)} a`
+    )
+    primo?.focus()
+  }, [openGroup])
 
-    const visibili = visiblePaths
-      ? menuItems.filter(
-          (m) =>
-            visiblePaths.includes(m.path) ||
-            NEW_DEFAULT_VISIBLE_PATHS.includes(m.path)
-        )
-      : menuItems
+  /* ---------------- cambio modalità ---------------- */
 
-    // Ordine personalizzato: le voci note vanno per posizione salvata,
-    // quelle non ancora ordinate restano in coda nell'ordine di default.
-    if (!orderPaths) return visibili
+  const cambiaModalita = (mode: NavMode) => {
+    pendingFocus.current = mode
+    setNavMode(mode)
+    toast(mode === 'dock' ? 'Menu spostato in basso al centro.' : 'Menu riportato a lato.')
+  }
 
-    const posizione = new Map(orderPaths.map((path, i) => [path, i]))
+  // Dopo il cambio, il focus va sul controllo equivalente della nuova modalità.
+  useEffect(() => {
+    if (!pendingFocus.current || pendingFocus.current !== navMode) return
+    pendingFocus.current = null
 
-    return [...visibili].sort((a, b) => {
-      const ia = posizione.has(a.path) ? posizione.get(a.path)! : Number.MAX_SAFE_INTEGER
-      const ib = posizione.has(b.path) ? posizione.get(b.path)! : Number.MAX_SAFE_INTEGER
-      return ia - ib
-    })
-  }, [menuItems, visiblePaths, orderPaths])
+    const id = navMode === 'dock' ? 'nav-move-back' : 'nav-move'
+    requestAnimationFrame(() => document.getElementById(id)?.focus())
+  }, [navMode])
 
   const handleLogout = async () => {
     await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' })
@@ -418,353 +272,194 @@ export default function Sidebar() {
     router.refresh()
   }
 
-  useEffect(() => {
-  if (position !== 'bottom') {
-    document.body.style.paddingBottom = ''
-    return
-  }
-
-  document.body.style.paddingBottom = '112px'
-
-  return () => {
-    document.body.style.paddingBottom = ''
-  }
-}, [position])
-
-  const renderMenuIcon = (
-    config: SidebarItemConfig,
-    size: number,
-    strokeWidth = 2.1,
-    emojiClassName = 'text-lg leading-none'
-  ) => {
-    if (config.iconType === 'emoji') {
-      return <span className={emojiClassName}>{config.emoji}</span>
-    }
-
-    const Icon = getIconComponent(config.icon)
-
-    return <Icon size={size} strokeWidth={strokeWidth} />
-  }
-
-  if (position === 'bottom') {
-    return (
-      <>
-      <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-[70]">
-        <div className="rounded-[28px] border border-gray-200 bg-white/95 backdrop-blur-md shadow-2xl px-3 py-3">
-          <div className="flex items-center gap-2">
-            {filteredMenu.map((item, index) => {
-              const isExternal = item.path.startsWith('http')
-              const isActive = !isExternal && pathname === item.path
-              const config = getItemConfig(item)
-
-              const commonClass = `group relative h-12 w-12 rounded-2xl flex items-center justify-center transition ${
-                isActive ? 'bg-blue-50 shadow-sm' : 'hover:bg-gray-100'
-              }`
-
-              const content = (
-                <>
-                  <div
-                    className="h-9 w-9 rounded-xl flex items-center justify-center transition"
-                    style={{
-                      color: config.iconType === 'emoji' ? undefined : config.color,
-                    }}
-                  >
-                    {renderMenuIcon(config, 19, 2.1, 'text-xl leading-none')}
-                  </div>
-
-                  <div className="pointer-events-none absolute bottom-full mb-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-xl bg-black px-2.5 py-1.5 text-[11px] font-bold text-[#ffffff] opacity-0 shadow-lg transition-opacity duration-200 group-hover:opacity-100">
-                    {item.name}
-                  </div>
-                </>
-              )
-
-              return isExternal ? (
-                <a
-                  key={`${item.path}-${index}`}
-                  href={item.path}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={commonClass}
-                >
-                  {content}
-                </a>
-              ) : (
-                <Link key={item.path} href={item.path} className={commonClass}>
-                  {content}
-                </Link>
-              )
-            })}
-
-            <Link
-              href="/settings"
-              className="group relative h-12 w-12 rounded-2xl flex items-center justify-center transition text-gray-500 hover:bg-gray-100 hover:text-gray-900"
-            >
-              <Settings size={20} strokeWidth={2.1} />
-              <div className="pointer-events-none absolute bottom-full mb-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-xl bg-black px-2.5 py-1.5 text-[11px] font-bold text-[#ffffff] opacity-0 shadow-lg transition-opacity duration-200 group-hover:opacity-100">
-                Impostazioni
-              </div>
-            </Link>
-
-            <button
-              onClick={handleLogout}
-              className="group relative h-12 w-12 rounded-2xl flex items-center justify-center transition text-red-500 hover:bg-red-50"
-            >
-              <LogOut size={20} strokeWidth={2.1} />
-              <div className="pointer-events-none absolute bottom-full mb-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-xl bg-black px-2.5 py-1.5 text-[11px] font-bold text-[#ffffff] opacity-0 shadow-lg transition-opacity duration-200 group-hover:opacity-100">
-                Logout
-              </div>
-            </button>
-          </div>
-        </div>
-      </div> <div aria-hidden="true" className="h-28 shrink-0" />
-    </>
-    )
-  }
-
-  const isRight = position === 'right'
+  const settingsAttive = pathname?.startsWith('/settings') ?? false
 
   return (
     <>
-      {/* Barra superiore: solo su mobile, apre il pannello di navigazione */}
-      <div className="fixed inset-x-0 top-0 z-40 flex h-14 items-center gap-3 border-b border-gray-100 bg-white px-4 md:hidden">
-        <button
-          type="button"
-          onClick={() => setMobileOpen(true)}
-          className="flex h-9 w-9 items-center justify-center rounded-xl border border-gray-100 bg-white text-gray-600 shadow-sm"
-          aria-label="Apri il menu"
-        >
-          <Menu size={18} />
-        </button>
-
-        <Link href="/home" className="flex items-center gap-2">
-          <Image
-            src="/brand/hrmgroup_logo.jpg"
-            alt="HRM"
-            width={26}
-            height={26}
-            className="object-contain"
-          />
-          <span className="font-black tracking-tighter text-base text-gray-900">
-            my<span className="text-[var(--brand)]">HRM</span>
-          </span>
+      {/* Barra superiore su telefono */}
+      <div className="ui-mobilebar">
+        <Link href="/home" className="flex items-center gap-2.5 text-inherit no-underline">
+          <HrmLogo />
+          <span className="sr-only">MyHRM</span>
         </Link>
+        <button
+          ref={menuButtonRef}
+          type="button"
+          className="ui-icon-btn"
+          aria-label="Apri il menu"
+          aria-controls="app-side"
+          aria-expanded={mobileOpen}
+          onClick={() => setMobileOpen(true)}
+        >
+          <Menu {...ICON_PROPS} />
+        </button>
       </div>
-
-      {mobileOpen && (
-        <div
-          className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm md:hidden"
-          onClick={() => setMobileOpen(false)}
-        />
-      )}
-
-    <aside
-      style={{
-        backgroundColor: palette.background,
-        borderColor: palette.bordo,
-        color: palette.testo,
-      }}
-      className={`fixed inset-y-0 z-50 flex h-screen flex-col bg-white border-gray-100 shadow-sm transition-transform duration-300 md:relative md:translate-x-0 md:transition-all ${
-        isCollapsed ? 'md:w-[70px]' : 'md:w-[260px]'
-      } w-[260px] ${isRight ? 'right-0 border-l md:order-last' : 'left-0 border-r'} ${
-        mobileOpen
-          ? 'translate-x-0'
-          : isRight
-            ? 'translate-x-full'
-            : '-translate-x-full'
-      }`}
-    >
-      <button
-        type="button"
-        onClick={() => setMobileOpen(false)}
-        className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-xl bg-gray-50 text-gray-500 md:hidden"
-        aria-label="Chiudi il menu"
-      >
-        <X size={16} />
-      </button>
-
-      <Link
-        href="/home"
-        className={`flex items-center gap-3 overflow-hidden group cursor-pointer ${
-          isCollapsed ? 'justify-center px-3 py-6' : 'p-6'
-        }`}
-      >
-        <div className="min-w-[32px] h-8 flex items-center justify-center shrink-0">
-          <Image
-            src="/brand/hrmgroup_logo.jpg"
-            alt="HRM"
-            width={32}
-            height={32}
-            className="object-contain"
-            priority
-          />
-        </div>
-
-        {!isCollapsed && (
-          <span
-            className="font-black tracking-tighter text-lg text-gray-900 whitespace-nowrap"
-            style={{ color: palette.testoForte }}
-          >
-            my
-            <span
-              className="text-[var(--brand)]"
-              style={{ color: palette.scuro ? '#93c5fd' : undefined }}
-            >
-              HRM
-            </span>
-          </span>
-        )}
-      </Link>
-
-      <button
-        onClick={() => setIsCollapsed(!isCollapsed)}
-        className={`absolute top-16 hidden bg-white border border-gray-100 rounded-full p-1 shadow-md hover:text-[var(--brand)] transition-colors z-50 md:block ${
-          isRight ? '-left-3' : '-right-3'
-        }`}
-        aria-label="Toggle sidebar"
-      >
-        {isCollapsed ? <ChevronRight size={14} /> : <ChevronLeft size={14} />}
-      </button>
-
-      <nav
-        className={`flex-1 space-y-2 mt-4 overflow-y-auto overflow-x-hidden ${
-          isCollapsed ? 'px-3' : 'px-4'
-        }`}
-      >
-        {filteredMenu.map((item, index) => {
-          const isExternal = item.path.startsWith('http')
-          const isActive = !isExternal && pathname === item.path
-          const config = getItemConfig(item)
-
-          const content = (
-            <>
-              <div
-                className={`shrink-0 h-8 w-8 rounded-lg flex items-center justify-center transition-colors ${
-                  isActive || palette.background ? 'bg-white' : 'group-hover:bg-white'
-                }`}
-                style={{
-                  color: config.iconType === 'emoji' ? undefined : config.color,
-                  // Con sfondo personalizzato il riquadro icona resta sempre bianco.
-                  backgroundColor: palette.background ? '#ffffff' : undefined,
-                }}
-              >
-                {renderMenuIcon(config, 18, 2.1, 'text-lg leading-none')}
-              </div>
-
-              {!isCollapsed && (
-                <div className="flex items-center justify-between w-full min-w-0">
-                  <span
-                    className="text-[13px] font-bold tracking-tight whitespace-nowrap"
-                    style={{
-                      color: palette.background
-                        ? isActive
-                          ? palette.testoForte
-                          : palette.testo
-                        : isActive
-                          ? config.color
-                          : undefined,
-                    }}
-                  >
-                    {item.name}
-                  </span>
-                </div>
-              )}
-            </>
-          )
-
-          // Con sfondo personalizzato i colori arrivano dalla palette,
-          // altrimenti restano quelli predefiniti.
-          const allineamento = isCollapsed
-            ? 'justify-center gap-0'
-            : 'gap-3'
-
-          const className = palette.background
-            ? `flex items-center ${allineamento} p-2 rounded-xl transition-all group`
-            : `flex items-center ${allineamento} p-2 rounded-xl transition-all group ${
-                isActive
-                  ? 'bg-blue-50 shadow-sm shadow-blue-100/50'
-                  : 'text-gray-400 hover:bg-gray-50 hover:text-gray-900'
-              }`
-
-          const style = palette.background
-            ? {
-                backgroundColor: isActive ? palette.attivoBg : 'transparent',
-                color: isActive ? palette.testoForte : palette.testo,
-              }
-            : undefined
-
-          const onEnter = (event: React.MouseEvent<HTMLElement>) => {
-            if (!palette.background || isActive) return
-            event.currentTarget.style.backgroundColor = palette.hoverBg ?? ''
-          }
-
-          const onLeave = (event: React.MouseEvent<HTMLElement>) => {
-            if (!palette.background || isActive) return
-            event.currentTarget.style.backgroundColor = 'transparent'
-          }
-
-          return isExternal ? (
-            <a
-              key={`${item.path}-${index}`}
-              href={item.path}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={className}
-              style={style}
-              onMouseEnter={onEnter}
-              onMouseLeave={onLeave}
-            >
-              {content}
-            </a>
-          ) : (
-            <Link
-              key={item.path}
-              href={item.path}
-              className={className}
-              style={style}
-              onMouseEnter={onEnter}
-              onMouseLeave={onLeave}
-            >
-              {content}
-            </Link>
-          )
-        })}
-      </nav>
 
       <div
-        className={`border-t border-gray-50 space-y-2 py-4 ${
-          isCollapsed ? 'px-3' : 'px-4'
-        }`}
+        className={`ui-side-scrim ${mobileOpen ? 'is-open' : ''}`}
+        onClick={() => setMobileOpen(false)}
+        aria-hidden="true"
+      />
+
+      {/* Menu laterale (e pannello a scomparsa su telefono) */}
+      <aside
+        id="app-side"
+        ref={sideRef}
+        className={`ui-side ${mobileOpen ? 'is-open' : ''}`}
+        aria-label="Navigazione"
       >
+        <div className="ui-side-brand">
+          <Link href="/home" className="text-inherit" aria-label="MyHRM, home">
+            <HrmLogo label="" />
+          </Link>
+          <span className="tag" aria-hidden="true">
+            MYHRM
+          </span>
+          {mobileOpen && (
+            <button
+              type="button"
+              className="ui-icon-btn"
+              aria-label="Chiudi il menu"
+              onClick={() => {
+                setMobileOpen(false)
+                menuButtonRef.current?.focus()
+              }}
+            >
+              <X {...ICON_PROPS} />
+            </button>
+          )}
+        </div>
+
+        <nav aria-label="Menu principale" className="ui-nav">
+          {gruppi.map((g) => (
+            <div className="ui-nav-group" key={g.name}>
+              <p className="ui-nav-head" id={`nav-h-${g.name}`}>
+                {g.name}
+              </p>
+              <ul className="ui-nav-list" aria-labelledby={`nav-h-${g.name}`}>
+                {g.items.map((item) => (
+                  <li key={item.path}>
+                    <NavEntry
+                      item={item}
+                      pathname={pathname}
+                      className="ui-nav-link"
+                      onNavigate={() => setMobileOpen(false)}
+                    />
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </nav>
+
+        <div className="ui-side-foot">
+          <button
+            id="nav-move"
+            type="button"
+            className="ui-nav-link ui-nav-move"
+            onClick={() => cambiaModalita('dock')}
+          >
+            <PanelBottom {...ICON_PROPS} />
+            Sposta il menu in basso
+          </button>
+          <Link
+            href="/settings"
+            className="ui-nav-link"
+            aria-current={settingsAttive ? 'page' : undefined}
+          >
+            <SlidersHorizontal {...ICON_PROPS} />
+            Impostazioni
+          </Link>
+          <div className="ui-user">
+            <span className="ui-avatar" aria-hidden="true">
+              {iniziali(nomeUtente)}
+            </span>
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className="name">{nomeUtente || 'Utente'}</span>
+              <span className="org">HRM Group</span>
+            </span>
+            <button
+              type="button"
+              className="ui-icon-btn"
+              aria-label="Esci"
+              title="Esci"
+              onClick={handleLogout}
+            >
+              <LogOut {...ICON_PROPS} />
+            </button>
+          </div>
+        </div>
+      </aside>
+
+      {/* Barra flottante in basso al centro */}
+      <nav className="ui-dock" aria-label="Menu principale" ref={dockRef}>
+        <Link href="/home" className="ui-dock-logo" aria-label="MyHRM, home">
+          <HrmLogo label="" />
+        </Link>
+        <span className="ui-dock-sep" aria-hidden="true" />
+
+        <ul className="ui-dock-groups">
+          {gruppi.map((g) => {
+            const aperto = openGroup === g.name
+            const corrente = gruppoCorrente === g.name
+            const menuId = `dock-menu-${g.name}`
+            const GroupIcon = g.external ? ExternalLink : g.Icon
+
+            return (
+              <li className="ui-dock-group" key={g.name}>
+                <button
+                  type="button"
+                  className={`ui-dock-btn ${corrente ? 'is-current' : ''}`}
+                  aria-expanded={aperto}
+                  aria-controls={menuId}
+                  data-group={g.name}
+                  onClick={() => setOpenGroup(aperto ? null : g.name)}
+                >
+                  <GroupIcon {...ICON_PROPS} />
+                  <span className="lbl">{g.name}</span>
+                  <ChevronDown className="chev" strokeWidth={1.5} aria-hidden />
+                </button>
+
+                <ul className="ui-dock-menu" id={menuId} hidden={!aperto}>
+                  <li className="title" aria-hidden="true">
+                    {g.name}
+                  </li>
+                  {g.items.map((item) => (
+                    <li key={item.path}>
+                      <NavEntry
+                        item={item}
+                        pathname={pathname}
+                        className=""
+                        onNavigate={() => setOpenGroup(null)}
+                      />
+                    </li>
+                  ))}
+                </ul>
+              </li>
+            )
+          })}
+        </ul>
+
+        <span className="ui-dock-sep" aria-hidden="true" />
         <Link
           href="/settings"
-          className={`w-full flex items-center p-2 text-gray-400 hover:text-gray-900 transition-all overflow-hidden rounded-xl hover:bg-gray-50 group ${
-            isCollapsed ? 'justify-center' : 'gap-3'
-          }`}
+          className={`ui-dock-btn ${settingsAttive ? 'is-current' : ''}`}
+          aria-label="Impostazioni"
+          aria-current={settingsAttive ? 'page' : undefined}
         >
-          <div className="shrink-0 h-8 w-8 rounded-lg flex items-center justify-center group-hover:bg-white">
-            <Settings size={18} strokeWidth={2.1} />
-          </div>
-
-          {!isCollapsed && (
-            <span className="text-[13px] font-bold whitespace-nowrap">Impostazioni</span>
-          )}
+          <SlidersHorizontal {...ICON_PROPS} />
         </Link>
-
         <button
-          onClick={handleLogout}
-          className={`w-full flex items-center p-2 text-red-400 hover:bg-red-50 rounded-xl transition-all overflow-hidden group ${
-            isCollapsed ? 'justify-center' : 'gap-3'
-          }`}
+          id="nav-move-back"
+          type="button"
+          className="ui-icon-btn"
+          aria-label="Riporta il menu a lato"
+          title="Riporta il menu a lato"
+          onClick={() => cambiaModalita('side')}
         >
-          <div className="shrink-0 h-8 w-8 rounded-lg flex items-center justify-center group-hover:bg-white">
-            <LogOut size={18} strokeWidth={2.1} />
-          </div>
-
-          {!isCollapsed && <span className="text-[13px] font-bold whitespace-nowrap">Logout</span>}
+          <PanelLeft {...ICON_PROPS} />
         </button>
-      </div>
-    </aside>
+      </nav>
     </>
-    
   )
 }

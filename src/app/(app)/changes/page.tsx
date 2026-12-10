@@ -6,6 +6,8 @@ import { createClient } from "@/lib/supabase";
 import AppPage from '@/components/ui/AppPage';
 import AppCard from '@/components/ui/AppCard';
 import AppButton from '@/components/ui/AppButton';
+import { alertDialog, confirmDialog } from '@/lib/dialogs'
+import { toast } from '@/lib/toast'
 
 interface Change {
   id: string;
@@ -151,7 +153,7 @@ export default function ChangesDashboard() {
     const selectedChanges = filteredChanges.filter((chg) => selectedIds.includes(chg.id));
 
     if (selectedChanges.length === 0) {
-      alert("Seleziona almeno una riga tramite checkbox.");
+      void alertDialog("Seleziona almeno una riga tramite checkbox.");
       return;
     }
 
@@ -248,37 +250,32 @@ export default function ChangesDashboard() {
 
   if (loading) {
     return (
-      <AppPage>
-        <div className="p-10 text-center font-bold text-slate-500 uppercase animate-pulse">
-          Caricamento...
-        </div>
+      <AppPage title="Change">
+        <p className="ui-meta" role="status">
+          Caricamento delle change…
+        </p>
       </AppPage>
     );
   }
 
   return (
-    <AppPage>
-      <div className="flex flex-col gap-6 pb-24 text-slate-900">
+    <AppPage
+      title="Change"
+      subtitle={`${filteredChanges.length} ${filteredChanges.length === 1 ? "risultato" : "risultati"} su ${changes.length}`}
+    >
+      <div className="flex flex-col gap-6 pb-24">
         <div className="flex flex-col gap-6">
-          <div className="flex items-end justify-between gap-4">
-            <div>
-              <h1 className="text-3xl font-black uppercase tracking-tight text-slate-900">
-                Gestione Change
-              </h1>
-              <p className="mt-1 text-[10px] font-bold uppercase tracking-widest text-slate-500">
-                Filtri attivi: {filteredChanges.length} / {changes.length}
-              </p>
-            </div>
+          <div className="flex items-end justify-end gap-4">
 
             <div className="relative flex gap-2">
-              <AppButton type="button" variant="secondary" onClick={() => setShowColSettings(!showColSettings)}>
-                ⚙️ Colonne
+              <AppButton type="button" variant="secondary" aria-expanded={showColSettings} onClick={() => setShowColSettings(!showColSettings)}>
+                Colonne
               </AppButton>
 
               {showColSettings && (
                 <AppCard className="absolute right-0 top-12 z-[110] flex w-52 flex-col gap-2 p-4 shadow-xl">
-                  <p className="mb-1 text-[9px] font-black uppercase text-slate-400">
-                    Visibilità Colonne
+                  <p className="mb-1 text-[11px] font-black uppercase text-slate-400">
+                    Colonne visibili
                   </p>
                   {Object.keys(visibleCols).map((col) => (
                     <label
@@ -296,7 +293,7 @@ export default function ChangesDashboard() {
                         }
                         className="h-3 w-3 accent-blue-600"
                       />
-                      <span className="text-[10px] font-bold uppercase text-slate-600">{col}</span>
+                      <span className="text-[11px] font-bold uppercase text-slate-600">{col}</span>
                     </label>
                   ))}
                 </AppCard>
@@ -320,7 +317,7 @@ export default function ChangesDashboard() {
             <select
               value={filterApp}
               onChange={(e) => setFilterApp(e.target.value)}
-              className="cursor-pointer rounded-xl border border-slate-100 bg-slate-50 px-3 py-2 text-[10px] font-black uppercase outline-none"
+              className="cursor-pointer rounded-xl border border-slate-100 bg-slate-50 px-3 py-2 text-[11px] font-black uppercase outline-none"
             >
               <option value="">Tutte le App</option>
               {APPLICATIVI_OPTIONS.map((app) => (
@@ -333,7 +330,7 @@ export default function ChangesDashboard() {
             <select
               value={filterTipoChange}
               onChange={(e) => setFilterTipoChange(e.target.value)}
-              className="min-w-[200px] cursor-pointer rounded-xl border border-slate-100 bg-slate-50 px-3 py-2 text-[10px] font-black uppercase outline-none"
+              className="min-w-[200px] cursor-pointer rounded-xl border border-slate-100 bg-slate-50 px-3 py-2 text-[11px] font-black uppercase outline-none"
               title="Filtra per Tipo Change"
             >
               <option value="">Tutti i tipi</option>
@@ -349,7 +346,7 @@ export default function ChangesDashboard() {
                 type="button"
                 variant={filterAnalisi === true ? "primary" : "ghost"}
                 onClick={() => setFilterAnalisi(filterAnalisi === true ? null : true)}
-                className="px-3 py-1.5 text-[9px]"
+                className="px-3 py-1.5 text-[11px]"
               >
                 Analisi
               </AppButton>
@@ -357,7 +354,7 @@ export default function ChangesDashboard() {
                 type="button"
                 variant={filterTest === true ? "primary" : "ghost"}
                 onClick={() => setFilterTest(filterTest === true ? null : true)}
-                className="px-3 py-1.5 text-[9px]"
+                className="px-3 py-1.5 text-[11px]"
               >
                 Test
               </AppButton>
@@ -365,7 +362,7 @@ export default function ChangesDashboard() {
                 type="button"
                 variant={filterRilascio === true ? "primary" : "ghost"}
                 onClick={() => setFilterRilascio(filterRilascio === true ? null : true)}
-                className="px-3 py-1.5 text-[9px]"
+                className="px-3 py-1.5 text-[11px]"
               >
                 Rilascio
               </AppButton>
@@ -395,7 +392,7 @@ export default function ChangesDashboard() {
                                 : "In Attesa"
                       )
                     }
-                    className="px-3 py-2 text-[9px]"
+                    className="px-3 py-2 text-[11px]"
                   >
                     {key}: {val}
                   </AppButton>
@@ -409,7 +406,7 @@ export default function ChangesDashboard() {
           <div className="overflow-x-auto">
             <table className="w-full border-collapse text-left">
               <thead>
-                <tr className="border-b border-slate-200 bg-slate-50 text-[10px] font-black uppercase tracking-widest text-slate-400">
+                <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-black uppercase tracking-widest text-slate-400">
                   <th className="w-10 px-4 py-5 text-center">#</th>
                   {visibleCols.idApp && <th className="w-44 px-6 py-5">ID / Applicativi</th>}
                   {visibleCols.tipoChange && <th className="w-56 px-6 py-5">Tipo Change</th>}
@@ -457,7 +454,7 @@ export default function ChangesDashboard() {
                                 type="button"
                                 key={app}
                                 onClick={() => toggleApplicativo(chg, app)}
-                                className="rounded bg-slate-800 px-1.5 py-0.5 text-[7px] font-black uppercase text-[#ffffff] transition-colors hover:bg-red-500"
+                                className="rounded bg-slate-800 px-1.5 py-0.5 text-[7px] font-black uppercase text-[var(--paper-100)] transition-colors hover:bg-red-500"
                               >
                                 {app}
                               </button>
@@ -484,7 +481,7 @@ export default function ChangesDashboard() {
                         <select
                           value={chg.tipo_change || ""}
                           onChange={(e) => updateField(chg.id, "tipo_change", e.target.value)}
-                          className="w-full cursor-pointer rounded-full border border-slate-200 bg-white px-3 py-1.5 text-[9px] font-black uppercase shadow-sm outline-none"
+                          className="w-full cursor-pointer rounded-full border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-black uppercase shadow-sm outline-none"
                         >
                           <option value="">—</option>
                           {TIPO_CHANGE_OPTIONS.map((opt) => (
@@ -524,7 +521,7 @@ export default function ChangesDashboard() {
                         <select
                           value={chg.stato || ""}
                           onChange={(e) => updateField(chg.id, "stato", e.target.value)}
-                          className="w-full cursor-pointer rounded-full border bg-white px-3 py-1.5 text-[9px] font-black uppercase shadow-sm outline-none"
+                          className="w-full cursor-pointer rounded-full border bg-white px-3 py-1.5 text-[11px] font-black uppercase shadow-sm outline-none"
                         >
                           <option value="In Attesa">In Attesa</option>
                           <option value="In Collaudo">In Collaudo</option>
@@ -542,7 +539,7 @@ export default function ChangesDashboard() {
                           type="date"
                           value={chg.rilascio_in_collaudo || ""}
                           onChange={(e) => updateField(chg.id, "rilascio_in_collaudo", e.target.value)}
-                          className={`rounded border px-2 py-1 font-mono text-[10px] ${
+                          className={`rounded border px-2 py-1 font-mono text-[11px] ${
                             chg.rilascio_in_collaudo
                               ? "border-amber-100 bg-amber-50 text-amber-700"
                               : "border-gray-200 bg-white text-gray-600"
@@ -557,7 +554,7 @@ export default function ChangesDashboard() {
                           type="date"
                           value={chg.rilascio_in_produzione || ""}
                           onChange={(e) => updateField(chg.id, "rilascio_in_produzione", e.target.value)}
-                          className={`rounded border px-2 py-1 font-mono text-[10px] ${
+                          className={`rounded border px-2 py-1 font-mono text-[11px] ${
                             chg.rilascio_in_produzione
                               ? "border-emerald-100 bg-emerald-50 text-emerald-700"
                               : "border-gray-200 bg-white text-gray-600"
@@ -587,11 +584,11 @@ export default function ChangesDashboard() {
                                 onClick={() => updateField(chg.id, field, !active)}
                                 className={`flex h-6 w-6 items-center justify-center rounded-md border-2 transition-all ${
                                   active
-                                    ? `${colors} border-transparent text-[#ffffff]`
+                                    ? `${colors} border-transparent text-[var(--paper-100)]`
                                     : "border-slate-200 bg-transparent text-slate-300"
                                 }`}
                               >
-                                <span className="text-[9px] font-black">
+                                <span className="text-[11px] font-black">
                                   {label[0].toUpperCase()}
                                 </span>
                               </button>
@@ -638,7 +635,7 @@ export default function ChangesDashboard() {
                   className="flex-1"
                   onClick={() => {
                     navigator.clipboard.writeText(emailText);
-                    alert("Copiato!");
+                    toast("Copiato negli appunti.");
                   }}
                 >
                   Copia negli appunti

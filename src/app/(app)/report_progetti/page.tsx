@@ -1,5 +1,6 @@
 "use client";
 
+import PageHeader from "@/components/ui/PageHeader";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase";
 import {
@@ -28,6 +29,8 @@ import {
   ResponsiveContainer,
   CartesianGrid,
 } from "recharts";
+import { alertDialog, confirmDialog } from '@/lib/dialogs'
+import { toast } from '@/lib/toast'
 
 type ChartType = "bar" | "horizontal_bar" | "line" | "pie";
 type DatePreset =
@@ -85,13 +88,13 @@ type SavedChart = {
 };
 
 const UI = {
-  bg: "#FBFBFB",
-  card: "#ffffff",
-  border: "#e2e8f0",
-  text: "#1f2937",
-  subtext: "#6b7280",
-  primary: "#0150a0",
-  danger: "#dc2626",
+  bg: "var(--bg)",
+  card: "var(--ui-card)",
+  border: "var(--border)",
+  text: "var(--ui-fg)",
+  subtext: "var(--ui-fg-2)",
+  primary: "#1A3DC2",
+  danger: "var(--ui-danger-text)",
 };
 
 const DIMENSIONS = [
@@ -125,7 +128,7 @@ const COL_SPANS = [
 ];
 
 const PIE_COLORS = [
-  "#0150a0",
+  "#1A3DC2",
   "#2563eb",
   "#60a5fa",
   "#93c5fd",
@@ -551,7 +554,7 @@ export default function ReportBuilderPage() {
     } = await supabase.auth.getUser();
 
     if (!user) {
-      alert("Devi essere autenticato.");
+      void alertDialog("Devi essere autenticato.");
       setSaving(false);
       return;
     }
@@ -574,7 +577,7 @@ export default function ReportBuilderPage() {
     setSaving(false);
 
     if (error) {
-      alert(error.message);
+      void alertDialog(error.message);
       return;
     }
 
@@ -585,12 +588,20 @@ export default function ReportBuilderPage() {
   }
 
   async function deleteChart(id: string) {
-    if (!confirm("Eliminare questo grafico?")) return;
+    if (
+      !(await confirmDialog({
+        title: "Eliminare questo grafico?",
+        message: "Il grafico sparirà dal report. L'operazione non si può annullare.",
+        confirmLabel: "Elimina grafico",
+        tone: 'danger',
+      }))
+    )
+      return;
 
     const { error } = await supabase.from("report_charts").delete().eq("id", id);
 
     if (error) {
-      alert(error.message);
+      void alertDialog(error.message);
       return;
     }
 
@@ -608,7 +619,7 @@ export default function ReportBuilderPage() {
       .eq("id", chart.id);
 
     if (error) {
-      alert(error.message);
+      void alertDialog(error.message);
       await loadCharts();
     }
   }
@@ -642,7 +653,7 @@ export default function ReportBuilderPage() {
     const hasError = results.find((r) => r.error);
 
     if (hasError?.error) {
-      alert(hasError.error.message);
+      void alertDialog(hasError.error.message);
       await loadCharts();
     }
   }
@@ -727,14 +738,14 @@ export default function ReportBuilderPage() {
   }
 
   return (
-    <div style={{ minHeight: "100vh", background: UI.bg, color: UI.text }}>
+    <div className="ui-page is-full !gap-6">
+      <PageHeader
+        title="Report"
+        subtitle="Ore ed eventi dei clienti, in una dashboard personalizzabile su 4 colonne."
+        showSearch={false}
+      />
+    <div style={{ color: UI.text }}>
       <div style={headerStyle}>
-        <div>
-          <div style={{ fontSize: 18, fontWeight: 700 }}>Report clienti</div>
-          <div style={{ fontSize: 12, color: UI.subtext, marginTop: 4 }}>
-            Dashboard personalizzabile su 4 colonne
-          </div>
-        </div>
 
         <div style={filtersStyle}>
           <FilterSelect
@@ -782,7 +793,7 @@ export default function ReportBuilderPage() {
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="es. Esselunga, 2FTE..."
+              placeholder="Ad esempio Esselunga"
               style={inputStyle}
             />
           </div>
@@ -800,11 +811,11 @@ export default function ReportBuilderPage() {
               setSearch("");
             }}
           >
-            Reset
+            Azzera filtri
           </button>
 
           <button
-            style={{ ...buttonStyle, background: "#111", color: "#fff" }}
+            style={{ ...buttonStyle, background: "var(--cobalt-500)", color: "var(--paper-100)" }}
             onClick={() => void loadData()}
           >
             {loading ? "Caricamento..." : "Ricarica"}
@@ -814,7 +825,8 @@ export default function ReportBuilderPage() {
 
       <main style={{ padding: 14, display: "grid", gap: 14 }}>
         {loadError && (
-          <div style={{ ...noticeStyle, borderColor: "#fecaca", background: "#fef2f2", color: "#991b1b" }}>
+          <div role="alert"
+            style={{ ...noticeStyle, borderColor: "var(--st-danger)", background: "var(--ui-card)", color: "var(--ui-danger-text)" }}>
             {loadError}
           </div>
         )}
@@ -920,6 +932,7 @@ export default function ReportBuilderPage() {
         </DndContext>
       </main>
     </div>
+    </div>
   );
 }
 
@@ -974,8 +987,8 @@ function SortableChartCard({
             <option value={4}>4/4</option>
           </select>
 
-          <button style={dragButtonStyle} {...attributes} {...listeners}>
-            ↕ Drag
+          <button type="button" style={dragButtonStyle} aria-label={`Sposta il grafico ${chart.title}`} {...attributes} {...listeners}>
+            Sposta
           </button>
 
           <button
@@ -1249,8 +1262,8 @@ const headerStyle: React.CSSProperties = {
   position: "sticky",
   top: 0,
   zIndex: 10,
-  background: "#fff",
-  borderBottom: "1px solid #e9e9e9",
+  background: "var(--ui-card)",
+  borderBottom: "1px solid var(--border)",
   padding: 20,
   display: "flex",
   justifyContent: "space-between",
@@ -1265,9 +1278,9 @@ const filtersStyle: React.CSSProperties = {
   flexWrap: "wrap",
   alignItems: "end",
   padding: 12,
-  border: "1px solid #eee",
-  borderRadius: 16,
-  background: "#fff",
+  border: "1px solid var(--border)",
+  borderRadius: 8,
+  background: "var(--ui-card)",
 };
 
 const builderStyle: React.CSSProperties = {
@@ -1291,9 +1304,9 @@ const kpiGridStyle: React.CSSProperties = {
 };
 
 const cardStyle: React.CSSProperties = {
-  background: "#fff",
-  border: "1px solid #e9e9e9",
-  borderRadius: 16,
+  background: "var(--ui-card)",
+  border: "1px solid var(--border)",
+  borderRadius: 8,
   padding: 14,
 };
 
@@ -1307,9 +1320,9 @@ const chartHeaderStyle: React.CSSProperties = {
 
 const inputStyle: React.CSSProperties = {
   padding: "8px 10px",
-  border: "1px solid #e5e5e5",
-  borderRadius: 12,
-  background: "#fff",
+  border: "1px solid var(--ui-field-border)",
+  borderRadius: 8,
+  background: "var(--ui-card)",
   fontSize: 12,
   outline: "none",
 };
@@ -1321,9 +1334,9 @@ const smallSelectStyle: React.CSSProperties = {
 
 const buttonStyle: React.CSSProperties = {
   padding: "8px 10px",
-  border: "1px solid #e5e5e5",
-  borderRadius: 12,
-  background: "#fff",
+  border: "1px solid var(--ui-field-border)",
+  borderRadius: 8,
+  background: "var(--ui-card)",
   cursor: "pointer",
   fontSize: 12,
 };
@@ -1335,7 +1348,7 @@ const dragButtonStyle: React.CSSProperties = {
 
 const labelStyle: React.CSSProperties = {
   fontSize: 11,
-  color: "#555",
+  color: "var(--ui-fg-2)",
 };
 
 const presetMenuStyle: React.CSSProperties = {
@@ -1347,9 +1360,9 @@ const presetMenuStyle: React.CSSProperties = {
   display: "flex",
   flexDirection: "column",
   padding: 4,
-  background: "#fff",
-  border: "1px solid #e5e5e5",
-  borderRadius: 12,
+  background: "var(--ui-card)",
+  border: "1px solid var(--ui-field-border)",
+  borderRadius: 8,
   boxShadow: "0 8px 24px rgba(0,0,0,0.08)",
 };
 
@@ -1360,15 +1373,15 @@ const presetItemStyle: React.CSSProperties = {
   borderRadius: 8,
   cursor: "pointer",
   fontSize: 12,
-  color: "#111",
+  color: "var(--ui-fg)",
 };
 
 const noticeStyle: React.CSSProperties = {
   padding: "10px 12px",
-  border: "1px solid #fde68a",
-  borderRadius: 12,
-  background: "#fffbeb",
-  color: "#92400e",
+  border: "1px solid var(--st-warn)",
+  borderRadius: 8,
+  background: "var(--ui-card)",
+  color: "var(--ui-fg)",
   fontSize: 12,
 };
 
@@ -1381,9 +1394,9 @@ const tooltipStyle: React.CSSProperties = {
   maxHeight: 320,
   overflowY: "auto",
   padding: "10px 12px",
-  borderRadius: 10,
-  background: "#0f172a",
-  color: "#f8fafc",
+  borderRadius: 8,
+  background: "var(--ui-ink-bg)",
+  color: "var(--ui-ink-fg)",
   fontSize: 12,
   fontWeight: 400,
   lineHeight: 1.4,

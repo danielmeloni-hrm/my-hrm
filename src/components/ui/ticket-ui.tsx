@@ -3,16 +3,14 @@
 import * as React from 'react'
 
 export const ui = {
-  card: 'bg-white border border-gray-200 rounded-xl shadow-sm',
+  card: 'ui-card',
   sectionTitle:
-    'text-xs font-black text-[#0150a0] uppercase tracking-widest border-b border-gray-100 pb-3',
-  label: 'text-[10px] font-black uppercase tracking-widest text-gray-400',
-  input:
-    'w-full bg-gray-50 border border-gray-200 rounded-lg px-3 py-3 text-sm font-semibold text-gray-800 outline-none transition-all focus:ring-2 focus:ring-[#0150a0]/20 focus:border-[#0150a0]/30',
-  select:
-    'w-full bg-gray-50 border border-gray-200 rounded-lg px-3 py-3 text-sm font-semibold text-gray-800 outline-none transition-all focus:ring-2 focus:ring-[#0150a0]/20 focus:border-[#0150a0]/30',
+    'font-mono text-[12px] uppercase tracking-[0.14em] text-[var(--ui-fg-2)] border-b border-[var(--border-strong)] pb-3',
+  label: 'ui-label',
+  input: 'ui-input',
+  select: 'ui-input',
   textarea:
-    'w-full bg-gray-50 border border-gray-200 rounded-lg px-4 py-3 text-sm text-gray-700 outline-none resize-none transition-all focus:ring-2 focus:ring-[#0150a0]/20 focus:border-[#0150a0]/30',
+    'w-full min-h-[96px] rounded-[var(--radius-md)] border border-[var(--ui-field-border)] bg-[var(--bg)] px-4 py-3 text-sm text-[var(--ui-fg)] resize-y',
 }
 
 type SectionCardProps = {
@@ -27,10 +25,10 @@ export function SectionCard({
   className = '',
 }: SectionCardProps) {
   return (
-    <div className={`${ui.card} p-8 space-y-8 ${className}`}>
+    <section className={`${ui.card} space-y-6 ${className}`}>
       <h3 className={ui.sectionTitle}>{title}</h3>
       {children}
-    </div>
+    </section>
   )
 }
 

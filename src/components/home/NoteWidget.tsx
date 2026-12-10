@@ -45,19 +45,19 @@ const NOTE_TYPES: {
     type: "text",
     label: "Testo",
     icon: StickyNote,
-    activeClass: "bg-[#0e639c] text-[#ffffff]",
+    activeClass: "bg-[#0e639c] text-[var(--paper-100)]",
   },
   {
     type: "todo",
     label: "To do",
     icon: CheckSquare,
-    activeClass: "bg-[#5a3ea7] text-[#ffffff]",
+    activeClass: "bg-[#5a3ea7] text-[var(--paper-100)]",
   },
   {
     type: "taskmanager",
     label: "Task",
     icon: FileText,
-    activeClass: "bg-[#7a5c00] text-[#ffffff]",
+    activeClass: "bg-[#7a5c00] text-[var(--paper-100)]",
   },
 ];
 
@@ -331,7 +331,7 @@ export default function NoteWidget() {
           type="button"
           onClick={() => createNote(filtroTipo ?? "text")}
           title="Crea una nuova nota"
-          className="ml-auto flex items-center gap-1 rounded-lg bg-slate-900 px-2.5 py-1.5 text-[11px] font-black text-[#ffffff] transition hover:bg-slate-800"
+          className="ml-auto flex items-center gap-1 rounded-lg bg-slate-900 px-2.5 py-1.5 text-[11px] font-black text-[var(--paper-100)] transition hover:bg-slate-800"
         >
           <Plus size={13} />
           Nuova
@@ -344,7 +344,7 @@ export default function NoteWidget() {
           value={noteAttivaId ?? ""}
           onChange={(event) => setNoteAttivaId(event.target.value || null)}
           disabled={noteFiltrate.length === 0}
-          className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 outline-none transition focus:border-[#0150a0] disabled:opacity-50"
+          className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 outline-none transition focus:border-[var(--ui-link)] disabled:opacity-50"
         >
           {noteFiltrate.length === 0 && <option value="">Nessuna nota</option>}
 
@@ -395,7 +395,7 @@ export default function NoteWidget() {
                   type="checkbox"
                   checked={item.done}
                   onChange={() => toggleTodo(item.id)}
-                  className="h-3.5 w-3.5 shrink-0 accent-[#0150a0]"
+                  className="h-3.5 w-3.5 shrink-0 accent-[var(--ui-link)]"
                 />
 
                 <span
@@ -429,14 +429,14 @@ export default function NoteWidget() {
                 }
               }}
               placeholder="Aggiungi una voce…"
-              className="min-w-0 flex-1 rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold outline-none transition focus:border-[#0150a0]"
+              className="min-w-0 flex-1 rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold outline-none transition focus:border-[var(--ui-link)]"
             />
 
             <button
               type="button"
               onClick={addTodo}
               disabled={!nuovoTodo.trim()}
-              className="rounded-xl bg-slate-900 px-3 text-xs font-black text-[#ffffff] transition hover:bg-slate-800 disabled:opacity-40"
+              className="rounded-xl bg-slate-900 px-3 text-xs font-black text-[var(--paper-100)] transition hover:bg-slate-800 disabled:opacity-40"
             >
               <Plus size={14} />
             </button>
@@ -447,11 +447,11 @@ export default function NoteWidget() {
           value={bozza}
           onChange={(event) => handleContentChange(event.target.value)}
           placeholder="Scrivi qui le note importanti…"
-          className="min-h-[180px] w-full resize-y rounded-xl border border-slate-200 bg-white p-3 text-xs font-medium leading-relaxed text-slate-800 outline-none transition focus:border-[#0150a0]"
+          className="min-h-[180px] w-full resize-y rounded-xl border border-slate-200 bg-white p-3 text-xs font-medium leading-relaxed text-slate-800 outline-none transition focus:border-[var(--ui-link)]"
         />
       )}
 
-      <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-tight text-slate-300">
+      <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-tight text-slate-300">
         <span>
           {noteAttiva
             ? `Aggiornata il ${new Date(noteAttiva.updated_at).toLocaleDateString(

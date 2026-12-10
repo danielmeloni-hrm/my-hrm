@@ -35,7 +35,7 @@ import {
 
 const supabase = createClient();
 
-const BRAND = "#0150a0";
+const BRAND = "var(--ui-link)";
 const BRAND_BG = "#eaf2fb";
 const BRAND_SOFT_TEXT = "#0150a0CC";
 
@@ -675,8 +675,8 @@ function StepIconsSummary({
             <span
               className="
                 pointer-events-none absolute -top-9 left-1/2 z-50 hidden -translate-x-1/2
-                whitespace-nowrap rounded-md bg-slate-900 px-2 py-1 text-[10px]
-                font-bold text-[#ffffff] shadow-lg group-hover:block
+                whitespace-nowrap rounded-md bg-slate-900 px-2 py-1 text-[11px]
+                font-bold text-[var(--paper-100)] shadow-lg group-hover:block
               "
             >
               {isDoubleIcon
@@ -913,7 +913,7 @@ function ColumnVisibilityMenu({
         <Columns3 size={16} />
         Colonne
         {hiddenCount > 0 && (
-          <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-slate-800 px-1 text-[10px] font-bold text-white">
+          <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-slate-800 px-1 text-[11px] font-bold text-white">
             {hiddenCount}
           </span>
         )}
@@ -921,7 +921,7 @@ function ColumnVisibilityMenu({
 
       {open && (
         <div className="absolute right-0 z-30 mt-2 w-64 rounded-xl border border-gray-200 bg-white shadow-xl p-2">
-          <div className="px-2 py-1 text-[10px] font-black uppercase tracking-widest text-slate-400">
+          <div className="px-2 py-1 text-[11px] font-black uppercase tracking-widest text-slate-400">
             Colonne visibili
           </div>
 
@@ -1103,7 +1103,7 @@ function ProjectModal({
 
         <div className="min-h-0 flex-1 overflow-y-auto p-6 space-y-8">
           <div>
-            <label className="block mb-2 text-[10px] font-black uppercase tracking-widest text-slate-500">
+            <label className="block mb-2 text-[11px] font-black uppercase tracking-widest text-slate-500">
               Nome evolutiva
             </label>
             <input
@@ -1119,13 +1119,13 @@ function ProjectModal({
           </div>
 
           <div className="rounded-2xl border border-gray-100 bg-slate-50/60 p-4">
-            <div className="mb-4 text-[10px] font-black uppercase tracking-widest text-slate-500">
+            <div className="mb-4 text-[11px] font-black uppercase tracking-widest text-slate-500">
               Dati principali
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
               <div>
-                <label className="block mb-2 text-[10px] font-black uppercase tracking-widest text-slate-500">
+                <label className="block mb-2 text-[11px] font-black uppercase tracking-widest text-slate-500">
                   Cliente
                 </label>
                 <select
@@ -1156,7 +1156,7 @@ function ProjectModal({
               </div>
 
               <div>
-                <label className="block mb-2 text-[10px] font-black uppercase tracking-widest text-slate-500">
+                <label className="block mb-2 text-[11px] font-black uppercase tracking-widest text-slate-500">
                   Applicativo
                 </label>
                 {isEsselunga ? (
@@ -1184,7 +1184,7 @@ function ProjectModal({
               </div>
 
               <div>
-                <label className="block mb-2 text-[10px] font-black uppercase tracking-widest text-slate-500">
+                <label className="block mb-2 text-[11px] font-black uppercase tracking-widest text-slate-500">
                   Versione
                 </label>
                 <input
@@ -1196,7 +1196,7 @@ function ProjectModal({
               </div>
 
               <div>
-                <label className="block mb-2 text-[10px] font-black uppercase tracking-widest text-slate-500">
+                <label className="block mb-2 text-[11px] font-black uppercase tracking-widest text-slate-500">
                   Numero change
                 </label>
                 <input
@@ -1208,7 +1208,7 @@ function ProjectModal({
               </div>
 
               <div className="md:col-span-2 xl:col-span-2">
-                <label className="block mb-2 text-[10px] font-black uppercase tracking-widest text-slate-500">
+                <label className="block mb-2 text-[11px] font-black uppercase tracking-widest text-slate-500">
                   Link documento
                 </label>
                 <input
@@ -1224,7 +1224,7 @@ function ProjectModal({
               </div>
 
               <div className="md:col-span-2 xl:col-span-3">
-                <label className="block mb-2 text-[10px] font-black uppercase tracking-widest text-slate-500">
+                <label className="block mb-2 text-[11px] font-black uppercase tracking-widest text-slate-500">
                   Note generali
                 </label>
                 <textarea
@@ -1241,7 +1241,7 @@ function ProjectModal({
           <div className="rounded-2xl border border-gray-100 bg-slate-50/60 p-4">
             <div className="mb-4 flex items-center justify-between gap-3">
               <div>
-                <div className="text-[10px] font-black uppercase tracking-widest text-slate-500">
+                <div className="text-[11px] font-black uppercase tracking-widest text-slate-500">
                   Sviluppo
                 </div>
                 <p className="mt-1 text-xs text-slate-400">
@@ -1276,7 +1276,7 @@ function ProjectModal({
                     className="grid grid-cols-1 lg:grid-cols-[1fr_220px_220px_44px] gap-3 items-start rounded-xl border border-gray-200 bg-white px-4 py-4"
                   >
                     <div>
-                      <label className="block mb-2 text-[10px] font-black uppercase tracking-widest text-slate-500">
+                      <label className="block mb-2 text-[11px] font-black uppercase tracking-widest text-slate-500">
                         Cosa dovrà essere sviluppato
                       </label>
                       <textarea
@@ -1297,7 +1297,7 @@ function ProjectModal({
                     </div>
 
                     <div>
-                      <label className="block mb-2 text-[10px] font-black uppercase tracking-widest text-slate-500">
+                      <label className="block mb-2 text-[11px] font-black uppercase tracking-widest text-slate-500">
                         Stato
                       </label>
                       <StepSelectSingle
@@ -1316,7 +1316,7 @@ function ProjectModal({
                     <div>
                       {voce.stato === "Sostituito" && (
                         <>
-                          <label className="block mb-2 text-[10px] font-black uppercase tracking-widest text-slate-500">
+                          <label className="block mb-2 text-[11px] font-black uppercase tracking-widest text-slate-500">
                             Sostituito dal documento n°
                           </label>
                           <input
@@ -2177,8 +2177,8 @@ export default function OperationalProjectsPage() {
   if (loading) {
     return (
       <AppPage
-        title="PROGETTI OPERATIVI"
-        subtitle="Archivio documenti e evolutive"
+        title="Documenti e progetti"
+        subtitle="Archivio di documenti ed evolutive"
         icon={<FileChartColumnIncreasing size={22} />}
         maxWidth="full"
       >
@@ -2193,8 +2193,8 @@ export default function OperationalProjectsPage() {
 
   return (
     <AppPage
-      title="PROGETTI OPERATIVI"
-      subtitle={`Archivio documenti e evolutive. N Doc: ${sortedRecords.length}`}
+      title="Documenti e progetti"
+      subtitle={`Archivio di documenti ed evolutive · ${sortedRecords.length} ${sortedRecords.length === 1 ? "documento" : "documenti"}`}
       icon={<FileChartColumnIncreasing size={22} />}
       maxWidth="full"
       actions={
@@ -2297,7 +2297,7 @@ export default function OperationalProjectsPage() {
                       href={r.document_link}
                       target="_blank"
                       rel="noreferrer"
-                      className="flex items-center gap-2 rounded-[10px] border border-gray-200 bg-white px-3 py-2 text-xs font-bold text-slate-600 hover:text-[#ffffff]"
+                      className="flex items-center gap-2 rounded-[10px] border border-gray-200 bg-white px-3 py-2 text-xs font-bold text-slate-600 hover:text-[var(--paper-100)]"
                       onMouseEnter={(e) => {
                         e.currentTarget.style.background = BRAND;
                       }}
@@ -2327,7 +2327,7 @@ export default function OperationalProjectsPage() {
               <thead style={{ background: BRAND_BG, color: BRAND }}>
                 <tr>
                   {columnVisibility.cliente && (
-                    <th className="px-4 py-4 text-left text-[10px] font-black uppercase tracking-widest">
+                    <th className="px-4 py-4 text-left text-[11px] font-black uppercase tracking-widest">
                       <SortHeader
                         label="Cliente"
                         sortKey="cliente_nome"
@@ -2338,7 +2338,7 @@ export default function OperationalProjectsPage() {
                     </th>
                   )}
                   {columnVisibility.applicativo && (
-                    <th className="px-4 py-4 text-left text-[10px] font-black uppercase tracking-widest">
+                    <th className="px-4 py-4 text-left text-[11px] font-black uppercase tracking-widest">
                       <SortHeader
                         label="Applicativo"
                         sortKey="applicativo"
@@ -2349,7 +2349,7 @@ export default function OperationalProjectsPage() {
                     </th>
                   )}
                   {columnVisibility.versione && (
-                    <th className="px-4 py-4 text-left text-[10px] font-black uppercase tracking-widest">
+                    <th className="px-4 py-4 text-left text-[11px] font-black uppercase tracking-widest">
                       <SortHeader
                         label="Versione"
                         sortKey="versione"
@@ -2360,7 +2360,7 @@ export default function OperationalProjectsPage() {
                     </th>
                   )}
                   {columnVisibility.nome_evolutiva && (
-                    <th className="px-4 py-4 text-left text-[10px] font-black uppercase tracking-widest">
+                    <th className="px-4 py-4 text-left text-[11px] font-black uppercase tracking-widest">
                       <SortHeader
                         label="Nome evolutiva"
                         sortKey="nome_evolutiva"
@@ -2371,7 +2371,7 @@ export default function OperationalProjectsPage() {
                     </th>
                   )}
                   {columnVisibility.numero_change && (
-                    <th className="px-4 py-4 text-left text-[10px] font-black uppercase tracking-widest">
+                    <th className="px-4 py-4 text-left text-[11px] font-black uppercase tracking-widest">
                       <SortHeader
                         label="Numero change"
                         sortKey="numero_change"
@@ -2382,21 +2382,21 @@ export default function OperationalProjectsPage() {
                     </th>
                   )}
                   {columnVisibility.documento && (
-                    <th className="px-4 py-4 text-center text-[10px] font-black uppercase tracking-widest">
+                    <th className="px-4 py-4 text-center text-[11px] font-black uppercase tracking-widest">
                       Documento
                     </th>
                   )}
                   {columnVisibility.sviluppo && (
-                    <th className="px-4 py-4 text-left text-[10px] font-black uppercase tracking-widest">
+                    <th className="px-4 py-4 text-left text-[11px] font-black uppercase tracking-widest">
                       Sviluppo
                     </th>
                   )}
                   {columnVisibility.step_workflow && (
-                    <th className="px-4 py-4 text-left text-[10px] font-black uppercase tracking-widest">
+                    <th className="px-4 py-4 text-left text-[11px] font-black uppercase tracking-widest">
                       Step Workflow
                     </th>
                   )}
-                  <th className="px-4 py-4 text-right text-[10px] font-black uppercase tracking-widest">
+                  <th className="px-4 py-4 text-right text-[11px] font-black uppercase tracking-widest">
                     <SortHeader
                       label="Azioni"
                       sortKey="updated_at"
@@ -2453,7 +2453,7 @@ export default function OperationalProjectsPage() {
                           href={record.document_link}
                           target="_blank"
                           rel="noreferrer"
-                          className="inline-flex h-10 w-10 items-center justify-center rounded-[10px] border border-gray-200 bg-white text-slate-600 transition-colors hover:text-[#ffffff]"
+                          className="inline-flex h-10 w-10 items-center justify-center rounded-[10px] border border-gray-200 bg-white text-slate-600 transition-colors hover:text-[var(--paper-100)]"
                           onMouseEnter={(e) => {
                             e.currentTarget.style.background = BRAND;
                             e.currentTarget.style.borderColor = BRAND;
@@ -2551,7 +2551,7 @@ export default function OperationalProjectsPage() {
                                 onClick={() =>
                                   toggleExpandedStepRow(record.id)
                                 }
-                                className="text-[10px] font-bold text-slate-400 hover:text-slate-600"
+                                className="text-[11px] font-bold text-slate-400 hover:text-slate-600"
                                 title="Nascondi step"
                               >
                                 Nascondi
