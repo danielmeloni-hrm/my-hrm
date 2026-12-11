@@ -41,7 +41,7 @@ create index if not exists richieste_assenza_profilo_idx
   on public.richieste_assenza (profilo_id);
 
 comment on table public.richieste_assenza is
-  'Richieste di ferie, permessi e malattia. Approvano solo gli HR_ADMIN.';
+  'Richieste di ferie, permessi e malattia. Chiunque può approvarle o rifiutarle.';
 
 -- Ruolo dell'utente collegato
 create or replace function public.is_hr_admin()
@@ -57,8 +57,11 @@ as $$
   );
 $$;
 
--- updated_at e regole sull'approvazione: solo un HR_ADMIN può cambiare
--- lo stato; chi approva e quando lo scrive il database, non il client.
+-- updated_at e regole di modifica.
+-- Chiunque può approvare, rifiutare o rimettere in attesa una richiesta:
+-- chi lo ha fatto e quando lo scrive il database, non il client.
+-- Gli altri campi (persona, tipo, date, orari, note) li cambia solo chi ha
+-- fatto la richiesta finché è in attesa, oppure un HR_ADMIN.
 create or replace function public.richieste_assenza_before_write()
 returns trigger
 language plpgsql
@@ -68,12 +71,16 @@ as $$
 begin
   new.updated_at := now();
 
-  if tg_op = 'INSERT' then
-    if new.stato <> 'in_attesa' and not public.is_hr_admin() then
-      new.stato := 'in_attesa';
-    end if;
-  elsif new.stato is distinct from old.stato and not public.is_hr_admin() then
-    raise exception 'Solo un amministratore HR può approvare o rifiutare una richiesta.';
+  if tg_op = 'UPDATE'
+     and not public.is_hr_admin()
+     and (new.profilo_id, new.tipo, new.data_inizio, new.data_fine,
+          new.ora_inizio, new.ora_fine, new.ore, new.note)
+         is distinct from
+         (old.profilo_id, old.tipo, old.data_inizio, old.data_fine,
+          old.ora_inizio, old.ora_fine, old.ore, old.note)
+     and (old.profilo_id <> auth.uid() or old.stato <> 'in_attesa')
+  then
+    raise exception 'Puoi modificare solo le tue richieste ancora in attesa.';
   end if;
 
   if new.stato = 'in_attesa' then
@@ -110,13 +117,14 @@ create policy "richieste_assenza_insert"
   for insert to authenticated
   with check (profilo_id = auth.uid() or public.is_hr_admin());
 
--- Ognuno modifica le proprie richieste ancora in attesa; l'HR_ADMIN tutte.
+-- Tutti possono approvare o rifiutare (aggiornare lo stato); quali campi si
+-- possono cambiare lo decide il trigger qui sopra.
 drop policy if exists "richieste_assenza_update" on public.richieste_assenza;
 create policy "richieste_assenza_update"
   on public.richieste_assenza
   for update to authenticated
-  using ((profilo_id = auth.uid() and stato = 'in_attesa') or public.is_hr_admin())
-  with check (profilo_id = auth.uid() or public.is_hr_admin());
+  using (true)
+  with check (true);
 
 drop policy if exists "richieste_assenza_delete" on public.richieste_assenza;
 create policy "richieste_assenza_delete"

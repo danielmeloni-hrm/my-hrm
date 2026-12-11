@@ -1,19 +1,30 @@
--- Importazione delle richieste dal foglio "Prospetto Ferie 2026" (scheda Richiesta Ferie).
--- Generato da MyHRM il 2026-12-11: 100 richieste.
+-- Importazione delle richieste dal foglio "Prospetto Ferie 2026" (scheda Richiesta Ferie): 100 richieste.
 --
--- Prima esegui supabase/permessi_ferie.sql. Poi controlla questo file ed eseguilo
--- UNA volta nel SQL Editor di Supabase: rieseguirlo duplicherebbe le richieste.
+-- Prima esegui supabase/permessi_ferie.sql. Questo file si può eseguire più volte:
+-- una richiesta già presente (stessa persona, tipo, date e ora di inizio) viene saltata.
 --
--- Ogni persona del foglio viene abbinata al profilo MyHRM con lo stesso "nome"
--- (maiuscole e spazi ignorati). Le righe senza profilo corrispondente non vengono
--- importate: la query finale le elenca, così puoi correggere il nome e reinserirle.
+-- Collegamento fra i nomi del foglio e gli utenti del portale: la tabella
+-- "collegamenti" qui sotto. Il confronto è sul nome completo del profilo
+-- (nome_completo, o nome se manca), senza maiuscole e spazi in più.
+-- Corrado non ha un utente nel portale: le sue righe restano fuori.
 -- Le richieste approvate nel foglio restano approvate; le altre sono "in attesa".
 
 begin;
 
--- Il trigger normalmente permette di approvare solo agli HR_ADMIN: per
--- l'importazione dal SQL Editor si sospende e si riattiva subito dopo.
+-- Il trigger annota chi approva: per l'importazione dal SQL Editor si
+-- sospende e si riattiva subito dopo.
 alter table public.richieste_assenza disable trigger richieste_assenza_before_write;
+
+create temporary table collegamenti (nome_foglio text primary key, nome_portale text) on commit drop;
+insert into collegamenti values
+  ('Alessandro', 'Alessandro Grazzani'),
+  ('Alice', 'Alice Cuccia'),
+  ('Andrea', 'Andrea Macetti'),
+  ('AndreaMaria', 'Andreea Maria Dobre'),
+  ('Daniel', 'Daniel Meloni'),
+  ('Simona', 'Simona D''Errico'),
+  ('Simone', 'Simone Gritti'),
+  ('Corrado', null);
 
 create temporary table import_ferie (
   nome text, tipo text, data_inizio date, data_fine date, ora_inizio time, ora_fine time,
@@ -122,26 +133,42 @@ insert into import_ferie values
   ('Alessandro', 'PM', date '2026-12-15', date '2026-12-15', time '09:00', time '11:00', 2.0, 'visita medica', 'approvata', array['ltu1tbhgm4bjak37mu7q7uc65s@google.com']::text[], 101),
   ('Alessandro', 'PM', date '2026-12-17', date '2026-12-17', time '14:00', time '16:00', 2.0, 'visita medica', 'approvata', array['k4erdt4qguc2ebup6oeg41fa5g@google.com']::text[], 102);
 
-insert into public.richieste_assenza
-  (profilo_id, tipo, data_inizio, data_fine, ora_inizio, ora_fine, ore, note, stato, google_event_ids)
-select p.id, i.tipo, i.data_inizio, i.data_fine, i.ora_inizio, i.ora_fine, i.ore, i.note, i.stato, i.google_event_ids
+create temporary table import_abbinate on commit drop as
+select i.*, p.id as profilo_id
 from import_ferie i
+join collegamenti c on c.nome_foglio = i.nome
 join lateral (
-  select id from public.profili
-  where lower(replace(coalesce(nome, ''), ' ', '')) = lower(replace(i.nome, ' ', ''))
-  order by id
+  select pr.id
+  from public.profili pr
+  where lower(btrim(regexp_replace(coalesce(nullif(pr.nome_completo, ''), pr.nome, ''), '\s+', ' ', 'g')))
+      = lower(btrim(c.nome_portale))
+  order by pr.id
   limit 1
 ) p on true;
 
+insert into public.richieste_assenza
+  (profilo_id, tipo, data_inizio, data_fine, ora_inizio, ora_fine, ore, note, stato, google_event_ids)
+select a.profilo_id, a.tipo, a.data_inizio, a.data_fine, a.ora_inizio, a.ora_fine, a.ore, a.note, a.stato, a.google_event_ids
+from import_abbinate a
+where not exists (
+  select 1 from public.richieste_assenza r
+  where r.profilo_id = a.profilo_id
+    and r.tipo = a.tipo
+    and r.data_inizio = a.data_inizio
+    and r.data_fine = a.data_fine
+    and coalesce(r.ora_inizio, time '00:00') = coalesce(a.ora_inizio, time '00:00')
+);
+
+-- Le richieste già importate con la versione precedente, se erano finite
+-- sotto un altro profilo con lo stesso nome proprio, non vengono toccate:
+-- controllale nella pagina Permessi e ferie.
+
 alter table public.richieste_assenza enable trigger richieste_assenza_before_write;
 
--- Righe del foglio non importate (nessun profilo con quel nome)
+-- Righe del foglio non importate perché il nome non ha un utente nel portale
 select i.riga_foglio, i.nome, i.tipo, i.data_inizio
 from import_ferie i
-where not exists (
-  select 1 from public.profili p
-  where lower(replace(coalesce(p.nome, ''), ' ', '')) = lower(replace(i.nome, ' ', ''))
-)
+where not exists (select 1 from import_abbinate a where a.riga_foglio = i.riga_foglio)
 order by i.riga_foglio;
 
 commit;

@@ -297,17 +297,15 @@ function ModuloRichiesta({
           <textarea id="f-note" maxLength={500} value={b.note} onChange={(e) => set({ note: e.target.value })} />
         </div>
 
-        {isAdmin && (
-          <label className="flex min-h-[44px] cursor-pointer items-center gap-3 text-[15px]">
-            <input
-              type="checkbox"
-              className="h-[18px] w-[18px] accent-[var(--ui-link)]"
-              checked={b.approva}
-              onChange={(e) => set({ approva: e.target.checked })}
-            />
-            Approva subito
-          </label>
-        )}
+        <label className="flex min-h-[44px] cursor-pointer items-center gap-3 text-[15px]">
+          <input
+            type="checkbox"
+            className="h-[18px] w-[18px] accent-[var(--ui-link)]"
+            checked={b.approva}
+            onChange={(e) => set({ approva: e.target.checked })}
+          />
+          Approva subito
+        </label>
 
         <p className="ui-error" role="alert">
           {errore}
@@ -477,7 +475,7 @@ export default function FeriePage() {
       ora_fine: aOre && b.ora_fine ? b.ora_fine : null,
       ore: ore != null && Number.isFinite(ore) ? ore : null,
       note: b.note.trim() || null,
-      ...(isAdmin ? { stato: b.approva ? 'approvata' : 'in_attesa' } : {}),
+      stato: b.approva ? 'approvata' : 'in_attesa',
     }
 
     const { error } = b.id
@@ -545,7 +543,7 @@ export default function FeriePage() {
 
   const totali = useMemo(() => totaliAnnui(richieste, anno), [richieste, anno])
   const mieiTotali = userId ? totali.get(userId) : undefined
-  const inAttesa = richieste.filter((r) => r.stato === 'in_attesa' && (isAdmin || r.profilo_id === userId)).length
+  const inAttesa = richieste.filter((r) => r.stato === 'in_attesa').length
 
   const giorniMese = useMemo(() => {
     const n = new Date(anno, mese + 1, 0).getDate()
@@ -590,7 +588,7 @@ export default function FeriePage() {
   return (
     <AppPage
       title="Permessi e ferie"
-      subtitle="Richieste, calendario e riepilogo dell’anno. Approvano gli amministratori HR."
+      subtitle="Richieste, calendario e riepilogo dell’anno. Chiunque può approvare o rifiutare una richiesta."
       syncedAt={syncedAt}
       actions={
         <button type="button" className="ui-btn ui-btn-primary" onClick={() => nuova()} disabled={manca || loading}>
@@ -640,7 +638,7 @@ export default function FeriePage() {
         }}>
           <span className="ui-label">In attesa</span>
           <span className="num">{inAttesa}</span>
-          <span className="ui-meta">{isAdmin ? 'Richieste da approvare' : 'Le tue richieste da approvare'}</span>
+          <span className="ui-meta">Richieste da approvare</span>
         </button>
       </section>
 
@@ -779,17 +777,27 @@ export default function FeriePage() {
                       </td>
                       <td className="nowrap text-right">
                         <div className="flex flex-wrap justify-end gap-2">
-                          {isAdmin && r.stato === 'in_attesa' && (
+                          {r.stato === 'in_attesa' && (
                             <>
-                              <button type="button" className="ui-btn ui-btn-ink ui-btn-sm" onClick={() => cambiaStato(r, 'approvata')}>
+                              <button
+                                type="button"
+                                className="ui-btn ui-btn-ink ui-btn-sm"
+                                onClick={() => cambiaStato(r, 'approvata')}
+                                aria-label={`Approva la richiesta di ${nomeProfilo(profiloPerId.get(r.profilo_id))} del ${periodo(r)}`}
+                              >
                                 Approva
                               </button>
-                              <button type="button" className="ui-btn ui-btn-danger ui-btn-sm" onClick={() => cambiaStato(r, 'rifiutata')}>
+                              <button
+                                type="button"
+                                className="ui-btn ui-btn-danger ui-btn-sm"
+                                onClick={() => cambiaStato(r, 'rifiutata')}
+                                aria-label={`Rifiuta la richiesta di ${nomeProfilo(profiloPerId.get(r.profilo_id))} del ${periodo(r)}`}
+                              >
                                 Rifiuta
                               </button>
                             </>
                           )}
-                          {isAdmin && r.stato !== 'in_attesa' && (
+                          {r.stato !== 'in_attesa' && (
                             <button type="button" className="ui-btn ui-btn-ghost ui-btn-sm" onClick={() => cambiaStato(r, 'in_attesa')}>
                               Rimetti in attesa
                             </button>

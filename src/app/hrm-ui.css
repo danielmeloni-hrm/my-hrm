@@ -1150,6 +1150,17 @@ table.ui-table th:last-child,
 table.ui-table td:last-child {
   padding-right: 0;
 }
+/* Intestazioni di riga (scope="row"): testo normale, non etichetta mono. */
+table.ui-table tbody th {
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--ui-fg);
+  border-top: 1px solid var(--ui-divider);
+  padding: 14px 12px 14px 0;
+}
 table.ui-table td {
   padding: 14px 12px;
   border-top: 1px solid var(--ui-divider);
@@ -1480,6 +1491,14 @@ dialog.ui-drawer {
 dialog.ui-dialog::backdrop,
 dialog.ui-drawer::backdrop {
   background: var(--ui-scrim);
+}
+/* Il reset di Tailwind toglie il margin: auto ai <dialog>: senza, il
+   dialogo modale si attacca in alto a sinistra invece di stare al centro. */
+dialog.ui-dialog {
+  margin: auto;
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+  overscroll-behavior: contain;
 }
 .ui-modal {
   width: min(560px, calc(100vw - 32px));
