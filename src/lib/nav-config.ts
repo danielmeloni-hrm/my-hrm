@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   BarChart3,
   Building2,
+  CalendarCheck,
   CalendarDays,
   CalendarRange,
   FolderOpen,
@@ -79,6 +80,7 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { name: 'Calendario rilasci', path: '/calendario', Icon: CalendarDays },
       { name: 'Calendario rilasci CHG', path: '/calendario_chg', Icon: CalendarRange },
+      { name: 'Permessi e ferie', path: '/ferie', Icon: CalendarCheck },
       { name: 'Flussi operativi', path: '/flussi_operativi', Icon: Workflow },
     ],
   },
@@ -126,6 +128,7 @@ export const NEW_DEFAULT_VISIBLE_PATHS = [
   '/home',
   '/risorse',
   '/segnalazioni',
+  '/ferie',
 ]
 
 /** Pagine fuori dal menu, con il gruppo da mostrare nell'eyebrow. */
