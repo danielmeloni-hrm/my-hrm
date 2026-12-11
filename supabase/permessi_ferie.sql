@@ -40,6 +40,13 @@ create index if not exists richieste_assenza_periodo_idx
 create index if not exists richieste_assenza_profilo_idx
   on public.richieste_assenza (profilo_id);
 
+-- Niente richieste doppie: stessa persona, tipo, date e orari.
+create unique index if not exists richieste_assenza_unica
+  on public.richieste_assenza (
+    profilo_id, tipo, data_inizio, data_fine,
+    coalesce(ora_inizio, time '00:00'), coalesce(ora_fine, time '00:00')
+  );
+
 comment on table public.richieste_assenza is
   'Richieste di ferie, permessi e malattia. Chiunque può approvarle o rifiutarle.';
 

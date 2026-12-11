@@ -486,6 +486,7 @@ export default function FeriePage() {
       console.error('Errore salvataggio richiesta:', { message: error.message, code: error.code })
       if (tabellaMancante(error)) return 'Manca la tabella nel database: esegui supabase/permessi_ferie.sql.'
       if (error.code === '42501') return 'Non hai i permessi per salvare questa richiesta.'
+      if (error.code === '23505') return 'Esiste già una richiesta uguale per questa persona, con le stesse date e gli stessi orari.'
       return 'Non è stato possibile salvare la richiesta. Riprova.'
     }
 
