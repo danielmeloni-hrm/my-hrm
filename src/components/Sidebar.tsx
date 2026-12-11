@@ -17,6 +17,8 @@ import {
 import { createClient } from '@/lib/supabase'
 import HrmLogo from '@/components/HrmLogo'
 import { toast } from '@/lib/toast'
+import { gruppiDaConfig } from '@/lib/menu-config'
+import { useMenuConfig } from '@/lib/menu-config-client'
 import {
   NAV_GROUPS,
   filterVisible,
@@ -176,15 +178,21 @@ export default function Sidebar() {
     }
   }, [supabase])
 
+  // Menu personalizzato (Impostazioni › Voci del menu) o, se non c'è,
+  // quello predefinito con le vecchie preferenze di visibilità.
+  const { config: menuConfig } = useMenuConfig()
+
   const gruppi: NavGroup[] = useMemo(
     () =>
-      NAV_GROUPS.map((g) => ({ ...g, items: filterVisible(g.items, visiblePaths) })).filter(
-        (g) => g.items.length > 0
-      ),
-    [visiblePaths]
+      menuConfig
+        ? gruppiDaConfig(menuConfig)
+        : NAV_GROUPS.map((g) => ({ ...g, items: filterVisible(g.items, visiblePaths) })).filter(
+            (g) => g.items.length > 0
+          ),
+    [menuConfig, visiblePaths]
   )
 
-  const gruppoCorrente = findNavGroup(pathname)
+  const gruppoCorrente = findNavGroup(pathname, gruppi)
 
   /* ---------------- chiusure ---------------- */
 
@@ -216,7 +224,7 @@ export default function Sidebar() {
         const gruppo = openGroup
         setOpenGroup(null)
         dockRef.current
-          ?.querySelector<HTMLButtonElement>(`[data-group="${gruppo}"]`)
+          ?.querySelector<HTMLButtonElement>(`[data-group="${CSS.escape(gruppo)}"]`)
           ?.focus()
       }
 
@@ -243,11 +251,10 @@ export default function Sidebar() {
   // Aprendo un menu della barra, il focus va sulla prima voce.
   useEffect(() => {
     if (!openGroup) return
-    const primo = dockRef.current?.querySelector<HTMLElement>(
-      `#dock-menu-${CSS.escape(openGroup)} a`
-    )
+    const indice = gruppi.findIndex((g) => g.name === openGroup)
+    const primo = dockRef.current?.querySelector<HTMLElement>(`#dock-menu-${indice} a`)
     primo?.focus()
-  }, [openGroup])
+  }, [openGroup, gruppi])
 
   /* ---------------- cambio modalità ---------------- */
 
@@ -331,12 +338,12 @@ export default function Sidebar() {
         </div>
 
         <nav aria-label="Menu principale" className="ui-nav">
-          {gruppi.map((g) => (
-            <div className="ui-nav-group" key={g.name}>
-              <p className="ui-nav-head" id={`nav-h-${g.name}`}>
+          {gruppi.map((g, gi) => (
+            <div className="ui-nav-group" key={`${gi}-${g.name}`}>
+              <p className="ui-nav-head" id={`nav-h-${gi}`}>
                 {g.name}
               </p>
-              <ul className="ui-nav-list" aria-labelledby={`nav-h-${g.name}`}>
+              <ul className="ui-nav-list" aria-labelledby={`nav-h-${gi}`}>
                 {g.items.map((item) => (
                   <li key={item.path}>
                     <NavEntry
@@ -399,14 +406,14 @@ export default function Sidebar() {
         <span className="ui-dock-sep" aria-hidden="true" />
 
         <ul className="ui-dock-groups">
-          {gruppi.map((g) => {
+          {gruppi.map((g, gi) => {
             const aperto = openGroup === g.name
             const corrente = gruppoCorrente === g.name
-            const menuId = `dock-menu-${g.name}`
+            const menuId = `dock-menu-${gi}`
             const GroupIcon = g.external ? ExternalLink : g.Icon
 
             return (
-              <li className="ui-dock-group" key={g.name}>
+              <li className="ui-dock-group" key={`${gi}-${g.name}`}>
                 <button
                   type="button"
                   className={`ui-dock-btn ${corrente ? 'is-current' : ''}`}

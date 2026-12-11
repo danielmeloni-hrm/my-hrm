@@ -4,19 +4,9 @@ import { useEffect, useMemo, useState } from 'react'
 import { createClient } from '@/lib/supabase'
 import AppPage from '@/components/ui/AppPage'
 import { useTheme, type ThemeMode } from '@/components/ThemeProvider'
-import { NAV_GROUPS } from '@/lib/nav-config'
+import MenuEditor from '@/components/settings/MenuEditor'
 import { setNavMode, useNavMode, type NavMode } from '@/lib/nav-mode'
 import { toast } from '@/lib/toast'
-
-type SidebarSettingsResponse = {
-  sidebar_visible_paths?: string[] | null
-  sidebar_position?: string | null
-  sidebar_items_config?: Record<string, unknown> | null
-  sidebar_color?: string | null
-  sidebar_order?: string[] | null
-  message?: string
-  warning?: string
-}
 
 const THEME_OPTIONS: { value: ThemeMode; label: string }[] = [
   { value: 'light', label: 'Chiaro' },
@@ -29,14 +19,6 @@ const NAV_OPTIONS: { value: NavMode; label: string }[] = [
   { value: 'dock', label: 'In basso al centro' },
 ]
 
-/** Voci interne del menu che l'utente può nascondere. */
-const VOCI_MENU = NAV_GROUPS.map((g) => ({
-  gruppo: g.name,
-  voci: g.items.filter((i) => i.path !== '/home'),
-})).filter((g) => g.voci.length > 0)
-
-const TUTTI_I_PATH = NAV_GROUPS.flatMap((g) => g.items.map((i) => i.path))
-
 export default function SettingsPage() {
   const supabase = useMemo(() => createClient(), [])
   const { mode, setMode } = useTheme()
@@ -45,13 +27,6 @@ export default function SettingsPage() {
   const [loading, setLoading] = useState(true)
   const [userEmail, setUserEmail] = useState('')
   const [userId, setUserId] = useState('')
-
-  // Preferenze del menu: le voci visibili si modificano qui; icone, colore e
-  // ordine salvati in passato non si usano più ma vengono conservati.
-  const [selectedPaths, setSelectedPaths] = useState<string[]>([])
-  const [salvate, setSalvate] = useState<SidebarSettingsResponse>({})
-  const [savingMenu, setSavingMenu] = useState(false)
-  const [menuError, setMenuError] = useState('')
 
   const [newPassword, setNewPassword] = useState('')
   const [pwdLoading, setPwdLoading] = useState(false)
@@ -74,21 +49,6 @@ export default function SettingsPage() {
         setUserId(user.id)
       }
 
-      try {
-        const res = await fetch('/api/settings/sidebar', { cache: 'no-store' })
-        const json: SidebarSettingsResponse | null = await res.json().catch(() => null)
-        if (!attivo) return
-
-        setSalvate(json ?? {})
-        setSelectedPaths(
-          Array.isArray(json?.sidebar_visible_paths) && json.sidebar_visible_paths.length > 0
-            ? json.sidebar_visible_paths
-            : TUTTI_I_PATH
-        )
-      } catch {
-        setSelectedPaths(TUTTI_I_PATH)
-      }
-
       setLoading(false)
     }
 
@@ -98,46 +58,6 @@ export default function SettingsPage() {
       attivo = false
     }
   }, [supabase])
-
-  const togglePath = (path: string) => {
-    setMenuError('')
-    setSelectedPaths((prev) =>
-      prev.includes(path) ? prev.filter((p) => p !== path) : [...prev, path]
-    )
-  }
-
-  const saveMenu = async () => {
-    setSavingMenu(true)
-    setMenuError('')
-
-    try {
-      const res = await fetch('/api/settings/sidebar', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          sidebar_visible_paths: Array.from(new Set(['/home', ...selectedPaths])),
-          sidebar_position: navMode === 'dock' ? 'bottom' : 'left',
-          sidebar_items_config: salvate.sidebar_items_config ?? {},
-          sidebar_color: salvate.sidebar_color ?? null,
-          sidebar_order: salvate.sidebar_order ?? [],
-        }),
-      })
-
-      const esito: SidebarSettingsResponse | null = await res.json().catch(() => null)
-
-      if (!res.ok) {
-        setMenuError(esito?.message || 'Non è stato possibile salvare le voci del menu.')
-        return
-      }
-
-      window.dispatchEvent(new Event('sidebar-updated'))
-      toast(esito?.warning || 'Voci del menu salvate.')
-    } catch {
-      setMenuError('Non è stato possibile salvare le voci del menu. Controlla la connessione e riprova.')
-    } finally {
-      setSavingMenu(false)
-    }
-  }
 
   const changePassword = async () => {
     if (newPassword.length < 8) {
@@ -294,42 +214,8 @@ export default function SettingsPage() {
               </h2>
               <span className="ui-meta">La Home si apre dal logo</span>
             </div>
-
-            <div className="grid gap-6 border-t border-[var(--border-strong)] pt-4" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))' }}>
-              {VOCI_MENU.map((g) => (
-                <fieldset key={g.gruppo} className="m-0 flex flex-col gap-1 border-0 p-0">
-                  <legend className="ui-label mb-2">{g.gruppo}</legend>
-                  {g.voci.map((v) => (
-                    <label
-                      key={v.path}
-                      className="flex min-h-[44px] cursor-pointer items-center gap-3 text-[15px]"
-                    >
-                      <input
-                        type="checkbox"
-                        className="h-[18px] w-[18px] accent-[var(--ui-link)]"
-                        checked={selectedPaths.includes(v.path)}
-                        onChange={() => togglePath(v.path)}
-                      />
-                      {v.name}
-                    </label>
-                  ))}
-                </fieldset>
-              ))}
-            </div>
-
-            <div className="mt-6 flex flex-wrap items-center justify-end gap-3">
-              <p className="ui-error mr-auto" role="alert">
-                {menuError}
-              </p>
-              <button
-                type="button"
-                className="ui-btn ui-btn-primary"
-                onClick={saveMenu}
-                disabled={savingMenu}
-              >
-                {savingMenu ? 'Salvataggio…' : 'Salva voci del menu'}
-                <span className="arr" aria-hidden="true">→</span>
-              </button>
+            <div className="border-t border-[var(--border-strong)] pt-4">
+              <MenuEditor />
             </div>
           </section>
         </div>

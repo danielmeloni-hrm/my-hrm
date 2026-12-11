@@ -1,0 +1,625 @@
+'use client'
+
+import { useEffect, useMemo, useState } from 'react'
+import {
+  DndContext,
+  KeyboardSensor,
+  PointerSensor,
+  closestCorners,
+  useDroppable,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+  type DragOverEvent,
+} from '@dnd-kit/core'
+import {
+  SortableContext,
+  arrayMove,
+  sortableKeyboardCoordinates,
+  useSortable,
+  verticalListSortingStrategy,
+} from '@dnd-kit/sortable'
+import { CSS } from '@dnd-kit/utilities'
+import { ArrowDown, ArrowUp, EyeOff, GripVertical, Plus, Trash2 } from 'lucide-react'
+import {
+  ID_NASCOSTE,
+  MAX_CATEGORIE,
+  MAX_NOME_CATEGORIA,
+  MENU_ICONS,
+  configPredefinita,
+  iconaCategoria,
+  normalizzaConfig,
+  vocePerPath,
+  type MenuConfig,
+} from '@/lib/menu-config'
+import { MENU_EVENT, leggiMenu } from '@/lib/menu-config-client'
+import { confirmDialog } from '@/lib/dialogs'
+import { toast } from '@/lib/toast'
+
+/* ------------------------------------------------------------------ */
+/* Helpers                                                             */
+/* ------------------------------------------------------------------ */
+
+type Contenitori = Record<string, string[]>
+
+function contenitoriDa(config: MenuConfig): Contenitori {
+  const c: Contenitori = { [ID_NASCOSTE]: [...config.nascoste] }
+  for (const g of config.gruppi) c[g.id] = [...g.voci]
+  return c
+}
+
+const ICON_PROPS = { className: 'ui-icon', strokeWidth: 1.5, 'aria-hidden': true } as const
+
+/* ------------------------------------------------------------------ */
+/* Voce trascinabile                                                    */
+/* ------------------------------------------------------------------ */
+
+function VoceMenu({
+  path,
+  destinazioni,
+  contenitore,
+  onSposta,
+}: {
+  path: string
+  destinazioni: { id: string; nome: string }[]
+  contenitore: string
+  onSposta: (path: string, verso: string) => void
+}) {
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } =
+    useSortable({ id: path })
+  const voce = vocePerPath(path)
+  if (!voce) return null
+  const { Icon } = voce
+
+  return (
+    <li
+      ref={setNodeRef}
+      style={{ transform: CSS.Transform.toString(transform), transition }}
+      className={`flex min-h-[44px] items-center gap-2 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--ui-card)] py-1 pl-1 pr-2 ${
+        isDragging ? 'relative z-10 opacity-80 shadow-[var(--shadow-lg)]' : ''
+      }`}
+    >
+      <button
+        type="button"
+        ref={setActivatorNodeRef}
+        className="grid h-10 w-9 shrink-0 cursor-grab place-items-center rounded-[var(--radius-md)] text-[var(--ui-fg-2)] hover:bg-[var(--ui-sunken)] active:cursor-grabbing"
+        aria-label={`Trascina ${voce.name}`}
+        {...attributes}
+        {...listeners}
+      >
+        <GripVertical className="h-4 w-4" strokeWidth={1.5} aria-hidden />
+      </button>
+      <Icon {...ICON_PROPS} />
+      <span className="min-w-0 flex-1 truncate text-[14px]">{voce.name}</span>
+      <label className="sr-only" htmlFor={`sposta-${path}`}>
+        Sposta {voce.name} in
+      </label>
+      <select
+        id={`sposta-${path}`}
+        className="h-8 max-w-[44%] rounded-full border border-[var(--ui-field-border)] bg-[var(--bg)] px-2 text-[12px] text-[var(--ui-fg-2)]"
+        value={contenitore}
+        onChange={(e) => onSposta(path, e.target.value)}
+      >
+        {destinazioni.map((d) => (
+          <option key={d.id} value={d.id}>
+            {d.id === contenitore ? `In: ${d.nome}` : d.nome}
+          </option>
+        ))}
+      </select>
+    </li>
+  )
+}
+
+/* ------------------------------------------------------------------ */
+/* Contenitore (categoria o pagine nascoste)                            */
+/* ------------------------------------------------------------------ */
+
+function ElencoVoci({
+  id,
+  voci,
+  destinazioni,
+  onSposta,
+  vuoto,
+}: {
+  id: string
+  voci: string[]
+  destinazioni: { id: string; nome: string }[]
+  onSposta: (path: string, verso: string) => void
+  vuoto: string
+}) {
+  const { setNodeRef, isOver } = useDroppable({ id })
+
+  return (
+    <SortableContext id={id} items={voci} strategy={verticalListSortingStrategy}>
+      <ul
+        ref={setNodeRef}
+        className={`m-0 flex min-h-[64px] list-none flex-col gap-1.5 rounded-[var(--radius-md)] p-2 transition-colors ${
+          isOver ? 'bg-[color-mix(in_srgb,var(--ui-link)_10%,transparent)]' : 'bg-[var(--ui-sunken)]'
+        }`}
+      >
+        {voci.length === 0 && (
+          <li className="ui-meta grid min-h-[44px] place-items-center text-center">{vuoto}</li>
+        )}
+        {voci.map((p) => (
+          <VoceMenu key={p} path={p} contenitore={id} destinazioni={destinazioni} onSposta={onSposta} />
+        ))}
+      </ul>
+    </SortableContext>
+  )
+}
+
+/* ------------------------------------------------------------------ */
+/* Scelta dell'icona                                                    */
+/* ------------------------------------------------------------------ */
+
+function SceltaIcona({
+  valore,
+  nomeCategoria,
+  onChange,
+}: {
+  valore: string
+  nomeCategoria: string
+  onChange: (icona: string) => void
+}) {
+  const [aperta, setAperta] = useState(false)
+  const Icona = iconaCategoria(valore)
+  const idPannello = `icone-${nomeCategoria.replace(/\W+/g, '-')}-${valore}`
+
+  return (
+    <div className="relative">
+      <button
+        type="button"
+        className="ui-icon-btn"
+        aria-label={`Icona di ${nomeCategoria}: ${MENU_ICONS[valore]?.etichetta ?? 'Elenco'}. Cambia icona`}
+        aria-expanded={aperta}
+        aria-controls={idPannello}
+        onClick={() => setAperta((v) => !v)}
+      >
+        <Icona {...ICON_PROPS} />
+      </button>
+
+      {aperta && (
+        <div
+          id={idPannello}
+          role="group"
+          aria-label={`Icone per ${nomeCategoria}`}
+          className="absolute left-0 top-[calc(100%+6px)] z-30 grid w-[248px] grid-cols-6 gap-1 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--ui-card)] p-2 shadow-[var(--shadow-lg)]"
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') setAperta(false)
+          }}
+        >
+          {Object.entries(MENU_ICONS).map(([nome, { Icon, etichetta }]) => (
+            <button
+              key={nome}
+              type="button"
+              aria-pressed={valore === nome}
+              aria-label={etichetta}
+              title={etichetta}
+              className={`grid h-9 w-9 place-items-center rounded-[var(--radius-md)] ${
+                valore === nome
+                  ? 'bg-[var(--ui-ink-bg)] text-[var(--ui-ink-fg)]'
+                  : 'text-[var(--ui-fg)] hover:bg-[var(--ui-sunken)]'
+              }`}
+              onClick={() => {
+                onChange(nome)
+                setAperta(false)
+              }}
+            >
+              <Icon className="h-[18px] w-[18px]" strokeWidth={1.5} aria-hidden />
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+/* ------------------------------------------------------------------ */
+/* Editor                                                               */
+/* ------------------------------------------------------------------ */
+
+export default function MenuEditor() {
+  const [gruppi, setGruppi] = useState<MenuConfig['gruppi']>([])
+  const [contenitori, setContenitori] = useState<Contenitori>({ [ID_NASCOSTE]: [] })
+  const [caricato, setCaricato] = useState(false)
+  const [salvataggio, setSalvataggio] = useState(false)
+  const [errore, setErrore] = useState('')
+  const [tabellaMancante, setTabellaMancante] = useState(false)
+  const [modificato, setModificato] = useState(false)
+
+  const applica = (config: MenuConfig) => {
+    setGruppi(config.gruppi.map((g) => ({ ...g })))
+    setContenitori(contenitoriDa(config))
+  }
+
+  // Configurazione salvata, oppure il menu predefinito con le vecchie
+  // preferenze di visibilità (user_sidebar_settings).
+  useEffect(() => {
+    let attivo = true
+
+    async function init() {
+      const stato = await leggiMenu(true)
+      let config = stato.config
+
+      if (!config) {
+        let visibili: string[] | null = null
+        try {
+          const res = await fetch('/api/settings/sidebar', { cache: 'no-store' })
+          const j = await res.json().catch(() => null)
+          visibili =
+            Array.isArray(j?.sidebar_visible_paths) && j.sidebar_visible_paths.length > 0
+              ? j.sidebar_visible_paths
+              : null
+        } catch {
+          visibili = null
+        }
+        config = configPredefinita(visibili)
+      }
+
+      if (!attivo) return
+      applica(config)
+      setTabellaMancante(stato.tabellaMancante)
+      setCaricato(true)
+    }
+
+    init()
+    return () => {
+      attivo = false
+    }
+  }, [])
+
+  const destinazioni = useMemo(
+    () => [
+      ...gruppi.map((g) => ({ id: g.id, nome: g.nome || 'Senza nome' })),
+      { id: ID_NASCOSTE, nome: 'Nascoste' },
+    ],
+    [gruppi]
+  )
+
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
+  )
+
+  const segna = () => {
+    setModificato(true)
+    setErrore('')
+  }
+
+  const trovaContenitore = (id: string): string | undefined => {
+    if (id in contenitori) return id
+    return Object.keys(contenitori).find((k) => contenitori[k].includes(id))
+  }
+
+  const sposta = (path: string, verso: string) => {
+    const da = trovaContenitore(path)
+    if (!da || da === verso || !(verso in contenitori)) return
+    setContenitori((prev) => ({
+      ...prev,
+      [da]: prev[da].filter((p) => p !== path),
+      [verso]: [...prev[verso], path],
+    }))
+    segna()
+  }
+
+  const onDragOver = ({ active, over }: DragOverEvent) => {
+    if (!over) return
+    const da = trovaContenitore(String(active.id))
+    const a = trovaContenitore(String(over.id))
+    if (!da || !a || da === a) return
+
+    setContenitori((prev) => {
+      const sorgente = prev[da].filter((p) => p !== active.id)
+      const destinazione = [...prev[a]]
+      const indice = destinazione.indexOf(String(over.id))
+      destinazione.splice(indice >= 0 ? indice : destinazione.length, 0, String(active.id))
+      return { ...prev, [da]: sorgente, [a]: destinazione }
+    })
+    segna()
+  }
+
+  const onDragEnd = ({ active, over }: DragEndEvent) => {
+    if (!over) return
+    const da = trovaContenitore(String(active.id))
+    const a = trovaContenitore(String(over.id))
+    if (!da || !a || da !== a) return
+
+    const voci = contenitori[a]
+    const vecchio = voci.indexOf(String(active.id))
+    const nuovo = voci.indexOf(String(over.id))
+    if (vecchio < 0 || nuovo < 0 || vecchio === nuovo) return
+
+    setContenitori((prev) => ({ ...prev, [a]: arrayMove(prev[a], vecchio, nuovo) }))
+    segna()
+  }
+
+  const aggiornaGruppo = (id: string, patch: Partial<MenuConfig['gruppi'][number]>) => {
+    setGruppi((prev) => prev.map((g) => (g.id === id ? { ...g, ...patch } : g)))
+    segna()
+  }
+
+  const spostaGruppo = (indice: number, delta: number) => {
+    setGruppi((prev) => {
+      const nuovo = indice + delta
+      if (nuovo < 0 || nuovo >= prev.length) return prev
+      return arrayMove(prev, indice, nuovo)
+    })
+    segna()
+  }
+
+  const aggiungiGruppo = () => {
+    if (gruppi.length >= MAX_CATEGORIE) return
+    const id = `g-${Date.now().toString(36)}`
+    setGruppi((prev) => [...prev, { id, nome: 'Nuova categoria', icona: 'Layers', voci: [] }])
+    setContenitori((prev) => ({ ...prev, [id]: [] }))
+    segna()
+    requestAnimationFrame(() => document.getElementById(`nome-${id}`)?.focus())
+  }
+
+  const eliminaGruppo = async (id: string) => {
+    const gruppo = gruppi.find((g) => g.id === id)
+    const voci = contenitori[id] ?? []
+    if (!gruppo) return
+
+    if (voci.length > 0) {
+      const ok = await confirmDialog({
+        title: `Eliminare la categoria “${gruppo.nome}”?`,
+        message: `Le sue ${voci.length} pagine passano fra le pagine nascoste: potrai rimetterle in un'altra categoria. Il menu cambia solo quando premi “Salva menu”.`,
+        confirmLabel: 'Elimina categoria',
+        tone: 'danger',
+      })
+      if (!ok) return
+    }
+
+    setGruppi((prev) => prev.filter((g) => g.id !== id))
+    setContenitori((prev) => {
+      const { [id]: rimosse = [], ...resto } = prev
+      return { ...resto, [ID_NASCOSTE]: [...(resto[ID_NASCOSTE] ?? []), ...rimosse] }
+    })
+    segna()
+  }
+
+  const configCorrente = (): MenuConfig => ({
+    gruppi: gruppi.map((g) => ({ ...g, nome: g.nome.trim(), voci: contenitori[g.id] ?? [] })),
+    nascoste: contenitori[ID_NASCOSTE] ?? [],
+  })
+
+  const salva = async () => {
+    const config = configCorrente()
+    const senzaNome = config.gruppi.filter((g) => !g.nome)
+
+    if (config.gruppi.length === 0) {
+      setErrore('Manca almeno una categoria.')
+      return
+    }
+    if (senzaNome.length > 0) {
+      setErrore('Manca il nome di una categoria.')
+      document.getElementById(`nome-${senzaNome[0].id}`)?.focus()
+      return
+    }
+
+    setSalvataggio(true)
+    setErrore('')
+
+    try {
+      const res = await fetch('/api/settings/menu', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ config }),
+      })
+      const json = await res.json().catch(() => null)
+
+      if (!res.ok || !json?.ok) {
+        setTabellaMancante(!!json?.tabellaMancante)
+        setErrore(json?.message || 'Non è stato possibile salvare il menu.')
+        return
+      }
+
+      const salvata = normalizzaConfig(json.config)
+      if (salvata) applica(salvata)
+      setModificato(false)
+      window.dispatchEvent(new Event(MENU_EVENT))
+      toast('Menu salvato.')
+    } catch {
+      setErrore('Non è stato possibile salvare il menu. Controlla la connessione e riprova.')
+    } finally {
+      setSalvataggio(false)
+    }
+  }
+
+  const ripristina = async () => {
+    const ok = await confirmDialog({
+      title: 'Ripristinare il menu predefinito?',
+      message:
+        'Le tue categorie, le icone e l’ordine delle pagine vengono eliminati e il menu torna come quello di partenza.',
+      confirmLabel: 'Ripristina',
+      tone: 'danger',
+    })
+    if (!ok) return
+
+    setSalvataggio(true)
+    try {
+      const res = await fetch('/api/settings/menu', { method: 'DELETE' })
+      const json = await res.json().catch(() => null)
+      if (!res.ok || !json?.ok) {
+        setErrore(json?.message || 'Non è stato possibile ripristinare il menu.')
+        return
+      }
+      applica(configPredefinita(null))
+      setModificato(false)
+      window.dispatchEvent(new Event(MENU_EVENT))
+      toast('Menu ripristinato.')
+    } finally {
+      setSalvataggio(false)
+    }
+  }
+
+  if (!caricato) {
+    return (
+      <p className="ui-meta m-0" role="status">
+        Caricamento del menu…
+      </p>
+    )
+  }
+
+  return (
+    <div className="flex flex-col gap-5">
+      <p className="m-0 text-sm text-[var(--ui-fg-2)]">
+        Crea le categorie, scegli la loro icona e trascina le pagine dove preferisci. Con la tastiera:
+        porta il focus sulla maniglia, premi Spazio, usa le frecce e di nuovo Spazio; oppure usa il
+        menu “Sposta in”. Le pagine fra le nascoste non compaiono nel menu.
+      </p>
+
+      {tabellaMancante && (
+        <p className="ui-card m-0 border-[var(--st-warn)] text-sm" role="status">
+          Il menu personalizzato non si può ancora salvare: nel database manca la tabella. Esegui{' '}
+          <code className="font-mono text-[13px]">supabase/menu_personalizzato.sql</code> nel SQL Editor
+          di Supabase, poi ricarica la pagina.
+        </p>
+      )}
+
+      <DndContext
+        sensors={sensors}
+        collisionDetection={closestCorners}
+        onDragOver={onDragOver}
+        onDragEnd={onDragEnd}
+        accessibility={{
+          screenReaderInstructions: {
+            draggable:
+              'Per spostare una pagina premi Spazio, usa le frecce per cambiare posizione o categoria e premi di nuovo Spazio per lasciarla. Esc annulla.',
+          },
+          announcements: {
+            onDragStart: ({ active }) => `Hai preso ${vocePerPath(String(active.id))?.name ?? 'la pagina'}.`,
+            onDragOver: ({ active, over }) =>
+              over
+                ? `${vocePerPath(String(active.id))?.name ?? 'La pagina'} è sopra ${
+                    vocePerPath(String(over.id))?.name ?? destinazioni.find((d) => d.id === over.id)?.nome ?? 'una categoria'
+                  }.`
+                : undefined,
+            onDragEnd: ({ active }) => `${vocePerPath(String(active.id))?.name ?? 'La pagina'} spostata.`,
+            onDragCancel: () => 'Spostamento annullato.',
+          },
+        }}
+      >
+        <div
+          className="grid gap-4"
+          style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 300px), 1fr))' }}
+        >
+          {gruppi.map((g, i) => (
+            <section
+              key={g.id}
+              className="flex flex-col gap-3 rounded-[var(--radius-md)] border border-[var(--border)] p-3"
+              aria-label={`Categoria ${g.nome || 'senza nome'}`}
+            >
+              <div className="flex items-center gap-2">
+                <SceltaIcona
+                  valore={g.icona}
+                  nomeCategoria={g.nome || 'categoria'}
+                  onChange={(icona) => aggiornaGruppo(g.id, { icona })}
+                />
+                <label htmlFor={`nome-${g.id}`} className="sr-only">
+                  Nome della categoria
+                </label>
+                <input
+                  id={`nome-${g.id}`}
+                  className="ui-input !min-h-[40px] flex-1 !px-3 font-medium"
+                  value={g.nome}
+                  maxLength={MAX_NOME_CATEGORIA}
+                  required
+                  aria-required="true"
+                  onChange={(e) => aggiornaGruppo(g.id, { nome: e.target.value })}
+                />
+              </div>
+
+              <div className="flex items-center justify-between gap-2">
+                <span className="ui-meta">
+                  {(contenitori[g.id] ?? []).length} {(contenitori[g.id] ?? []).length === 1 ? 'pagina' : 'pagine'}
+                </span>
+                <div className="flex gap-1">
+                  <button
+                    type="button"
+                    className="ui-icon-btn !h-9 !w-9"
+                    aria-label={`Sposta la categoria ${g.nome} prima`}
+                    disabled={i === 0}
+                    onClick={() => spostaGruppo(i, -1)}
+                  >
+                    <ArrowUp className="h-4 w-4" strokeWidth={1.5} aria-hidden />
+                  </button>
+                  <button
+                    type="button"
+                    className="ui-icon-btn !h-9 !w-9"
+                    aria-label={`Sposta la categoria ${g.nome} dopo`}
+                    disabled={i === gruppi.length - 1}
+                    onClick={() => spostaGruppo(i, 1)}
+                  >
+                    <ArrowDown className="h-4 w-4" strokeWidth={1.5} aria-hidden />
+                  </button>
+                  <button
+                    type="button"
+                    className="ui-icon-btn !h-9 !w-9 text-[var(--ui-danger-text)]"
+                    aria-label={`Elimina la categoria ${g.nome}`}
+                    onClick={() => eliminaGruppo(g.id)}
+                  >
+                    <Trash2 className="h-4 w-4" strokeWidth={1.5} aria-hidden />
+                  </button>
+                </div>
+              </div>
+
+              <ElencoVoci
+                id={g.id}
+                voci={contenitori[g.id] ?? []}
+                destinazioni={destinazioni}
+                onSposta={sposta}
+                vuoto="Trascina qui le pagine"
+              />
+            </section>
+          ))}
+
+          <section
+            className="flex flex-col gap-3 rounded-[var(--radius-md)] border border-dashed border-[var(--ui-field-border)] p-3"
+            aria-label="Pagine nascoste"
+          >
+            <div className="flex min-h-[40px] items-center gap-2">
+              <EyeOff {...ICON_PROPS} />
+              <span className="font-medium">Pagine nascoste</span>
+            </div>
+            <span className="ui-meta">Non compaiono nel menu</span>
+            <ElencoVoci
+              id={ID_NASCOSTE}
+              voci={contenitori[ID_NASCOSTE] ?? []}
+              destinazioni={destinazioni}
+              onSposta={sposta}
+              vuoto="Nessuna pagina nascosta"
+            />
+          </section>
+        </div>
+      </DndContext>
+
+      <div className="flex flex-wrap items-center gap-3">
+        <button
+          type="button"
+          className="ui-btn ui-btn-ghost"
+          onClick={aggiungiGruppo}
+          disabled={gruppi.length >= MAX_CATEGORIE}
+        >
+          <Plus className="h-4 w-4" strokeWidth={1.5} aria-hidden />
+          Aggiungi categoria
+        </button>
+        <button type="button" className="ui-btn ui-btn-ghost" onClick={ripristina} disabled={salvataggio}>
+          Ripristina predefinito
+        </button>
+
+        <p className="ui-error ml-auto" role="alert">
+          {errore}
+        </p>
+        {modificato && !errore && <span className="ui-meta ml-auto">Modifiche non salvate</span>}
+        <button type="button" className="ui-btn ui-btn-primary" onClick={salva} disabled={salvataggio}>
+          {salvataggio ? 'Salvataggio…' : 'Salva menu'}
+          <span className="arr" aria-hidden="true">
+            →
+          </span>
+        </button>
+      </div>
+    </div>
+  )
+}

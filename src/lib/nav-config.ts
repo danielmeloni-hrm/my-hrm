@@ -144,11 +144,17 @@ export function isItemActive(item: NavItem, pathname: string | null) {
   return pathname === item.path || pathname.startsWith(item.path + '/')
 }
 
-/** Gruppo della pagina corrente, per eyebrow e barra in basso. */
-export function findNavGroup(pathname: string | null): string | null {
+/**
+ * Gruppo della pagina corrente, per eyebrow e barra in basso.
+ * `groups`: le categorie del menu personalizzato, se l'utente lo ha salvato.
+ */
+export function findNavGroup(
+  pathname: string | null,
+  groups: NavGroup[] = NAV_GROUPS
+): string | null {
   if (!pathname) return null
 
-  for (const g of NAV_GROUPS) {
+  for (const g of groups) {
     if (g.items.some((i) => isItemActive(i, pathname))) return g.name
   }
 

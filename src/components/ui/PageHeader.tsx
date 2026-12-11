@@ -4,6 +4,8 @@ import { useEffect, useRef, type ReactNode } from 'react'
 import { usePathname } from 'next/navigation'
 import { Search } from 'lucide-react'
 import { findNavGroup } from '@/lib/nav-config'
+import { gruppiDaConfig } from '@/lib/menu-config'
+import { useMenuConfig } from '@/lib/menu-config-client'
 
 const GIORNI = ['domenica', 'lunedì', 'martedì', 'mercoledì', 'giovedì', 'venerdì', 'sabato']
 const MESI = [
@@ -48,7 +50,9 @@ export default function PageHeader({
 }: PageHeaderProps) {
   const pathname = usePathname()
   const searchRef = useRef<HTMLInputElement>(null)
-  const gruppo = eyebrow ?? findNavGroup(pathname)
+  const { config } = useMenuConfig()
+  const gruppo =
+    eyebrow ?? findNavGroup(pathname, config ? gruppiDaConfig(config) : undefined)
 
   // ⌘K / Ctrl+K porta il focus sulla ricerca.
   useEffect(() => {
