@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { createClient } from '@/lib/supabase'
+import { useRealtimeTable } from '@/hooks/useRealtimeTable'
 import AppPage from '@/components/ui/AppPage'
 import { StatusDot } from '@/components/ui/StatusPill'
 import { confirmDialog } from '@/lib/dialogs'
@@ -432,6 +433,42 @@ export default function FeriePage() {
     carica()
   }, [carica])
 
+  /*
+   * Realtime: approvazioni, rifiuti, nuove richieste ed eliminazioni fatte da
+   * chiunque arrivano subito in elenco, calendario e riepilogo, senza
+   * ricaricare. Si applica la riga ricevuta; si ricarica tutto solo se
+   * l'evento non contiene la riga completa.
+   */
+  useRealtimeTable({
+    supabase,
+    table: 'richieste_assenza',
+    enabled: !manca,
+    onChange: (payload) => {
+      const inAnno = (r: Partial<RichiestaAssenza>) =>
+        !!r.data_inizio && !!r.data_fine && r.data_inizio <= `${anno}-12-31` && r.data_fine >= `${anno}-01-01`
+
+      if (payload.eventType === 'DELETE') {
+        const id = (payload.old as Partial<RichiestaAssenza>)?.id
+        if (id) setRichieste((prev) => prev.filter((r) => r.id !== id))
+        else carica()
+        return
+      }
+
+      const riga = payload.new as RichiestaAssenza
+      if (!riga?.id || !riga.data_inizio) {
+        carica()
+        return
+      }
+
+      setRichieste((prev) => {
+        const senza = prev.filter((r) => r.id !== riga.id)
+        if (!inAnno(riga)) return senza
+        return [riga, ...senza].sort((a, b) => b.data_inizio.localeCompare(a.data_inizio))
+      })
+      setSyncedAt(new Date())
+    },
+  })
+
   /* ---------------- azioni ---------------- */
 
   const nuova = (profiloId?: string, giorno?: string) => {
@@ -497,10 +534,32 @@ export default function FeriePage() {
   }
 
   const cambiaStato = async (r: RichiestaAssenza, stato: StatoAssenza) => {
-    const { error } = await supabase.from('richieste_assenza').update({ stato }).eq('id', r.id)
+    const { data, error } = await supabase
+      .from('richieste_assenza')
+      .update({ stato })
+      .eq('id', r.id)
+      .select('id')
+
     if (error) {
-      console.error('Errore cambio stato:', error.message)
-      toast('Non è stato possibile aggiornare la richiesta.', 'error')
+      console.error('Errore cambio stato:', { message: error.message, code: error.code })
+      // Regole vecchie nel database: l'approvazione era riservata agli HR_ADMIN.
+      if (/amministratore/i.test(error.message)) {
+        toast(
+          'Il database permette ancora di approvare solo agli HR_ADMIN: esegui supabase/permessi_ferie_approvazione.sql su Supabase.',
+          'error'
+        )
+      } else {
+        toast(`Non è stato possibile aggiornare la richiesta: ${error.message}`, 'error')
+      }
+      return
+    }
+
+    // Nessuna riga aggiornata: la RLS non permette la modifica (regole vecchie).
+    if (!data || data.length === 0) {
+      toast(
+        'Il database non ti permette di cambiare questa richiesta: esegui supabase/permessi_ferie_approvazione.sql su Supabase.',
+        'error'
+      )
       return
     }
     toast(stato === 'approvata' ? 'Richiesta approvata.' : stato === 'rifiutata' ? 'Richiesta rifiutata.' : 'Richiesta rimessa in attesa.')
