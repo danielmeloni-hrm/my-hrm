@@ -16,6 +16,16 @@ import { useRealtimeTable } from '@/hooks/useRealtimeTable'
  */
 const TICKET_SELECT_WITH_RELATIONS = '*, clienti(nome)'
 
+/** Saluto in base all'ora del browser (non del build). */
+function useSaluto() {
+  const [saluto, setSaluto] = useState('Ciao')
+  useEffect(() => {
+    const ora = new Date().getHours()
+    setSaluto(ora < 13 ? 'Buongiorno' : ora < 18 ? 'Buon pomeriggio' : 'Buonasera')
+  }, [])
+  return saluto
+}
+
 export default function HomePage() {
   const supabase = useMemo(() => createClient(), [])
 
@@ -137,8 +147,7 @@ export default function HomePage() {
     [tickets, profili, userId]
   )
 
-  const ora = new Date().getHours()
-  const saluto = ora < 13 ? 'Buongiorno' : ora < 18 ? 'Buon pomeriggio' : 'Buonasera'
+  const saluto = useSaluto()
   const titolo = `${saluto}${nomeUtente ? ` ${nomeUtente}` : ''},`
 
   const azioni = (

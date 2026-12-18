@@ -805,7 +805,7 @@ export default function SprintBoardRefactor() {
                     className={`flex items-center justify-between px-5 py-4 ${col.bgColorClass}`}
                   >
                     <div className="flex flex-col">
-                      <span className="text-[8px] font-black uppercase tracking-tighter opacity-50">
+                      <span className="text-[11px] font-black uppercase tracking-tighter opacity-50">
                         {col.group}
                       </span>
 

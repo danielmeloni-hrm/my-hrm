@@ -14,6 +14,7 @@ import {
   X
 } from 'lucide-react'
 import Link from 'next/link'
+import { rilasciTicket } from '@/lib/rilasci'
 import AppCalendarPage from '@/components/ui/AppCalendarPage'
 import { alertDialog, confirmDialog } from '@/lib/dialogs'
 import { toast } from '@/lib/toast'
@@ -143,11 +144,10 @@ export default function ReleaseCalendar() {
   }, [selectedDate])
 
   const fetchReleases = useCallback(async () => {
-    const { data } = await supabase
-      .from('ticket')
-      .select('*, clienti(nome)')
-      .or('rilascio_in_collaudo.not.is.null,rilascio_in_produzione.not.is.null')
-
+    // Tutti i ticket: i rilasci arrivano anche dalle note con tag RILASCIO
+    // nella storia attività (A2), non solo dai campi del ticket.
+    const { data, error } = await supabase.from('ticket').select('*, clienti(nome)')
+    if (error) console.error('Errore caricamento rilasci:', error.message)
     setTickets(data || [])
   }, [supabase])
 
@@ -232,6 +232,18 @@ export default function ReleaseCalendar() {
 
         if (t.rilascio_in_produzione === target) {
           results.push({ ...t, type: 'PROD', dndId: `${t.id}:PROD` })
+        }
+        // Rilasci annotati nella storia con il tag RILASCIO (A2). Non si
+        // trascinano: la data è quella della nota.
+        for (const r of rilasciTicket(t)) {
+          if (r.fonte !== 'nota' || r.data !== target) continue
+          results.push({
+            ...t,
+            type: r.ambiente,
+            daNota: true,
+            notaTesto: r.testo,
+            dndId: `${t.id}:NOTA-${r.ambiente}-${r.indice}`,
+          })
         }
       })
 
@@ -346,6 +358,9 @@ export default function ReleaseCalendar() {
     const { destination, draggableId } = result
 
     if (!destination || destination.droppableId === result.source.droppableId) return
+
+    // I rilasci presi dalle note non si spostano dal calendario.
+    if (String(draggableId).includes(':NOTA-')) return
 
     const [ticketId, type] = draggableId.split(':')
     const newDateStr = destination.droppableId
@@ -560,7 +575,7 @@ export default function ReleaseCalendar() {
                         className="min-h-[130px] p-2 border-l border-gray-100 space-y-2 bg-white"
                       >
                         {dayRels.map((rel, rIdx) => (
-                          <Draggable key={rel.dndId} draggableId={rel.dndId} index={rIdx}>
+                          <Draggable key={rel.dndId} draggableId={rel.dndId} index={rIdx} isDragDisabled={!!rel.daNota}>
                             {p => (
                               <div
                                 ref={p.innerRef}
@@ -569,17 +584,20 @@ export default function ReleaseCalendar() {
                                 className={`p-2.5 rounded-2xl border shadow-sm ${
                                   rel.type === 'PROD'
                                     ? 'bg-rose-50 border-rose-200 text-rose-900'
+                                    : rel.type === 'SVIL'
+                                    ? 'bg-sky-50 border-sky-200 text-sky-900'
                                     : 'bg-violet-50 border-violet-200 text-violet-900'
                                 }`}
                               >
                                 <div className="flex items-center gap-1.5">
                                   <span
                                     className={`w-2 h-2 rounded-full ${
-                                      rel.type === 'PROD' ? 'bg-rose-500' : 'bg-violet-500'
+                                      rel.type === 'PROD' ? 'bg-rose-500' : rel.type === 'SVIL' ? 'bg-sky-500' : 'bg-violet-500'
                                     }`}
                                   />
-                                  <span className="text-[7px] font-black uppercase opacity-70 truncate">
-                                    {rel.type}
+                                  <span className="text-[11px] font-black uppercase opacity-70 truncate">
+                                    {rel.type === 'SVIL' ? 'SVILUPPO' : rel.type}
+                                    {rel.daNota ? ' · da nota' : ''}
                                   </span>
                                 </div>
 
@@ -587,7 +605,7 @@ export default function ReleaseCalendar() {
                                   #{rel.n_tag}
                                 </div>
 
-                                <div className="text-[8px] font-bold italic truncate opacity-80">
+                                <div className="text-[11px] font-bold italic truncate opacity-80">
                                   {rel.titolo}
                                 </div>
                               </div>
@@ -602,7 +620,7 @@ export default function ReleaseCalendar() {
                           >
                             <div className="flex items-center gap-1.5 mb-1">
                               <span className={`w-2 h-2 rounded-full ${event.calendarDot}`} />
-                              <span className="text-[7px] font-black uppercase opacity-70 truncate">
+                              <span className="text-[11px] font-black uppercase opacity-70 truncate">
                                 {event.calendarLabel}
                               </span>
                             </div>
@@ -677,12 +695,12 @@ export default function ReleaseCalendar() {
                               <span
                                 className={`w-2 h-2 rounded-full flex-shrink-0 ${event.calendarDot}`}
                               />
-                              <span className="text-[7px] font-black uppercase truncate opacity-70">
+                              <span className="text-[11px] font-black uppercase truncate opacity-70">
                                 {event.calendarLabel}
                               </span>
                             </div>
 
-                            <span className="text-[8px] font-black opacity-70 whitespace-nowrap">
+                            <span className="text-[11px] font-black opacity-70 whitespace-nowrap">
                               {event.startObj.toLocaleTimeString('it-IT', {
                                 hour: '2-digit',
                                 minute: '2-digit'
@@ -694,7 +712,7 @@ export default function ReleaseCalendar() {
                             {event.summary || 'Evento senza titolo'}
                           </div>
 
-                          <div className="text-[8px] font-bold opacity-70 mt-1">
+                          <div className="text-[11px] font-bold opacity-70 mt-1">
                             {event.startObj.toLocaleTimeString('it-IT', {
                               hour: '2-digit',
                               minute: '2-digit'
@@ -762,7 +780,7 @@ export default function ReleaseCalendar() {
 
                         <div className="space-y-2">
                           {dayRels.map((rel, rIdx) => (
-                            <Draggable key={rel.dndId} draggableId={rel.dndId} index={rIdx}>
+                            <Draggable key={rel.dndId} draggableId={rel.dndId} index={rIdx} isDragDisabled={!!rel.daNota}>
                               {p => (
                                 <div
                                   ref={p.innerRef}
@@ -771,16 +789,18 @@ export default function ReleaseCalendar() {
                                   className={`p-3 rounded-[1.2rem] border shadow-sm ${
                                     rel.type === 'PROD'
                                       ? 'bg-rose-50 border-rose-200 text-rose-900'
+                                      : rel.type === 'SVIL'
+                                      ? 'bg-sky-50 border-sky-200 text-sky-900'
                                       : 'bg-violet-50 border-violet-200 text-violet-900'
                                   }`}
                                 >
                                   <div className="flex items-center gap-1.5">
                                     <span
                                       className={`w-2 h-2 rounded-full ${
-                                        rel.type === 'PROD' ? 'bg-rose-500' : 'bg-violet-500'
+                                        rel.type === 'PROD' ? 'bg-rose-500' : rel.type === 'SVIL' ? 'bg-sky-500' : 'bg-violet-500'
                                       }`}
                                     />
-                                    <span className="text-[7px] font-black uppercase opacity-70 truncate">
+                                    <span className="text-[11px] font-black uppercase opacity-70 truncate">
                                       {rel.clienti?.nome}
                                     </span>
                                   </div>
@@ -804,7 +824,7 @@ export default function ReleaseCalendar() {
                             >
                               <div className="flex items-center gap-1.5 mb-1">
                                 <span className={`w-2 h-2 rounded-full ${event.calendarDot}`} />
-                                <span className="text-[7px] font-black uppercase opacity-70 truncate">
+                                <span className="text-[11px] font-black uppercase opacity-70 truncate">
                                   {event.calendarLabel}
                                 </span>
                               </div>
@@ -814,7 +834,7 @@ export default function ReleaseCalendar() {
                               </h5>
 
                               {event.start?.dateTime && (
-                                <span className="text-[8px] font-bold opacity-70">
+                                <span className="text-[11px] font-bold opacity-70">
                                   {new Date(event.start.dateTime).toLocaleTimeString('it-IT', {
                                     hour: '2-digit',
                                     minute: '2-digit'

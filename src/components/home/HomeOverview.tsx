@@ -11,6 +11,7 @@ import {
   type TicketLike,
 } from '@/lib/home-widgets'
 import { PRIORITA_NUMBER_MAP } from '@/components/parametri_ticket/attivita'
+import { rilasciDaTicket } from '@/lib/rilasci'
 
 /**
  * Riepilogo della home nello stile HRM Group. Usa solo i dati che la home
@@ -180,17 +181,27 @@ export default function HomeOverview({ tickets, userId }: Props) {
   )
 
   const kpi = useMemo(() => {
+    // Rilasci in produzione dai campi del ticket e dalle note con tag
+    // RILASCIO nella storia (A2): ultimi 30 giorni e settimana corrente.
     const { inizio, fine } = settimanaCorrente()
-    const rilasciProd = tickets.filter((t) => {
-      const d = t.rilascio_in_produzione ? new Date(t.rilascio_in_produzione) : null
-      return d && !Number.isNaN(d.getTime()) && d >= inizio && d < fine
-    })
+    const oggi = new Date()
+    oggi.setHours(0, 0, 0, 0)
+    const da30 = new Date(oggi)
+    da30.setDate(oggi.getDate() - 30)
+    const prod = rilasciDaTicket(tickets as never[]).filter((r) => r.ambiente === 'PROD')
+    const giorno = (iso: string) => {
+      const [a, m, g] = iso.split('-').map(Number)
+      return new Date(a, m - 1, g)
+    }
+    const ultimi30 = prod.filter((r) => giorno(r.data) >= da30 && giorno(r.data) <= oggi)
+    const settimana = prod.filter((r) => giorno(r.data) >= inizio && giorno(r.data) < fine)
 
     return {
       attivi: attivi.length,
       mieAttivita: attivi.filter((t) => isMio(t, userId) && !isIncident(t)).length,
       mieiIncident: attivi.filter((t) => isMio(t, userId) && isIncident(t)).length,
-      rilasciProd: rilasciProd.length,
+      rilasciProd: ultimi30.length,
+      rilasciSettimana: settimana.length,
     }
   }, [tickets, attivi, userId])
 
@@ -263,7 +274,9 @@ export default function HomeOverview({ tickets, userId }: Props) {
         <Link href="/calendario" className="ui-card ui-kpi is-hero">
           <span className="ui-label">Rilasci in produzione</span>
           <span className="num">{kpi.rilasciProd}</span>
-          <span className="ui-meta">Questa settimana</span>
+          <span className="ui-meta">
+            Ultimi 30 giorni · {kpi.rilasciSettimana} questa settimana
+          </span>
         </Link>
       </section>
 

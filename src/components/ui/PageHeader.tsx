@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { usePathname } from 'next/navigation'
 import { Search } from 'lucide-react'
 import { findNavGroup } from '@/lib/nav-config'
@@ -51,6 +51,17 @@ export default function PageHeader({
   const pathname = usePathname()
   const searchRef = useRef<HTMLInputElement>(null)
   const { config } = useMenuConfig()
+  // B1: la data si calcola nel browser dopo il caricamento. Calcolata durante
+  // il rendering restava quella del build (pagine prerenderizzate su Vercel).
+  const [oggi, setOggi] = useState<string | null>(null)
+  useEffect(() => {
+    const aggiorna = () => setOggi(etichettaOggi())
+    aggiorna()
+    // Se la pagina resta aperta oltre la mezzanotte, la data si aggiorna.
+    const t = window.setInterval(aggiorna, 60_000)
+    return () => window.clearInterval(t)
+  }, [])
+
   const gruppo =
     eyebrow ?? findNavGroup(pathname, config ? gruppiDaConfig(config) : undefined)
 
@@ -73,9 +84,10 @@ export default function PageHeader({
   return (
     <header className="ui-page-head">
       <div className="left">
-        <p className="ui-eyebrow" suppressHydrationWarning>
-          {gruppo ? `${gruppo} · ` : ''}
-          {etichettaOggi()}
+        <p className="ui-eyebrow">
+          {gruppo ?? ''}
+          {gruppo && oggi ? ' · ' : ''}
+          {oggi ?? ''}
         </p>
         <h1 className="ui-title">
           {title}

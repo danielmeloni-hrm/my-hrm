@@ -454,7 +454,7 @@ export default function ChangesDashboard() {
                                 type="button"
                                 key={app}
                                 onClick={() => toggleApplicativo(chg, app)}
-                                className="rounded bg-slate-800 px-1.5 py-0.5 text-[7px] font-black uppercase text-[var(--paper-100)] transition-colors hover:bg-red-500"
+                                className="rounded bg-slate-800 px-1.5 py-0.5 text-[11px] font-black uppercase text-[var(--paper-100)] transition-colors hover:bg-red-500"
                               >
                                 {app}
                               </button>
@@ -462,7 +462,7 @@ export default function ChangesDashboard() {
                             <select
                               value=""
                               onChange={(e) => toggleApplicativo(chg, e.target.value)}
-                              className="h-4 w-4 cursor-pointer rounded-full bg-slate-200 text-center text-[8px] font-bold outline-none hover:bg-slate-300"
+                              className="h-4 w-4 cursor-pointer rounded-full bg-slate-200 text-center text-[11px] font-bold outline-none hover:bg-slate-300"
                             >
                               <option value="">+</option>
                               {APPLICATIVI_OPTIONS.map((opt) => (

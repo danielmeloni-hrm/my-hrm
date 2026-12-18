@@ -8,6 +8,13 @@ import MailThread from '@/components/ticket/MailThread'
 import TicketEmailSummary from '@/components/ticket/TicketEmailSummary'
 import TicketEmailNotesSync from '@/components/ticket/TicketEmailNotesSync'
 import { isNotaDaEmail, senzaMarcatoreEmail } from '@/lib/storia-ticket'
+import {
+  AMBIENTI_RILASCIO,
+  FLAG_STORIA_RE,
+  conTagRilascio,
+  flagRilascio,
+  type AmbienteRilascio,
+} from '@/lib/rilasci'
 import NotaEmailView, { IconeNotaEmail } from '@/components/ticket/NotaEmailView'
 import ReleasePipeline from '@/components/ticket/ReleasePipeline'
 import TicketTasks, {
@@ -38,6 +45,7 @@ import {
   FileText,
   Mail,
   Link2,
+  Rocket,
 } from 'lucide-react'
 import {
   APPLICATIVI_LIST,
@@ -458,6 +466,8 @@ useEffect(() => {
 const [isCall, setIsCall] = useState(false)
 const [isVrbl, setIsVrbl] = useState(false)
 const [isPing, setIsPing] = useState(false)
+// A2: tag RILASCIO con ambiente; la nota diventa un evento del Calendario rilasci.
+const [rilascio, setRilascio] = useState<AmbienteRilascio | ''>('')
   const toggleApplicativo = (app: string) => {
     const current = Array.isArray(ticketData?.applicativo) ? ticketData.applicativo : []
     const updated = current.includes(app)
@@ -474,6 +484,7 @@ const [isPing, setIsPing] = useState(false)
       isCall ? 'CALL' : null,
       isVrbl ? 'VRBL' : null,
       isPing ? 'PING' : null,
+      flagRilascio(rilascio),
     ]
       .filter(Boolean)
       .join('|')
@@ -495,6 +506,7 @@ const newEntry = `[${logDate}]${flags ? `[${flags}]` : ''} ${newLogNote.trim()}`
     setIsCall(false)
     setIsVrbl(false)
     setIsPing(false)
+    setRilascio('')
   }
   
 
@@ -927,7 +939,7 @@ const newEntry = `[${logDate}]${flags ? `[${flags}]` : ''} ${newLogNote.trim()}`
               key={card.label}
               className="rounded-lg border border-[var(--border)] bg-white px-3 py-2 shadow-sm"
             >
-              <div className="text-[8px] font-black uppercase tracking-[0.14em] text-[#7a93b2] mb-1">
+              <div className="text-[11px] font-black uppercase tracking-[0.14em] text-[#7a93b2] mb-1">
                 {card.label}
               </div>
 
@@ -974,15 +986,21 @@ const newEntry = `[${logDate}]${flags ? `[${flags}]` : ''} ${newLogNote.trim()}`
                                const flagsMatch = daEmail ? null : note.match(/\[(.*?)\]/g)
 
                                 const flagsText = flagsMatch?.find((item) =>
-                                  item.includes('CALL') || item.includes('VRBL') || item.includes('PING')
+                                  item.includes('CALL') || item.includes('VRBL') || item.includes('PING') || item.includes('RIL-')
                                 ) || ''
+                                const ambienteRil = daEmail ? null : (() => {
+                                  if (flagsText.includes('RIL-PROD')) return 'PROD' as const
+                                  if (flagsText.includes('RIL-COLL')) return 'COLLAUDO' as const
+                                  if (flagsText.includes('RIL-SVIL')) return 'SVIL' as const
+                                  return null
+                                })()
 
                                 const hasCall = flagsText.includes('CALL')
                                 const hasVrbl = flagsText.includes('VRBL')
                                 const hasPing = flagsText.includes('PING')
 
                                 const cleanNote = senzaMarcatoreEmail(
-                                  note.replace(/\[(CALL|VRBL|PING)(\|(CALL|VRBL|PING))*\]/g, '')
+                                  note.replace(new RegExp(FLAG_STORIA_RE.source, 'g'), '')
                                 ).trim()
                                 const dateText = cleanNote.split(' ')[0]
                                 const bodyText = cleanNote.replace(dateText, '').trim()
@@ -1011,6 +1029,17 @@ const newEntry = `[${logDate}]${flags ? `[${flags}]` : ''} ${newLogNote.trim()}`
                                         {hasCall && <Phone size={14} />}
                                         {hasVrbl && <FileText size={14} className="text-red-500" />}
                                         {hasPing && <Mail size={14} className="text-emerald-500" />}
+                                        {ambienteRil && (
+                                          <span
+                                            className="inline-flex items-center gap-0.5 text-[var(--ui-link)]"
+                                            title={`Rilascio in ${AMBIENTI_RILASCIO.find((a) => a.id === ambienteRil)?.nome}: compare nel Calendario rilasci`}
+                                          >
+                                            <Rocket size={14} aria-hidden />
+                                            <span className="font-mono text-[11px] uppercase">
+                                              {AMBIENTI_RILASCIO.find((a) => a.id === ambienteRil)?.breve}
+                                            </span>
+                                          </span>
+                                        )}
                                         {daEmail && <IconeNotaEmail />}
                                       </div>
                                     </div>
@@ -1019,6 +1048,29 @@ const newEntry = `[${logDate}]${flags ? `[${flags}]` : ''} ${newLogNote.trim()}`
                                     <div className="flex-1 text-sm text-gray-700 whitespace-pre-wrap">
                                       {daEmail ? <NotaEmailView testo={bodyText} /> : renderTestoConTask(bodyText)}
                                     </div>
+
+                                    {!daEmail && rawLog && (
+                                      <select
+                                        aria-label={`Tag rilascio della nota del ${dateText}`}
+                                        title="Segna la nota come rilascio: compare nel Calendario rilasci"
+                                        value={ambienteRil ?? ''}
+                                        onChange={(e) => {
+                                          const valore = (e.target.value || null) as AmbienteRilascio | null
+                                          const aggiornata = ((ticketData.storia_ticket || []) as string[]).map(
+                                            (voce) => (voce === rawLog ? conTagRilascio(voce, valore) : voce)
+                                          )
+                                          handleUpdate('storia_ticket', aggiornata)
+                                        }}
+                                        className="h-7 shrink-0 rounded-full border border-[var(--ui-field-border)] bg-transparent px-2 text-[11px] text-[var(--ui-fg-2)]"
+                                      >
+                                        <option value="">Non è un rilascio</option>
+                                        {AMBIENTI_RILASCIO.map((a) => (
+                                          <option key={a.id} value={a.id}>
+                                            Rilascio {a.breve}
+                                          </option>
+                                        ))}
+                                      </select>
+                                    )}
 
                                     <button
                                       type="button"
@@ -1097,6 +1149,26 @@ const newEntry = `[${logDate}]${flags ? `[${flags}]` : ''} ${newLogNote.trim()}`
     >
       PING
     </button>
+
+    <label className="sr-only" htmlFor="nota-rilascio">Rilascio</label>
+    <select
+      id="nota-rilascio"
+      value={rilascio}
+      onChange={(e) => setRilascio(e.target.value as AmbienteRilascio | '')}
+      className={`h-[26px] rounded-full border px-2 text-[11px] font-black uppercase tracking-widest ${
+        rilascio
+          ? 'bg-[var(--cobalt-500)] text-[var(--paper-100)] border-[var(--ui-link)]'
+          : 'bg-white text-gray-400 border-gray-200'
+      }`}
+      title="La nota con questo tag compare nel Calendario rilasci"
+    >
+      <option value="">Rilascio</option>
+      {AMBIENTI_RILASCIO.map((a) => (
+        <option key={a.id} value={a.id}>
+          Rilascio {a.breve}
+        </option>
+      ))}
+    </select>
   </div>
 
 

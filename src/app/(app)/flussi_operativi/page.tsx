@@ -1680,7 +1680,7 @@ function FlussiBuilder({
                   }
                 >
                   {/* Inizio */}
-                  <span className="shrink-0 rounded-full bg-slate-900 px-3 py-1 text-[8px] font-black uppercase tracking-widest text-[var(--paper-100)] shadow-sm">
+                  <span className="shrink-0 rounded-full bg-slate-900 px-3 py-1 text-[11px] font-black uppercase tracking-widest text-[var(--paper-100)] shadow-sm">
                     Inizio
                   </span>
 
@@ -1705,7 +1705,7 @@ function FlussiBuilder({
                   <FlowConnector horizontal={orientation === "h"} />
 
                   {/* Fine */}
-                  <span className="shrink-0 rounded-full border border-slate-200 bg-white px-3 py-1 text-[8px] font-black uppercase tracking-widest text-slate-400 shadow-sm">
+                  <span className="shrink-0 rounded-full border border-slate-200 bg-white px-3 py-1 text-[11px] font-black uppercase tracking-widest text-slate-400 shadow-sm">
                     Fine
                   </span>
                 </div>

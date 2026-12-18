@@ -1115,7 +1115,7 @@ export default function StoricoTicketPage() {
                                   }
                                 }}
                               />
-                              <span className="absolute -right-3 top-1/2 -translate-y-1/2 text-[8px] text-slate-400 font-bold">
+                              <span className="absolute -right-3 top-1/2 -translate-y-1/2 text-[11px] text-slate-400 font-bold">
                                 %
                               </span>
                             </div>

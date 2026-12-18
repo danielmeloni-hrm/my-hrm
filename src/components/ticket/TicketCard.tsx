@@ -287,7 +287,7 @@ export default function TicketCard({
               }`}
             />
             {(ticket.percentuale_avanzamento || 0) > 0 && (
-              <span className="absolute right-1 top-1/2 -translate-y-1/2 text-[7px] font-black text-[var(--paper-100)]/70 pointer-events-none">%</span>
+              <span className="absolute right-1 top-1/2 -translate-y-1/2 text-[11px] font-black text-[var(--paper-100)]/70 pointer-events-none">%</span>
             )}
           </div>
         </div>
