@@ -169,6 +169,14 @@ export default function CreateAttivitaOrChangePage() {
 
   const [createdTicketId, setCreatedTicketId] = useState<string | null>(null);
 
+  // Valori arrivati dal Task Manager (note) che il modulo non mostra:
+  // si salvano nel ticket solo per le attività.
+  const [extraDaNota, setExtraDaNota] = useState<{
+    percentuale_avanzamento?: number | null;
+    rilascio_in_collaudo?: string;
+    rilascio_in_produzione?: string;
+  }>({});
+
   const isTaskMode = mode === "attività" || mode === "incident";
 
   const [profiles, setProfiles] = useState<Profile[]>([]);
@@ -294,6 +302,28 @@ export default function CreateAttivitaOrChangePage() {
         const queryNTag = searchParams.get("n_tag");
         const queryStato = searchParams.get("stato");
         const queryNote = searchParams.get("note");
+        const queryInLavorazioneOra = searchParams.get("in_lavorazione_ora");
+        const queryPerc = searchParams.get("percentuale_avanzamento");
+        const queryColl = searchParams.get("rilascio_in_collaudo");
+        const queryProd = searchParams.get("rilascio_in_produzione");
+        const dataIso = /^\d{4}-\d{2}-\d{2}$/;
+
+        const extra: {
+          percentuale_avanzamento?: number | null;
+          rilascio_in_collaudo?: string;
+          rilascio_in_produzione?: string;
+        } = {};
+        if (queryPerc !== null) {
+          const num = Number(queryPerc);
+          if (queryPerc.trim().toLowerCase() === "null") {
+            extra.percentuale_avanzamento = null;
+          } else if (Number.isFinite(num) && num >= 0 && num <= 100) {
+            extra.percentuale_avanzamento = Math.round(num);
+          }
+        }
+        if (queryColl && dataIso.test(queryColl)) extra.rilascio_in_collaudo = queryColl;
+        if (queryProd && dataIso.test(queryProd)) extra.rilascio_in_produzione = queryProd;
+        setExtraDaNota(extra);
 
         const {
           data: { user },
@@ -332,7 +362,17 @@ export default function CreateAttivitaOrChangePage() {
           assignee: queryAssignee || user?.id || prev.assignee,
           cliente_id: matchedCliente?.id || prev.cliente_id,
           n_tag: queryNTag?.trim() || prev.n_tag,
-          stato: (queryStato as StatoTicket) || prev.stato,
+          stato:
+            queryStato &&
+            (STATO_TICKET_LIST as readonly string[]).includes(queryStato)
+              ? (queryStato as StatoTicket)
+              : prev.stato,
+          in_lavorazione_ora:
+            queryInLavorazioneOra === "1"
+              ? true
+              : queryInLavorazioneOra === "0"
+                ? false
+                : prev.in_lavorazione_ora,
           descrizione: queryNote?.trim() || prev.descrizione,
         }));
       } catch (err: any) {
@@ -423,7 +463,7 @@ export default function CreateAttivitaOrChangePage() {
                 inc_figlio: aForm.inc_figlio.trim() || null,
                 inc_figlio_link: aForm.inc_figlio_link.trim() || null,
               }
-            : {}),
+            : extraDaNota),
         };
 
         // Gli incident hanno una tabella propria con la stessa struttura.
@@ -438,6 +478,7 @@ export default function CreateAttivitaOrChangePage() {
         if (err) throw err;
 
         setCreatedTicketId(data.id);
+        setExtraDaNota({});
       } else {
         const payload = {
           ...cForm,

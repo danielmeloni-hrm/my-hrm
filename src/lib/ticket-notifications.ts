@@ -175,25 +175,44 @@ function getBroadcastChannel(supabase: SupabaseClient): ChannelEntry {
       }
     );
 
+    // Le cadute della connessione (rete, PC in sospensione, ricarica in
+    // sviluppo: "socket closed: 1006") sono normali e Supabase si
+    // riconnette da solo: si segnalano come avviso, una volta per caduta,
+    // senza console.error (che in sviluppo apre il riquadro di errore).
+    let interrotto = false;
+
     const ready = new Promise<void>((resolve) => {
       channel.subscribe((status: string, err?: Error) => {
         if (status === "SUBSCRIBED") {
-          console.debug("[ticket-notifications] canale pronto");
+          console.debug(
+            interrotto
+              ? "[ticket-notifications] canale ripristinato"
+              : "[ticket-notifications] canale pronto"
+          );
+          interrotto = false;
           resolve();
           return;
         }
 
-        if (
-          status === "CHANNEL_ERROR" ||
-          status === "TIMED_OUT" ||
-          status === "CLOSED"
-        ) {
-          console.error(
-            "[ticket-notifications] canale non disponibile:",
-            status,
-            err?.message ?? ""
-          );
+        if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+          if (!interrotto) {
+            console.warn(
+              "[ticket-notifications] connessione in tempo reale interrotta, nuovo tentativo in corso:",
+              status,
+              err?.message ?? ""
+            );
+          }
+          interrotto = true;
           resolve(); // non bloccare mai i salvataggi
+          return;
+        }
+
+        if (status === "CLOSED") {
+          // Canale chiuso del tutto: alla prossima richiesta se ne crea uno nuovo.
+          if (channelCache.get(supabase)?.channel === channel) {
+            channelCache.delete(supabase);
+          }
+          resolve();
         }
       });
     });

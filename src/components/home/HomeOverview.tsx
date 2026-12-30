@@ -20,10 +20,12 @@ import { rilasciDaTicket } from '@/lib/rilasci'
 
 type Props = {
   tickets: TicketLike[]
+  /** Ticket mostrati: solo i propri (default) o di tutto il team. */
+  ambito?: Ambito
   userId: string | null
 }
 
-type Ambito = 'miei' | 'tutti'
+export type Ambito = 'miei' | 'tutti'
 
 const GIORNI3 = ['DOM', 'LUN', 'MAR', 'MER', 'GIO', 'VEN', 'SAB']
 const MAX_PRIORITA = 10
@@ -166,8 +168,7 @@ function TodoCard({ userId }: { userId: string | null }) {
 
 /* ---------------- Riepilogo ---------------- */
 
-export default function HomeOverview({ tickets, userId }: Props) {
-  const [ambito, setAmbito] = useState<Ambito>('miei')
+export default function HomeOverview({ tickets, userId, ambito = 'miei' }: Props) {
   const [cliente, setCliente] = useState('')
 
   const attivi = useMemo(() => tickets.filter(isAttivo), [tickets])
@@ -208,9 +209,8 @@ export default function HomeOverview({ tickets, userId }: Props) {
   const filtrati = useMemo(
     () =>
       attivi
-        .filter((t) => ambito === 'tutti' || isMio(t, userId))
         .filter((t) => !cliente || nomeCliente(t) === cliente),
-    [attivi, ambito, cliente, userId]
+    [attivi, cliente]
   )
 
   const priorita = useMemo(
@@ -257,9 +257,13 @@ export default function HomeOverview({ tickets, userId }: Props) {
     <div className="flex flex-col gap-8">
       <section className="ui-kpis" aria-label="Riepilogo">
         <Link href="/tutti-i-ticket" className="ui-card ui-kpi">
-          <span className="ui-label">Ticket attivi</span>
+          <span className="ui-label">
+            {ambito === 'miei' ? 'I miei ticket attivi' : 'Ticket attivi'}
+          </span>
           <span className="num">{kpi.attivi}</span>
-          <span className="ui-meta">Tutti i clienti</span>
+          <span className="ui-meta">
+            {ambito === 'miei' ? 'Assegnati a te, tutti i clienti' : 'Tutto il team, tutti i clienti'}
+          </span>
         </Link>
         <Link href="/i-miei-ticket" className="ui-card ui-kpi">
           <span className="ui-label">Le mie attività</span>
@@ -275,20 +279,12 @@ export default function HomeOverview({ tickets, userId }: Props) {
           <span className="ui-label">Rilasci in produzione</span>
           <span className="num">{kpi.rilasciProd}</span>
           <span className="ui-meta">
-            Ultimi 30 giorni · {kpi.rilasciSettimana} questa settimana
+            {ambito === 'miei' ? 'Tuoi, ultimi' : 'Ultimi'} 30 giorni · {kpi.rilasciSettimana} questa settimana
           </span>
         </Link>
       </section>
 
       <div className="ui-toolbar" role="toolbar" aria-label="Filtri della home">
-        <div className="ui-seg" role="group" aria-label="Ambito">
-          <button type="button" aria-pressed={ambito === 'miei'} onClick={() => setAmbito('miei')}>
-            I miei ticket
-          </button>
-          <button type="button" aria-pressed={ambito === 'tutti'} onClick={() => setAmbito('tutti')}>
-            Tutti
-          </button>
-        </div>
         <label className="ui-pill-field">
           <span>Cliente</span>
           <select value={cliente} onChange={(e) => setCliente(e.target.value)}>

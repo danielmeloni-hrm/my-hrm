@@ -4,25 +4,22 @@ import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import {
   Mail,
-  Search,
   User,
   Briefcase,
-  Calendar,
   ChevronDown,
   ChevronUp,
   StickyNote,
   Tag,
-  ExternalLink,
   Inbox,
   Trash2,
   MessageSquare,
   ArrowDownLeft,
   ArrowUpRight,
+  X,
 } from 'lucide-react'
 import { createClient } from '@/lib/supabase'
 import AppPage from '@/components/ui/AppPage'
-import AppCard from '@/components/ui/AppCard'
-import AppButton from '@/components/ui/AppButton'
+import TopicRiepilogo from '@/components/topic/TopicRiepilogo'
 import {
   formatDate,
   formatDateTime,
@@ -31,8 +28,7 @@ import {
   type MailThreadRow,
   type ThreadGroup,
 } from '@/lib/mail-thread-utils'
-import { alertDialog, confirmDialog } from '@/lib/dialogs'
-import { toast } from '@/lib/toast'
+import { confirmDialog } from '@/lib/dialogs'
 
 const supabase = createClient()
 
@@ -308,6 +304,12 @@ export default function MailThreadsPage() {
     ).length
   }, [threadGroups, olderThanDateFilter])
 
+  /** Righe dei thread visibili: il riepilogo AI le rilegge lato server. */
+  const riepilogoRowIds = useMemo(
+    () => filteredGroups.flatMap((group) => group.rows.map((row) => String(row.id))),
+    [filteredGroups]
+  )
+
   const toggleGroup = (key: string) => {
     setOpenGroupKeys((prev) =>
       prev.includes(key)
@@ -432,442 +434,317 @@ export default function MailThreadsPage() {
   return (
     <AppPage
       title="Thread email"
-      subtitle="Email raggruppate per thread. Un thread resta unico anche se è collegato a più ticket o se l’oggetto cambia con R:, I:, RE: o FW:."
+      subtitle="Email raggruppate per thread, anche se collegate a più ticket o con l’oggetto cambiato da R:, I:, RE: o FW:."
       icon={<Mail size={20} />}
       maxWidth="full"
-      actions={
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <AppCard className="bg-slate-50 px-4 py-3">
-            <div className="text-[11px] font-black uppercase tracking-widest text-slate-400">
-              Thread
-            </div>
-            <div className="mt-1 text-2xl font-black text-slate-900">
-              {filteredGroups.length}
-            </div>
-          </AppCard>
-
-          <AppCard className="bg-slate-50 px-4 py-3">
-            <div className="text-[11px] font-black uppercase tracking-widest text-slate-400">
-              Email
-            </div>
-            <div className="mt-1 text-2xl font-black text-blue-600">
-              {totalEmails}
-            </div>
-          </AppCard>
-
-          <AppCard className="bg-slate-50 px-4 py-3">
-            <div className="text-[11px] font-black uppercase tracking-widest text-slate-400">
-              Note
-            </div>
-            <div className="mt-1 text-2xl font-black text-yellow-600">
-              {totalNotes}
-            </div>
-          </AppCard>
-
-          <AppCard className="bg-slate-50 px-4 py-3">
-            <div className="text-[11px] font-black uppercase tracking-widest text-slate-400">
-              Più vecchi
-            </div>
-            <div className="mt-1 text-2xl font-black text-purple-600">
-              {olderThanDateFilter ? olderThanCount : '-'}
-            </div>
-          </AppCard>
-        </div>
-      }
     >
-      <AppCard>
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-4">
-          <div className="relative">
-            <Search
-              size={16}
-              className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-300"
-            />
+      <div className="flex flex-col gap-4">
+        <div className="ui-te-stats" aria-label="Conteggi">
+          <span>
+            <b>{filteredGroups.length}</b> thread
+          </span>
+          <span>
+            <b>{totalEmails}</b> email
+          </span>
+          <span>
+            <b>{totalNotes}</b> note
+          </span>
+          {olderThanDateFilter && (
+            <span>
+              <b>{olderThanCount}</b> senza risposta dal {formatDate(`${olderThanDateFilter}T12:00:00`)}
+            </span>
+          )}
+        </div>
 
+        <div className="ui-toolbar" role="toolbar" aria-label="Filtri">
+          <label className="ui-pill-field ui-te-search">
+            <span>Topic</span>
             <input
+              type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Cerca testo, thread, note, n_tag..."
-              className="h-12 w-full rounded-2xl border border-transparent bg-slate-50 pl-11 pr-4 text-xs font-bold text-slate-600 outline-none transition-all placeholder:text-slate-300 focus:border-blue-100 focus:bg-white focus:ring-4 focus:ring-blue-50"
+              placeholder="Tema, testo, thread, note, n_tag…"
             />
-          </div>
+          </label>
 
-          <div className="relative">
-            <Briefcase
-              size={16}
-              className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-300"
-            />
-
-            <select
-              value={clienteFilter}
-              onChange={(e) => setClienteFilter(e.target.value)}
-              className="h-12 w-full appearance-none rounded-2xl border border-transparent bg-slate-50 pl-11 pr-4 text-xs font-bold text-slate-600 outline-none transition-all focus:border-blue-100 focus:bg-white focus:ring-4 focus:ring-blue-50"
-            >
-              <option value="tutti">Tutti i clienti</option>
+          <label className="ui-pill-field">
+            <span>Cliente</span>
+            <select value={clienteFilter} onChange={(e) => setClienteFilter(e.target.value)}>
+              <option value="tutti">Tutti</option>
               {clienti.map((cliente) => (
                 <option key={cliente} value={cliente}>
                   {cliente}
                 </option>
               ))}
             </select>
-          </div>
+          </label>
 
-          <div className="relative">
-            <User
-              size={16}
-              className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-300"
-            />
-
-            <select
-              value={assegnatoFilter}
-              onChange={(e) => setAssegnatoFilter(e.target.value)}
-              className="h-12 w-full appearance-none rounded-2xl border border-transparent bg-slate-50 pl-11 pr-4 text-xs font-bold text-slate-600 outline-none transition-all focus:border-blue-100 focus:bg-white focus:ring-4 focus:ring-blue-50"
-            >
-              <option value="tutti">Tutti gli assegnati</option>
-
-              {currentUserId && (
-                <option value={currentUserId}>I miei ticket</option>
-              )}
-
+          <label className="ui-pill-field">
+            <span>Assegnato</span>
+            <select value={assegnatoFilter} onChange={(e) => setAssegnatoFilter(e.target.value)}>
+              <option value="tutti">Tutti</option>
+              {currentUserId && <option value={currentUserId}>I miei ticket</option>}
               {assegnati.map(([id, nome]) => (
                 <option key={id} value={id}>
                   {nome}
                 </option>
               ))}
             </select>
-          </div>
+          </label>
 
-          <div className="relative">
-            <Calendar
-              size={16}
-              className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-300"
-            />
-
+          <label
+            className="ui-pill-field"
+            title="Mostra solo i thread con l'ultima mail più vecchia della data scelta"
+          >
+            <span>Ultima mail prima del</span>
             <input
               type="date"
               value={olderThanDateFilter}
               onChange={(e) => setOlderThanDateFilter(e.target.value)}
-              className="h-12 w-full rounded-2xl border border-transparent bg-slate-50 pl-11 pr-4 text-xs font-bold text-slate-600 outline-none transition-all focus:border-blue-100 focus:bg-white focus:ring-4 focus:ring-blue-50"
-              title="Mostra solo thread con ultima mail più vecchia della data selezionata"
             />
-          </div>
+          </label>
+
+          {(search || clienteFilter !== 'tutti' || assegnatoFilter !== 'tutti' || olderThanDateFilter) && (
+            <button
+              type="button"
+              className="ui-btn ui-btn-sm ui-btn-ghost"
+              onClick={() => {
+                setSearch('')
+                setClienteFilter('tutti')
+                setAssegnatoFilter('tutti')
+                setOlderThanDateFilter('')
+              }}
+            >
+              <X size={14} aria-hidden="true" />
+              Azzera filtri
+            </button>
+          )}
         </div>
-      </AppCard>
 
-      {errore && (
-        <AppCard className="border border-red-100 bg-red-50 p-4 text-xs font-bold text-red-600">
-          {errore}
-        </AppCard>
-      )}
+        <TopicRiepilogo
+          rowIds={riepilogoRowIds}
+          topic={search.trim()}
+          cliente={clienteFilter === 'tutti' ? null : clienteFilter}
+          threadCount={filteredGroups.length}
+          emailCount={totalEmails}
+        />
 
-      <div className="space-y-4">
+        {errore && (
+          <div className="ui-banner" role="alert">
+            {errore}
+          </div>
+        )}
+
         {loading ? (
-          <AppCard className="p-10 text-center text-xs font-black uppercase tracking-widest text-slate-400">
-            Caricamento thread...
-          </AppCard>
+          <div className="ui-empty" role="status">
+            Caricamento thread…
+          </div>
         ) : filteredGroups.length > 0 ? (
-          filteredGroups.map((group) => {
-            const isGroupOpen = openGroupKeys.includes(group.key)
-            const ultimaEmail = group.emails[group.emails.length - 1]
-            const direzioneUltima =
-              ultimaEmail?.direction === 'outbound' ? 'outbound' : 'inbound'
+          <ul className="ui-te-list">
+            {filteredGroups.map((group) => {
+              const isGroupOpen = openGroupKeys.includes(group.key)
+              const ultimaEmail = group.emails[group.emails.length - 1]
+              const direzioneUltima = ultimaEmail?.direction === 'outbound' ? 'outbound' : 'inbound'
+              const clientiGruppo = Array.from(
+                new Set(group.tickets.map((ticket) => ticket.cliente).filter(Boolean) as string[])
+              )
+              const assegnatiGruppo = Array.from(
+                new Set(group.tickets.map((ticket) => ticket.assegnato).filter(Boolean) as string[])
+              )
 
-            return (
-              <AppCard
-                key={group.key}
-                padded={false}
-                className="overflow-hidden transition-all hover:-translate-y-0.5 hover:shadow-md"
-              >
-                <div
-                  role="button"
-                  tabIndex={0}
-                  onClick={() => toggleGroup(group.key)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault()
-                      toggleGroup(group.key)
-                    }
-                  }}
-                  className="w-full cursor-pointer p-5 text-left transition-all hover:bg-slate-50/70"
-                >
-                  <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-                    <div className="min-w-0 flex-1">
-                      <div className="mb-3 flex flex-wrap items-center gap-2">
-                        {group.nTags.length > 0 ? (
-                          group.nTags.map((tag) => {
-                            const ticket = group.tickets.find(
-                              (item) => item.n_tag === tag
-                            )
-
-                            return ticket?.id ? (
-                              <Link
-                                key={tag}
-                                href={`/ticket/${ticket.id}`}
-                                onClick={(e) => e.stopPropagation()}
-                                className="inline-flex items-center gap-1 rounded-full border border-blue-100 bg-blue-50 px-2.5 py-1 text-[11px] font-black uppercase tracking-wider text-blue-600 transition-all hover:bg-blue-100"
-                              >
-                                Ticket #{tag}
-                                <ExternalLink size={10} />
-                              </Link>
-                            ) : (
-                              <span
-                                key={tag}
-                                className="inline-flex items-center gap-1 rounded-full border border-slate-100 bg-slate-50 px-2.5 py-1 text-[11px] font-black uppercase tracking-wider text-slate-400"
-                                title="Nessun ticket con questo n_tag"
-                              >
-                                Ticket #{tag}
-                              </span>
-                            )
-                          })
-                        ) : (
-                          <span className="inline-flex items-center gap-1 rounded-full border border-slate-100 bg-slate-50 px-2.5 py-1 text-[11px] font-black uppercase tracking-wider text-slate-400">
-                            Nessun ticket collegato
-                          </span>
-                        )}
-
-                        {Array.from(
-                          new Set(
-                            group.tickets
-                              .map((ticket) => ticket.cliente)
-                              .filter(Boolean) as string[]
-                          )
-                        ).map((cliente) => (
-                          <span
-                            key={cliente}
-                            className="inline-flex items-center gap-1 rounded-full border border-emerald-100 bg-emerald-50 px-2.5 py-1 text-[11px] font-black uppercase tracking-wider text-emerald-600"
-                          >
-                            <Briefcase size={11} />
-                            {cliente}
-                          </span>
-                        ))}
-
-                        <span className="inline-flex items-center gap-1 rounded-full border border-blue-100 bg-blue-50 px-2.5 py-1 text-[11px] font-black uppercase tracking-wider text-blue-600">
-                          <MessageSquare size={11} />
-                          {group.emails.length} email
-                        </span>
-
-                        {group.notes.length > 0 && (
-                          <span className="inline-flex items-center gap-1 rounded-full border border-yellow-100 bg-yellow-50 px-2.5 py-1 text-[11px] font-black uppercase tracking-wider text-yellow-600">
-                            <StickyNote size={11} />
-                            {group.notes.length} note
-                          </span>
-                        )}
-
-                        <AppButton
-                          type="button"
-                          variant="danger"
-                          onClick={(e) => {
-                            e.stopPropagation()
-                            deleteGroup(group)
-                          }}
-                          className="ml-auto flex h-8 w-8 items-center justify-center rounded-full p-0 shadow-sm"
-                          title="Elimina il thread completo da Supabase"
-                        >
-                          <Trash2 size={14} color="white" />
-                        </AppButton>
-                      </div>
-
-                      <h2 className="text-lg font-black leading-snug text-slate-950">
-                        {group.nome}
-                      </h2>
-
-                      <div className="mt-4 flex flex-wrap gap-2">
-                        {Array.from(
-                          new Set(
-                            group.tickets
-                              .map((ticket) => ticket.assegnato)
-                              .filter(Boolean) as string[]
-                          )
-                        ).map((assegnato) => (
-                          <span
-                            key={assegnato}
-                            className="rounded-full border border-slate-100 bg-slate-50 px-2.5 py-1 text-[11px] font-black text-slate-500"
-                          >
-                            Assegnato: {assegnato}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-
-                    <div className="flex shrink-0 items-center justify-between gap-3 lg:justify-end">
-                      <div
-                        className={`inline-flex items-center gap-2 rounded-full px-3 py-2 text-[11px] font-black uppercase tracking-wider ${
-                          group.ultimaMail
-                            ? 'bg-slate-50 text-slate-500'
-                            : 'bg-slate-50 text-slate-300'
-                        }`}
-                      >
+              return (
+                <li key={group.key} className="ui-card ui-te-thread" data-open={isGroupOpen || undefined}>
+                  <div className="ui-te-head">
+                    <button
+                      type="button"
+                      className="ui-te-toggle"
+                      onClick={() => toggleGroup(group.key)}
+                      aria-expanded={isGroupOpen}
+                    >
+                      <span className="ui-te-title">{group.nome}</span>
+                      <span className="ui-te-sub">
                         {group.ultimaMail ? (
                           <>
                             {direzioneUltima === 'outbound' ? (
-                              <ArrowUpRight size={13} />
+                              <ArrowUpRight size={13} aria-hidden="true" />
                             ) : (
-                              <ArrowDownLeft size={13} />
+                              <ArrowDownLeft size={13} aria-hidden="true" />
                             )}
-                            Ultima mail{' '}
-                            {direzioneUltima === 'outbound'
-                              ? 'inviata'
-                              : 'ricevuta'}
-                            : {formatDate(group.ultimaMail)}
+                            Ultima {direzioneUltima === 'outbound' ? 'inviata' : 'ricevuta'} il{' '}
+                            {formatDate(group.ultimaMail)}
                           </>
                         ) : (
+                          'Nessuna mail importata'
+                        )}
+                        <span aria-hidden="true">·</span>
+                        <MessageSquare size={12} aria-hidden="true" />
+                        {group.emails.length} email
+                        {group.notes.length > 0 && (
                           <>
-                            <Calendar size={13} />
-                            Nessuna mail importata
+                            <span aria-hidden="true">·</span>
+                            <StickyNote size={12} aria-hidden="true" />
+                            {group.notes.length} note
                           </>
                         )}
-                      </div>
-
-                      <div className="rounded-full bg-slate-100 p-2 text-slate-400">
-                        {isGroupOpen ? (
-                          <ChevronUp size={16} />
-                        ) : (
-                          <ChevronDown size={16} />
+                        {assegnatiGruppo.length > 0 && (
+                          <>
+                            <span aria-hidden="true">·</span>
+                            <User size={12} aria-hidden="true" />
+                            {assegnatiGruppo.join(', ')}
+                          </>
                         )}
-                      </div>
+                      </span>
+                    </button>
+
+                    <div className="ui-te-chips">
+                      {group.nTags.length > 0 ? (
+                        group.nTags.map((tag) => {
+                          const ticket = group.tickets.find((item) => item.n_tag === tag)
+                          return ticket?.id ? (
+                            <Link key={tag} href={`/ticket/${ticket.id}`} className="ui-chip ui-chip-sm ui-ticket-chip" data-tone="link">
+                              {tag}
+                            </Link>
+                          ) : (
+                            <span key={tag} className="ui-chip ui-chip-sm" title="Nessun ticket con questo n_tag">
+                              {tag}
+                            </span>
+                          )
+                        })
+                      ) : (
+                        <span className="ui-chip ui-chip-sm">Nessun ticket</span>
+                      )}
+                      {clientiGruppo.map((cliente) => (
+                        <span key={cliente} className="ui-chip ui-chip-sm" data-tone="honey">
+                          <Briefcase size={11} aria-hidden="true" />
+                          {cliente}
+                        </span>
+                      ))}
+                    </div>
+
+                    <div className="flex shrink-0 items-center gap-1">
+                      <button
+                        type="button"
+                        className="ui-kc-icon ui-kc-icon-danger"
+                        onClick={() => deleteGroup(group)}
+                        title="Elimina il thread completo"
+                        aria-label={`Elimina il thread ${group.nome}`}
+                      >
+                        <Trash2 size={15} aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        className="ui-kc-icon"
+                        onClick={() => toggleGroup(group.key)}
+                        aria-label={isGroupOpen ? 'Chiudi il thread' : 'Apri il thread'}
+                      >
+                        {isGroupOpen ? <ChevronUp size={16} aria-hidden="true" /> : <ChevronDown size={16} aria-hidden="true" />}
+                      </button>
                     </div>
                   </div>
-                </div>
 
-                {isGroupOpen && (
-                  <div className="space-y-5 border-t border-slate-100 bg-slate-50/60 p-5">
-                    <div>
-                      <div className="mb-3 flex items-center gap-2 text-[11px] font-black uppercase tracking-[0.18em] text-blue-600">
-                        <Mail size={13} />
-                        Email salvate
-                      </div>
-
-                      {group.emails.length > 0 ? (
-                        <div className="space-y-3">
-                          {group.emails.map((email) => (
-                            <div
-                              key={email.uniqueId}
-                              className="rounded-2xl border border-slate-200 bg-white p-4"
-                            >
-                              <div className="flex flex-wrap items-center gap-2">
-                                <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-black uppercase tracking-wider text-slate-500">
-                                  {email.direction === 'outbound'
-                                    ? 'Inviata'
-                                    : 'Ricevuta'}
-                                </span>
-
-                                <span className="rounded-full bg-blue-50 px-2.5 py-1 text-[11px] font-black text-blue-600">
-                                  {formatDateTime(email.date)}
-                                </span>
-
-                                {email.from_email && (
-                                  <span className="rounded-full bg-slate-50 px-2.5 py-1 text-[11px] font-black text-slate-500">
-                                    Da: {email.from_email}
+                  {isGroupOpen && (
+                    <div className="ui-te-body">
+                      <section aria-label="Email salvate">
+                        <h3 className="ui-label m-0 mb-2 flex items-center gap-2">
+                          <Mail size={13} aria-hidden="true" />
+                          Email ({group.emails.length})
+                        </h3>
+                        {group.emails.length > 0 ? (
+                          <ol className="ui-te-mails">
+                            {group.emails.map((email) => (
+                              <li key={email.uniqueId} className="ui-te-mail" data-dir={email.direction === 'outbound' ? 'out' : 'in'}>
+                                <div className="ui-te-mail-h">
+                                  <span className="ui-chip ui-chip-sm" data-tone={email.direction === 'outbound' ? 'link' : undefined}>
+                                    {email.direction === 'outbound' ? (
+                                      <ArrowUpRight size={11} aria-hidden="true" />
+                                    ) : (
+                                      <ArrowDownLeft size={11} aria-hidden="true" />
+                                    )}
+                                    {email.direction === 'outbound' ? 'Inviata' : 'Ricevuta'}
                                   </span>
-                                )}
-                              </div>
+                                  <span className="ui-meta">{formatDateTime(email.date)}</span>
+                                  {email.from_email && <span className="ui-te-from">{email.from_email}</span>}
+                                </div>
+                                <p className="ui-te-mail-subj">{email.subject || group.nome}</p>
+                                <div className="ui-te-mail-text">{getStoredEmailText(email)}</div>
+                              </li>
+                            ))}
+                          </ol>
+                        ) : (
+                          <p className="ui-empty !p-6">Nessuna email importata per questo thread.</p>
+                        )}
+                      </section>
 
-                              <div className="mt-3 text-sm font-black text-slate-900">
-                                {email.subject || group.nome}
-                              </div>
+                      {group.linkRows.length > 0 && (
+                        <section aria-label="Collegamenti thread">
+                          <h3 className="ui-label m-0 mb-2 flex items-center gap-2">
+                            <Tag size={13} aria-hidden="true" />
+                            Collegamenti manuali
+                          </h3>
+                          <ul className="m-0 flex list-none flex-col gap-2 p-0">
+                            {group.linkRows.map((link) => (
+                              <li key={link.id} className="ui-tc-riga">
+                                <span className="min-w-0 flex-1">
+                                  <span className="ui-meta block text-sm">{link.n_tag || 'N/D'}</span>
+                                  <span className="block text-[12px] text-[var(--ui-fg-2)]">
+                                    Collegato a mano il {formatDateTime(link.linked_at || link.created_at)}
+                                  </span>
+                                </span>
+                                <button
+                                  type="button"
+                                  className="ui-kc-icon ui-kc-icon-danger"
+                                  onClick={() => deleteRow(link.id)}
+                                  title="Elimina collegamento"
+                                  aria-label={`Elimina il collegamento a ${link.n_tag || 'N/D'}`}
+                                >
+                                  <Trash2 size={14} aria-hidden="true" />
+                                </button>
+                              </li>
+                            ))}
+                          </ul>
+                        </section>
+                      )}
 
-                              <div className="mt-2 whitespace-pre-wrap text-sm font-medium leading-relaxed text-slate-600">
-                                {getStoredEmailText(email)}
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      ) : (
-                        <div className="rounded-2xl border border-dashed border-slate-200 bg-white p-6 text-center text-xs font-black uppercase tracking-widest text-slate-400">
-                          Nessuna email importata per questo thread.
-                        </div>
+                      {group.notes.length > 0 && (
+                        <section aria-label="Note associate">
+                          <h3 className="ui-label m-0 mb-2 flex items-center gap-2">
+                            <StickyNote size={13} aria-hidden="true" />
+                            Note ({group.notes.length})
+                          </h3>
+                          <ul className="m-0 flex list-none flex-col gap-2 p-0">
+                            {group.notes.map((note) => (
+                              <li key={note.id} className="ui-te-note">
+                                <div className="flex items-start gap-2">
+                                  <span className="ui-meta flex-1 text-[12px] text-[var(--ui-fg-2)]">
+                                    {formatDateTime(note.created_at)}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    className="ui-kc-icon ui-kc-icon-danger"
+                                    onClick={() => deleteNote(note.sourceRowId, note.id)}
+                                    title="Elimina nota"
+                                    aria-label="Elimina nota"
+                                  >
+                                    <Trash2 size={14} aria-hidden="true" />
+                                  </button>
+                                </div>
+                                <div className="whitespace-pre-wrap text-sm leading-relaxed">{note.nota}</div>
+                              </li>
+                            ))}
+                          </ul>
+                        </section>
                       )}
                     </div>
-
-                    {group.linkRows.length > 0 && (
-                      <div>
-                        <div className="mb-3 flex items-center gap-2 text-[11px] font-black uppercase tracking-[0.18em] text-slate-500">
-                          <Tag size={13} />
-                          Collegamenti thread
-                        </div>
-
-                        <div className="space-y-2">
-                          {group.linkRows.map((link) => (
-                            <div
-                              key={link.id}
-                              className="relative rounded-2xl border border-slate-200 bg-white p-4 pr-11"
-                            >
-                              <AppButton
-                                type="button"
-                                variant="ghost"
-                                onClick={(e) => {
-                                  e.stopPropagation()
-                                  deleteRow(link.id)
-                                }}
-                                className="absolute right-3 top-3 h-6 w-6 rounded-full p-0 text-red-400 hover:bg-red-50 hover:text-red-600"
-                                title="Elimina collegamento"
-                              >
-                                <Trash2 size={12} />
-                              </AppButton>
-
-                              <div className="text-sm font-black text-slate-800">
-                                Ticket #{link.n_tag || 'N/D'}
-                              </div>
-
-                              <div className="mt-1 text-xs font-medium text-slate-400">
-                                Collegato manualmente il{' '}
-                                {formatDateTime(link.linked_at || link.created_at)}
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-
-                    {group.notes.length > 0 && (
-                      <div>
-                        <div className="mb-3 flex items-center gap-2 text-[11px] font-black uppercase tracking-[0.18em] text-yellow-600">
-                          <StickyNote size={13} />
-                          Note associate
-                        </div>
-
-                        <div className="space-y-3">
-                          {group.notes.map((note) => (
-                            <div
-                              key={note.id}
-                              className="relative rounded-2xl border border-yellow-100 bg-yellow-50 p-4 pr-10"
-                            >
-                              <AppButton
-                                type="button"
-                                variant="ghost"
-                                onClick={(e) => {
-                                  e.stopPropagation()
-                                  deleteNote(note.sourceRowId, note.id)
-                                }}
-                                className="absolute right-3 top-3 h-6 w-6 rounded-full p-0 text-red-400 hover:bg-red-100 hover:text-red-600"
-                                title="Elimina nota"
-                              >
-                                <Trash2 size={12} />
-                              </AppButton>
-
-                              <div className="mb-2 text-[11px] font-black text-yellow-700">
-                                {formatDateTime(note.created_at)}
-                              </div>
-
-                              <div className="whitespace-pre-wrap text-sm font-medium leading-relaxed text-slate-700">
-                                {note.nota}
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                )}
-              </AppCard>
-            )
-          })
+                  )}
+                </li>
+              )
+            })}
+          </ul>
         ) : (
-          <AppCard className="p-12 text-center">
-            <Inbox size={32} className="mx-auto text-slate-300" />
-            <div className="mt-4 text-sm font-black text-slate-400">
-              Nessun thread trovato.
-            </div>
-          </AppCard>
+          <div className="ui-empty">
+            <Inbox size={28} className="mx-auto mb-2 text-[var(--ui-fg-2)]" aria-hidden="true" />
+            Nessun thread trovato con questi filtri.
+          </div>
         )}
       </div>
     </AppPage>

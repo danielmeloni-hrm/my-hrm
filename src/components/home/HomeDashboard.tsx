@@ -405,8 +405,9 @@ export default function HomeDashboard({ data }: Props) {
 
   const [filtroCliente, setFiltroCliente] = useState("");
   const [filtroTipologia, setFiltroTipologia] = useState("");
-  /** Di default la home mostra solo i ticket dell'utente loggato. */
-  const [soloMiei, setSoloMiei] = useState(true);
+  // "I miei ticket / Tutti" ora è un solo interruttore in cima alla Home:
+  // qui arrivano già i ticket dell'ambito scelto.
+  const soloMiei = false;
 
   /** Clienti e tipologie realmente presenti nei ticket caricati. */
   const opzioniCliente = useMemo(() => {
@@ -785,31 +786,6 @@ export default function HomeDashboard({ data }: Props) {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-            <button
-              type="button"
-              onClick={() => setSoloMiei(true)}
-              className={`px-3 py-1.5 text-xs font-black transition ${
-                soloMiei
-                  ? "bg-slate-900 text-[var(--paper-100)]"
-                  : "text-slate-500 hover:bg-slate-50"
-              }`}
-            >
-              I miei ticket
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setSoloMiei(false)}
-              className={`px-3 py-1.5 text-xs font-black transition ${
-                soloMiei
-                  ? "text-slate-500 hover:bg-slate-50"
-                  : "bg-slate-900 text-[var(--paper-100)]"
-              }`}
-            >
-              Tutti
-            </button>
-          </div>
 
           <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 shadow-sm">
             <SlidersHorizontal size={13} className="shrink-0 text-slate-400" />

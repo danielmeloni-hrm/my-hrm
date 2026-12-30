@@ -460,6 +460,7 @@ useEffect(() => {
     {
       label: 'Ultimo Ping',
       value: formatDisplayDate(ticketData?.ultimo_ping),
+      flash: 'ultimo_ping',
     },
   ]
 
@@ -630,7 +631,7 @@ const newEntry = `[${logDate}]${flags ? `[${flags}]` : ''} ${newLogNote.trim()}`
           </button>
 
           <div className="flex flex-wrap items-center gap-3">
-            <div className={`${ui.card} px-4 py-3 min-w-[180px]`}>
+            <div className={`${ui.card} px-4 py-3 min-w-[180px]`} data-flash="in_lavorazione_ora">
               <button
                 type="button"
                 onClick={() => handleUpdate('in_lavorazione_ora', !ticketData.in_lavorazione_ora)}
@@ -727,6 +728,7 @@ const newEntry = `[${logDate}]${flags ? `[${flags}]` : ''} ${newLogNote.trim()}`
               <input
                 type="text"
                 value={ticketData.titolo || ''}
+                data-flash="titolo"
                 onChange={(e) => handleUpdate('titolo', e.target.value)}
                 className="w-full bg-transparent rounded-xl text-3xl lg:text-4xl font-black tracking-tighter text-gray-900 outline-none px-2 py-2 focus:bg-gray-50"
                 placeholder="Titolo del ticket..."
@@ -734,7 +736,7 @@ const newEntry = `[${logDate}]${flags ? `[${flags}]` : ''} ${newLogNote.trim()}`
             </div>
 
             <div className="space-y-3 self-start -mt-1 lg:-mt-2">
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 rounded-lg" data-flash="n_tag link_tag">
                 {ticketData.link_tag ? (
                   <a
                     href={ticketData.link_tag}
@@ -760,7 +762,10 @@ const newEntry = `[${logDate}]${flags ? `[${flags}]` : ''} ${newLogNote.trim()}`
                 </button>
               </div>
 
-              <div>
+              <div
+                className="rounded-lg"
+                data-flash="inc_figlio inc_figlio_link ticket_collegato ticket_collegato_link"
+              >
                 {(() => {
                   // Incident → mostra l'INC figlio; altri ticket → change collegata.
                   const collegato = isIncident
@@ -799,6 +804,7 @@ const newEntry = `[${logDate}]${flags ? `[${flags}]` : ''} ${newLogNote.trim()}`
               </span>
               <select
                 value={ticketData.cliente_id || ''}
+                data-flash="cliente_id"
                 onChange={(e) => handleUpdate('cliente_id', e.target.value)}
                 className={ui.select}
               >
@@ -816,6 +822,7 @@ const newEntry = `[${logDate}]${flags ? `[${flags}]` : ''} ${newLogNote.trim()}`
               </span>
               <select
                 value={ticketData.priorita || 'Media'}
+                data-flash="priorita"
                 onChange={(e) => handleUpdate('priorita', e.target.value)}
                 className={`${ui.select} ${
                   ticketData.priorita === 'Urgente' ? 'text-red-500 border-red-200 bg-red-50' : ''
@@ -833,6 +840,7 @@ const newEntry = `[${logDate}]${flags ? `[${flags}]` : ''} ${newLogNote.trim()}`
               <span className={ui.label}>Stato</span>
               <select
                 value={ticketData.stato || ''}
+                data-flash="stato"
                 onChange={(e) => handleStatoChange(e.target.value)}
                 className={ui.select}
               >
@@ -858,6 +866,7 @@ const newEntry = `[${logDate}]${flags ? `[${flags}]` : ''} ${newLogNote.trim()}`
                       ? String(ticketData.data_chiusura_attivita).slice(0, 10)
                       : ''
                   }
+                  data-flash="data_chiusura_attivita"
                   onChange={(e) =>
                     handleUpdate('data_chiusura_attivita', e.target.value)
                   }
@@ -870,6 +879,7 @@ const newEntry = `[${logDate}]${flags ? `[${flags}]` : ''} ${newLogNote.trim()}`
               <span className={ui.label}>Tool</span>
               <select
                 value={ticketData.tool || ''}
+                data-flash="tool"
                 onChange={(e) => handleUpdate('tool', e.target.value)}
                 className={ui.select}
               >
@@ -882,7 +892,7 @@ const newEntry = `[${logDate}]${flags ? `[${flags}]` : ''} ${newLogNote.trim()}`
               </select>
             </div>
 
-            <div className={`${ui.metaBlock} xl:col-span-1`}>
+            <div className={`${ui.metaBlock} xl:col-span-1 rounded-lg`} data-flash="percentuale_avanzamento">
               <div className="flex items-center justify-between">
                 <span className={`${ui.label} text-[var(--ui-link)] flex items-center gap-1`}>
                   <Activity size={10} /> Avanzamento
@@ -919,6 +929,7 @@ const newEntry = `[${logDate}]${flags ? `[${flags}]` : ''} ${newLogNote.trim()}`
               </span>
               <select
                 value={ticketData.assignee || ''}
+                data-flash="assignee"
                 onChange={(e) => handleUpdate('assignee', e.target.value)}
                 className={ui.select}
               >
@@ -937,6 +948,7 @@ const newEntry = `[${logDate}]${flags ? `[${flags}]` : ''} ${newLogNote.trim()}`
           {summaryCards.map((card) => (
             <div
               key={card.label}
+              data-flash={'flash' in card ? card.flash : undefined}
               className="rounded-lg border border-[var(--border)] bg-white px-3 py-2 shadow-sm"
             >
               <div className="text-[11px] font-black uppercase tracking-[0.14em] text-[#7a93b2] mb-1">
@@ -953,7 +965,7 @@ const newEntry = `[${logDate}]${flags ? `[${flags}]` : ''} ${newLogNote.trim()}`
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10">
           <div className="lg:col-span-8 space-y-6">
             {openSections.storiaAttivita && (
-              <div className={`${ui.card} overflow-hidden flex flex-col h-[650px]`}>
+              <div className={`${ui.card} overflow-hidden flex flex-col h-[650px]`} data-flash="storia_ticket">
                 <div className="px-8 py-4 border-b border-gray-100 flex items-center gap-2 bg-[color-mix(in_srgb,var(--ui-link)_10%,transparent)]">
                   <MessageSquare size={16} className="text-[var(--ui-link)]" />
                   <span className="text-[11px] font-black uppercase text-[var(--ui-link)] tracking-widest">
@@ -1223,6 +1235,7 @@ const newEntry = `[${logDate}]${flags ? `[${flags}]` : ''} ${newLogNote.trim()}`
               <div className={`${ui.card} overflow-hidden flex flex-col h-[400px]`}>
                 <textarea
                   value={ticketData.note || ''}
+                  data-flash="note"
                   onChange={(e) => handleUpdate('note', e.target.value)}
                   placeholder="Dettagli tecnici..."
                   className="flex-1 p-8 text-[15px] leading-relaxed outline-none resize-none bg-white text-gray-600"
@@ -1395,6 +1408,7 @@ const newEntry = `[${logDate}]${flags ? `[${flags}]` : ''} ${newLogNote.trim()}`
                   <div className="px-6 pb-6">
                     <PrimaryTextarea
                       value={ticketData.note_importanti || ''}
+                      data-flash="note_importanti"
                       onChange={(e) => handleUpdate('note_importanti', e.target.value)}
                       placeholder="Inserisci note importanti..."
                       rows={4}
@@ -1425,7 +1439,7 @@ const newEntry = `[${logDate}]${flags ? `[${flags}]` : ''} ${newLogNote.trim()}`
                     <div className="flex flex-col gap-3">
                       <span className={ui.label}>Applicativo</span>
 
-                      <div className="flex flex-wrap gap-2">
+                      <div className="flex flex-wrap gap-2 rounded-lg" data-flash="applicativo">
                         {applicativiOptions.map((app) => {
                           const active = Array.isArray(ticketData.applicativo)
                             ? ticketData.applicativo.includes(app)
@@ -1500,6 +1514,7 @@ const newEntry = `[${logDate}]${flags ? `[${flags}]` : ''} ${newLogNote.trim()}`
                           <label className={ui.label}>N° INC Figlio</label>
                           <input
                             value={ticketData.inc_figlio || ''}
+                            data-flash="inc_figlio"
                             onChange={(e) =>
                               handleUpdate('inc_figlio', e.target.value)
                             }
@@ -1512,6 +1527,7 @@ const newEntry = `[${logDate}]${flags ? `[${flags}]` : ''} ${newLogNote.trim()}`
                           <label className={ui.label}>Link INC Figlio</label>
                           <input
                             value={ticketData.inc_figlio_link || ''}
+                            data-flash="inc_figlio_link"
                             onChange={(e) =>
                               handleUpdate('inc_figlio_link', e.target.value)
                             }
@@ -1527,6 +1543,7 @@ const newEntry = `[${logDate}]${flags ? `[${flags}]` : ''} ${newLogNote.trim()}`
                         <label className={ui.label}>Story ID</label>
                         <input
                           value={ticketData.numero_storia || ''}
+                          data-flash="numero_storia"
                           onChange={(e) => handleUpdate('numero_storia', e.target.value)}
                           className={ui.field}
                           placeholder="#0000"
@@ -1537,6 +1554,7 @@ const newEntry = `[${logDate}]${flags ? `[${flags}]` : ''} ${newLogNote.trim()}`
                         <label className={ui.label}>Slot Sprint</label>
                         <select
                           value={ticketData.sprint || ''}
+                          data-flash="sprint"
                           onChange={(e) => handleUpdate('sprint', e.target.value)}
                           className={ui.select}
                         >
@@ -1560,6 +1578,7 @@ const newEntry = `[${logDate}]${flags ? `[${flags}]` : ''} ${newLogNote.trim()}`
                       ) : (
                         <select
                           value={ticketData.tipo_di_attivita || ''}
+                          data-flash="tipo_di_attivita"
                           onChange={(e) => handleUpdate('tipo_di_attivita', e.target.value)}
                           className={ui.select}
                         >
@@ -1601,6 +1620,7 @@ const newEntry = `[${logDate}]${flags ? `[${flags}]` : ''} ${newLogNote.trim()}`
                       </label>
                       <input
                         value={ticketData.voce_calendario || ''}
+                        data-flash="voce_calendario"
                         onChange={(e) => handleUpdate('voce_calendario', e.target.value)}
                         className={ui.field}
                         placeholder="Voce usata per il conteggio ore"

@@ -127,6 +127,17 @@ const getColWidthValue = (id: string) => {
   }
 };
 
+/** Tono dell'etichetta di stato, dai colori di stato del design system. */
+const tonoStato = (stato?: string | null) => {
+  const s = (stato || '').toLowerCase();
+  if (!s) return 'idle';
+  if (s.startsWith('completato')) return 'ok';
+  if (s.startsWith('attenzione')) return 'danger';
+  if (s === 'in lavorazione') return 'work';
+  if (s.startsWith('in attesa') || s === 'in stand-by' || s.includes('sospesa')) return 'warn';
+  return 'idle';
+};
+
 const getColWidthClass = (id: string) => {
   switch (id) {
     case 'titolo':
@@ -615,8 +626,8 @@ export default function StoricoTicketPage() {
       position: 'sticky' as const,
       left: `${pinnedOffsets[col.id] || 0}px`,
       zIndex: isHeader ? 30 : 20,
-      backgroundColor: isHeader ? 'rgb(248 250 252 / 0.95)' : 'white',
-      boxShadow: '1px 0 0 rgb(226 232 240)',
+      backgroundColor: isHeader ? 'var(--ui-sunken)' : 'var(--ui-card)',
+      boxShadow: '1px 0 0 var(--border)',
     };
   };
 
@@ -682,173 +693,149 @@ export default function StoricoTicketPage() {
       subtitle={`${filteredTickets.length} ${filteredTickets.length === 1 ? "risultato" : "risultati"}`}
       maxWidth="full"
       actions={
-        <AppCard className="flex flex-wrap items-center gap-6 p-2">
-            <div className="relative">
-              <Search
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
-                size={15}
-              />
-              <input
-                type="text"
-                placeholder="Cerca..."
-                className="pl-9 pr-4 py-2 bg-slate-50 border-transparent rounded-xl text-sm w-40 focus:bg-white focus:ring-2 focus:ring-blue-500/20 outline-none font-medium"
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-              />
-            </div>
-
-            <div className="flex items-center gap-10 bg-slate-50 p-1 rounded-xl border border-slate-100">
-              <select
-                className="bg-transparent px-2 py-1 text-[11px] font-bold uppercase text-slate-600 outline-none w-28"
-                value={selectedCliente}
-                onChange={(e) => setSelectedCliente(e.target.value)}
-              >
-                <option value="">Cliente</option>
-                {listaClienti.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.nome}
-                  </option>
-                ))}
-              </select>
-
-              <select
-                className="bg-transparent px-2 py-1 text-[11px] font-bold uppercase text-slate-600 outline-none w-28"
-                value={selectedSprint}
-                onChange={(e) => setSelectedSprint(e.target.value)}
-              >
-                
-                {SPRINT_LIST.filter((s) => s !== 'Opex').map((s) => (
-                  <option key={s} value={s}>
-                    {s}
-                  </option>
-                ))}
-              </select>
-             
-              <select
-                className="bg-transparent px-2 py-1 text-[11px] font-bold uppercase text-slate-600 outline-none w-32"
-                value={selectedStato}
-                onChange={(e) => setSelectedStato(e.target.value)}
-              >
-                <option value="">Tutti gli Stati</option>
-                {STATO_TICKET_LIST.map((s) => (
-                  <option key={s} value={s}>
-                    {s}
-                  </option>
-                ))}
-              </select>
-
-              <select
-                className="bg-transparent px-2 py-1 text-[11px] font-bold uppercase text-slate-600 outline-none w-32"
-                value={selectedAssegnatario}
-                onChange={(e) => setSelectedAssegnatario(e.target.value)}
-              >
-                <option value="">Assegnatario</option>
-                {listaAssegnatari.map((u) => (
-                  <option key={u.id} value={u.id}>
-                    {u.nome_completo}
-                  </option>
-                ))}
-              </select>
-            </div>
-                <div className="flex items-center gap-2">
-  <span className="text-[11px] font-bold uppercase text-slate-400">Ricorsivo</span>
-
-  <AppButton
-    type="button"
-    variant="secondary"
-    onClick={() =>
-      setSelectedRicorsivo((prev) =>
-        prev === '' ? 'si' : prev === 'si' ? 'no' : ''
-      )
-    }
-    className={`gap-2 text-[11px] font-black uppercase ${
-      selectedRicorsivo === 'si'
-        ? 'border-blue-200 bg-blue-50 text-blue-600 hover:bg-blue-100'
-        : selectedRicorsivo === 'no'
-        ? 'border-slate-200 bg-slate-100 text-slate-600 hover:bg-slate-200'
-        : 'bg-white text-slate-400'
-    }`}
-  >
-    <span
-      className={`h-2.5 w-2.5 rounded-full ${
-        selectedRicorsivo === 'si'
-          ? 'bg-blue-500'
-          : selectedRicorsivo === 'no'
-          ? 'bg-slate-500'
-          : 'bg-slate-300'
-      }`}
-    />
-    {selectedRicorsivo === '' ? 'Tutti' : selectedRicorsivo === 'si' ? 'Sì' : 'No'}
-  </AppButton>
-</div>
-            <AppButton
-              type="button"
-              variant={filterAttenzioneBusiness ? 'primary' : 'secondary'}
-              onClick={() => setFilterAttenzioneBusiness(!filterAttenzioneBusiness)}
-              className="gap-2 text-[11px] font-bold uppercase tracking-tight"
-            >
-              <AlertTriangle size={14} />
-              Att. Business
-            </AppButton>
-
-            <AppButton
-              type="button"
-              variant={filterIncFiglioMancante ? 'primary' : 'secondary'}
-              onClick={() =>
-                setFilterIncFiglioMancante(!filterIncFiglioMancante)
-              }
-              className="gap-2 text-[11px] font-bold uppercase tracking-tight"
-              title="Incident con INC padre presente ma N° INC (figlio) ancora vuoto"
-            >
-              <ExternalLink size={14} />
-              INC figlio da aprire
-            </AppButton>
-
-            {(searchTerm ||
-              selectedCliente ||
-              selectedAssegnatario ||
-              selectedSprint ||
-              selectedAttivita ||
-              selectedStato ||
-              selectedRicorsivo ||
-              filterAttenzioneBusiness ||
-              filterIncFiglioMancante) && (
-              <AppButton
-                type="button"
-                variant="ghost"
-                onClick={resetFilters}
-                className="h-10 w-10 p-0 text-slate-400 hover:text-red-500"
-                title="Resetta filtri"
-              >
-                <FilterX size={18} />
-              </AppButton>
-            )}
-
-            <div className="w-px h-6 bg-slate-200 mx-1" />
-
-            <AppButton
-              type="button"
-              variant="secondary"
-              onClick={() => setShowExport(true)}
-              className="gap-2 text-[11px] font-bold uppercase tracking-tight"
-              title="Scarica in Excel gli incident filtrati"
-            >
-              <Download size={14} />
-              Excel
-            </AppButton>
-
-            <AppButton
-              type="button"
-              variant={showConfig ? 'primary' : 'secondary'}
-              onClick={() => setShowConfig(!showConfig)}
-              className="h-10 w-10 p-0"
-              aria-label="Impostazioni colonne"
-            >
-              <Settings2 size={20} />
-            </AppButton>
-        </AppCard>
+        <>
+          <button
+            type="button"
+            className="ui-btn ui-btn-sm ui-btn-ghost"
+            onClick={() => setShowExport(true)}
+            title="Scarica in Excel gli incident filtrati"
+          >
+            <Download size={14} aria-hidden="true" />
+            Excel
+          </button>
+          <button
+            type="button"
+            className={`ui-btn ui-btn-sm ${showConfig ? 'ui-btn-ink' : 'ui-btn-ghost'}`}
+            aria-pressed={showConfig}
+            onClick={() => setShowConfig(!showConfig)}
+          >
+            <Settings2 size={14} aria-hidden="true" />
+            Colonne
+          </button>
+        </>
       }
     >
+      <div className="ui-toolbar mb-5" role="toolbar" aria-label="Filtri">
+        <label className="ui-pill-field">
+          <Search size={15} className="text-[var(--ui-fg-2)]" aria-hidden="true" />
+          <input
+            type="search"
+            placeholder="Titolo, TAG, cliente"
+            aria-label="Cerca"
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+          />
+        </label>
+
+        <label className="ui-pill-field">
+          <span>Cliente</span>
+          <select value={selectedCliente} onChange={(e) => setSelectedCliente(e.target.value)}>
+            <option value="">Tutti</option>
+            {listaClienti.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.nome}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <label className="ui-pill-field">
+          <span>Sprint</span>
+          <select value={selectedSprint} onChange={(e) => setSelectedSprint(e.target.value)}>
+            <option value="">Tutti</option>
+            {SPRINT_LIST.filter((s) => s !== 'Opex').map((s) => (
+              <option key={s} value={s}>
+                {s}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <label className="ui-pill-field">
+          <span>Stato</span>
+          <select value={selectedStato} onChange={(e) => setSelectedStato(e.target.value)}>
+            <option value="">Tutti</option>
+            {STATO_TICKET_LIST.map((s) => (
+              <option key={s} value={s}>
+                {s}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <label className="ui-pill-field">
+          <span>Assegnatario</span>
+          <select
+            value={selectedAssegnatario}
+            onChange={(e) => setSelectedAssegnatario(e.target.value)}
+          >
+            <option value="">Tutti</option>
+            {listaAssegnatari.map((u) => (
+              <option key={u.id} value={u.id}>
+                {u.nome_completo}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <div className="ui-seg" role="group" aria-label="Ricorsivo">
+          {(
+            [
+              ['', 'Ricorsivi: tutti'],
+              ['si', 'Sì'],
+              ['no', 'No'],
+            ] as const
+          ).map(([v, l]) => (
+            <button
+              key={v || 'tutti'}
+              type="button"
+              aria-pressed={selectedRicorsivo === v}
+              onClick={() => setSelectedRicorsivo(v)}
+            >
+              {l}
+            </button>
+          ))}
+        </div>
+
+        <button
+          type="button"
+          aria-pressed={filterAttenzioneBusiness}
+          onClick={() => setFilterAttenzioneBusiness(!filterAttenzioneBusiness)}
+          className={`ui-btn ui-btn-sm ${
+            filterAttenzioneBusiness ? 'ui-btn-danger-solid' : 'ui-btn-ghost'
+          }`}
+        >
+          <AlertTriangle size={14} aria-hidden="true" />
+          Attenzione Business
+        </button>
+
+        <button
+          type="button"
+          aria-pressed={filterIncFiglioMancante}
+          onClick={() => setFilterIncFiglioMancante(!filterIncFiglioMancante)}
+          className={`ui-btn ui-btn-sm ${filterIncFiglioMancante ? 'ui-btn-ink' : 'ui-btn-ghost'}`}
+          title="Incident con INC padre presente ma N° INC (figlio) ancora vuoto"
+        >
+          <ExternalLink size={14} aria-hidden="true" />
+          INC figlio da aprire
+        </button>
+
+        {(searchTerm ||
+          selectedCliente ||
+          selectedAssegnatario ||
+          selectedSprint ||
+          selectedAttivita ||
+          selectedStato ||
+          selectedRicorsivo ||
+          filterAttenzioneBusiness ||
+          filterIncFiglioMancante) && (
+          <button type="button" className="ui-link-arrow" onClick={resetFilters}>
+            <FilterX size={14} aria-hidden="true" />
+            Azzera filtri
+          </button>
+        )}
+      </div>
+
       {showConfig && (
         <div className="mb-8 animate-in fade-in slide-in-from-top-2">
           <DndContext
@@ -876,22 +863,27 @@ export default function StoricoTicketPage() {
       )}
 
       <AppCard padded={false} className="overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
+          <div className="ui-table-wrap">
+            <table className="ui-table ui-table-edit">
               <thead>
-                <tr className="bg-slate-50/80 border-b border-slate-200">
+                <tr>
                   {visibleColumns.map((col) => (
                     <th
                       key={col.id}
                       onClick={() => handleSort(col.id)}
                       style={getStickyStyles(col, true)}
-                      className={`px-5 py-4 text-[11px] font-bold uppercase tracking-widest text-slate-400 cursor-pointer select-none hover:text-slate-700 transition-colors ${getColWidthClass(
-                        col.id
-                      )} ${col.pinned ? 'sticky' : ''}`}
+                      aria-sort={
+                        sortConfig.key === col.id
+                          ? sortConfig.direction === 'asc'
+                            ? 'ascending'
+                            : 'descending'
+                          : undefined
+                      }
+                      className={`ui-th-sort ${getColWidthClass(col.id)} ${col.pinned ? 'sticky' : ''}`}
                     >
                       <div className="flex items-center gap-1">
                         {col.label}
-                        {col.pinned && <Pin size={11} className="text-amber-500" />}
+                        {col.pinned && <Pin size={11} className="text-[var(--ui-meta-honey)]" />}
                         {sortConfig.key === col.id &&
                           (sortConfig.direction === 'asc' ? (
                             <ChevronRight size={12} className="rotate-90" />
@@ -901,28 +893,28 @@ export default function StoricoTicketPage() {
                       </div>
                     </th>
                   ))}
-                  <th className="px-5 py-4" />
                 </tr>
               </thead>
 
-              <tbody className="divide-y divide-slate-100">
+              <tbody>
                 {filteredTickets.map((t) => (
-                  <tr key={t.id} className="group hover:bg-slate-50/40 transition-colors">
+                  <tr key={t.id} className="group">
                     {visibleColumns.map((col) => (
                       <td
                         key={col.id}
                         style={getStickyStyles(col)}
-                        className={`px-5 py-3 ${col.pinned ? 'sticky bg-white' : ''}`}
+                        className={col.pinned ? 'sticky' : undefined}
                       >
                         {col.id === 'titolo' && (
                           <input
-                            className="w-full min-w-[200px] bg-transparent font-semibold text-[13px] text-slate-800 outline-none focus:text-blue-600 transition-colors"
+                            className="ui-cell-input ui-cell-title min-w-[260px]"
+                            aria-label="Titolo"
                             value={t.titolo || ''}
                             onChange={(e) => handleUpdate(t.id, 'titolo', e.target.value)}
                           />
                         )}
                         {col.id === 'numero_ore' && (
-                          <span className="text-[11px] font-bold text-slate-700">
+                          <span className="ui-meta text-[12px]">
                             {(t.numero_ore || 0).toLocaleString('it-IT', {
                               minimumFractionDigits: 2,
                               maximumFractionDigits: 2,
@@ -931,7 +923,7 @@ export default function StoricoTicketPage() {
                         )}
                         {col.id === 'tipo_di_attivita' && (
                           <select
-                            className="bg-transparent text-[11px] font-bold text-slate-600 outline-none"
+                            className="ui-cell-select"
                             value={t.tipo_di_attivita || ''}
                             onChange={(e) =>
                               handleUpdate(t.id, 'tipo_di_attivita', e.target.value)
@@ -954,7 +946,7 @@ export default function StoricoTicketPage() {
 
                         {col.id === 'sprint' && (
                           <select
-                            className="bg-transparent text-[11px] font-bold text-slate-600 outline-none"
+                            className="ui-cell-select"
                             value={t.sprint || ''}
                             onChange={(e) => handleUpdate(t.id, 'sprint', e.target.value)}
                           >
@@ -969,11 +961,9 @@ export default function StoricoTicketPage() {
 
                         {col.id === 'stato' && (
                           <select
-                            className={`text-[11px] font-bold uppercase px-2 py-1 rounded-lg outline-none cursor-pointer border ${
-                              t.stato === 'Attenzione Business'
-                                ? 'bg-amber-500 text-[var(--paper-100)] border-amber-600'
-                                : 'bg-slate-900 text-[var(--paper-100)] border-transparent'
-                            }`}
+                            className="ui-cell-select ui-cell-pill"
+                            aria-label="Stato"
+                            data-tone={tonoStato(t.stato)}
                             value={t.stato || ''}
                             onChange={(e) => handleUpdate(t.id, 'stato', e.target.value)}
                           >
@@ -985,26 +975,35 @@ export default function StoricoTicketPage() {
                           </select>
                         )}
 
-                        {col.id === 'n_tag' &&
-                          (t.link_tag ? (
-                            <a
-                              href={getUrl(t.link_tag)}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="inline-block bg-blue-50 text-blue-600 border border-blue-100 px-2 py-1 rounded text-[11px] font-mono font-bold hover:bg-blue-600 hover:text-[var(--paper-100)] transition-colors"
+                        {col.id === 'n_tag' && (
+                          <span className="ui-cell-tag">
+                            <Link
+                              href={`/ticket/${t.id}`}
+                              className="ui-cell-tag-link"
+                              title="Apri il ticket"
                             >
-                              {t.n_tag || 'Link'}
-                            </a>
-                          ) : (
-                            <span className="px-2 py-1 text-[12px] font-mono text-black-400">
-                              {t.n_tag || '-'}
-                            </span>
-                          ))}
+                              {t.n_tag || 'Senza TAG'}
+                            </Link>
+                            {t.link_tag && (
+                              <a
+                                href={getUrl(t.link_tag)}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="ui-cell-sn"
+                                title="Apri in ServiceNow"
+                                aria-label={`Apri ${t.n_tag || 'il ticket'} in ServiceNow (nuova scheda)`}
+                              >
+                                <ExternalLink size={13} aria-hidden="true" />
+                              </a>
+                            )}
+                          </span>
+                        )}
 
                         {col.id === 'inc_figlio' && (
                           <div className="flex items-center gap-1.5">
                             <input
-                              className="w-full min-w-[90px] bg-transparent font-mono text-[12px] text-slate-700 outline-none focus:text-blue-600 transition-colors placeholder:text-slate-300"
+                              className="ui-cell-input ui-meta min-w-[110px]"
+                              aria-label="N° INC figlio"
                               value={t.inc_figlio || ''}
                               placeholder="—"
                               onChange={(e) =>
@@ -1016,8 +1015,8 @@ export default function StoricoTicketPage() {
                                 href={getUrl(t.inc_figlio_link)}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="shrink-0 text-slate-400 hover:text-blue-600 transition-colors"
-                                title="Apri INC figlio"
+                                className="ui-cell-sn shrink-0"
+                                title="Apri INC figlio in ServiceNow"
                               >
                                 <ExternalLink size={13} />
                               </a>
@@ -1043,11 +1042,8 @@ export default function StoricoTicketPage() {
 
                                       handleUpdate(t.id, 'applicativo', next);
                                     }}
-                                    className={`px-2 py-1 rounded-md border text-[11px] font-bold uppercase transition-colors ${
-                                      selected
-                                        ? 'bg-blue-600 text-[var(--paper-100)] border-blue-600'
-                                        : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
-                                    }`}
+                                    aria-pressed={selected}
+                                    className="ui-chip-toggle"
                                   >
                                     {app}
                                   </button>
@@ -1059,7 +1055,8 @@ export default function StoricoTicketPage() {
 
                         {col.id === 'numero_storia' && (
                           <input
-                            className="bg-slate-50 border-transparent px-2 py-1 rounded text-[11px] font-mono w-20"
+                            className="ui-cell-input ui-meta w-24"
+                            aria-label="Story ID"
                             value={t.numero_storia || ''}
                             onChange={(e) =>
                               handleUpdate(t.id, 'numero_storia', e.target.value)
@@ -1070,11 +1067,8 @@ export default function StoricoTicketPage() {
                           <button
                             type="button"
                             onClick={() => handleUpdate(t.id, 'ricorsivo', !t.ricorsivo)}
-                            className={`inline-flex items-center gap-2 px-2.5 py-1.5 rounded-xl border text-[11px] font-bold uppercase transition-all ${
-                              t.ricorsivo
-                                ? 'bg-blue-50 text-blue-600 border-blue-200 hover:bg-blue-100'
-                                : 'bg-slate-50 text-slate-400 border-slate-200 hover:bg-slate-100'
-                            }`}
+                            aria-pressed={!!t.ricorsivo}
+                            className="ui-chip-toggle"
                             title={t.ricorsivo ? 'Ricorsivo: Sì' : 'Ricorsivo: No'}
                           >
                             <Repeat2 size={12} />
@@ -1082,13 +1076,14 @@ export default function StoricoTicketPage() {
                           </button>
                         )}
                         {col.id === 'progress' && (
-                          <div className="flex items-center gap-2 w-28 group/progress">
+                          <div className="ui-cell-progress">
                             <div className="relative">
                               <input
                                 type="number"
                                 min="0"
                                 max="100"
-                                className="bg-slate-100/50 border-transparent px-1 py-0.5 rounded text-[11px] font-mono font-bold text-slate-600 w-10 outline-none focus:ring-1 focus:ring-green-500 focus:bg-white transition-all appearance-none"
+                                className="ui-cell-input ui-cell-num"
+                                aria-label="Avanzamento in percentuale"
                                 value={t.percentuale_avanzamento ?? 0}
                                 onChange={(e) => {
                                   const val = Math.min(
@@ -1124,18 +1119,13 @@ export default function StoricoTicketPage() {
                                   }
                                 }}
                               />
-                              <span className="absolute -right-3 top-1/2 -translate-y-1/2 text-[11px] text-slate-400 font-bold">
+                              <span className="absolute -right-3 top-1/2 -translate-y-1/2 ui-meta text-[11px] text-[var(--ui-fg-2)]">
                                 %
                               </span>
                             </div>
 
-                            <div className="flex-1 h-1 bg-slate-100 rounded-full overflow-hidden ml-2">
+                            <div className="ui-cell-bar">
                               <div
-                                className={`h-full transition-all duration-500 ease-out ${
-                                  (t.percentuale_avanzamento ?? 0) >= 100
-                                    ? 'bg-emerald-500'
-                                    : 'bg-green-600'
-                                }`}
                                 style={{ width: `${t.percentuale_avanzamento || 0}%` }}
                               />
                             </div>
@@ -1144,7 +1134,7 @@ export default function StoricoTicketPage() {
 
                         {col.id === 'assignee' && (
                           <select
-                            className="bg-transparent text-[11px] font-bold uppercase outline-none text-slate-600"
+                            className="ui-cell-select"
                             value={t.assignee || ''}
                             onChange={(e) => handleUpdate(t.id, 'assignee', e.target.value)}
                           >
@@ -1159,7 +1149,7 @@ export default function StoricoTicketPage() {
 
                         {col.id === 'cliente' && (
                           <select
-                            className="bg-transparent text-[11px] font-bold uppercase outline-none text-slate-600"
+                            className="ui-cell-select"
                             value={t.cliente_id || ''}
                             onChange={(e) => handleUpdate(t.id, 'cliente_id', e.target.value)}
                           >
@@ -1174,15 +1164,17 @@ export default function StoricoTicketPage() {
 
                         {col.id === 'priorita' && (
                           <select
-                            className={`text-[11px] font-bold uppercase px-2 py-1 rounded-lg outline-none border ${
+                            className="ui-cell-select ui-cell-pill"
+                            aria-label="Priorità"
+                            data-tone={
                               t.priorita === 'Alta'
-                                ? 'bg-red-50 text-red-600 border-red-100'
+                                ? 'danger'
                                 : t.priorita === 'Media'
-                                ? 'bg-orange-50 text-orange-600 border-orange-100'
+                                ? 'warn'
                                 : t.priorita === 'Bassa'
-                                ? 'bg-green-50 text-green-600 border-green-100'
-                                : 'bg-slate-50 text-slate-600 border-slate-100'
-                            }`}
+                                ? 'ok'
+                                : 'idle'
+                            }
                             value={t.priorita || ''}
                             onChange={(e) => handleUpdate(t.id, 'priorita', e.target.value)}
                           >
@@ -1205,9 +1197,9 @@ export default function StoricoTicketPage() {
 
                             return (
                               <span
-                                className={`text-[11px] font-bold ${
-                                  isStale ? 'text-red-500' : 'text-slate-400'
-                                }`}
+                                className="ui-meta ui-cell-ping"
+                                data-stale={isStale ? 'true' : undefined}
+                                title={isStale ? 'Ultimo ping oltre 15 giorni fa' : undefined}
                               >
                                 {pingDate
                                   ? pingDate.toLocaleDateString('it-IT', {
@@ -1224,18 +1216,15 @@ export default function StoricoTicketPage() {
                           <div className="relative flex items-center gap-2 group">
                             <input
                               type="date"
-                              className={`border-transparent px-2 py-1 rounded-lg text-[11px] font-bold outline-none focus:ring-1 focus:ring-blue-500 focus:bg-white transition-all cursor-pointer appearance-none ${
-                                t.rilascio_collaudo_eseguito
-                                  ? 'bg-green-50 text-green-700'
-                                  : 'bg-slate-100/50 text-slate-600'
-                              }`}
+                              className="ui-cell-input ui-cell-date"
+                              data-ok={t.rilascio_collaudo_eseguito ? 'true' : undefined}
                               value={t.rilascio_in_collaudo || ''}
                               onChange={(e) =>
                                 handleUpdate(t.id, 'rilascio_in_collaudo', e.target.value)
                               }
                             />
 
-                            <label className="flex items-center gap-1 text-[11px] font-bold uppercase text-slate-500 cursor-pointer">
+                            <label className="ui-cell-check">
                               <input
                                 type="checkbox"
                                 checked={!!t.rilascio_collaudo_eseguito}
@@ -1246,7 +1235,7 @@ export default function StoricoTicketPage() {
                                     e.target.checked
                                   )
                                 }
-                                className="accent-green-600 w-3.5 h-3.5"
+                                className="h-3.5 w-3.5"
                               />
                               OK
                             </label>
@@ -1254,7 +1243,7 @@ export default function StoricoTicketPage() {
                             {t.rilascio_in_collaudo && (
                               <button
                                 onClick={() => handleUpdate(t.id, 'rilascio_in_collaudo', null)}
-                                className="opacity-0 group-hover:opacity-100 text-slate-300 hover:text-red-500 transition-all"
+                                className="ui-cell-clear"
                                 title="Cancella data"
                               >
                                 <FilterX size={12} />
@@ -1267,18 +1256,15 @@ export default function StoricoTicketPage() {
                           <div className="relative flex items-center gap-2 group">
                             <input
                               type="date"
-                              className={`border-transparent px-2 py-1 rounded-lg text-[11px] font-bold outline-none focus:ring-1 focus:ring-blue-500 focus:bg-white transition-all cursor-pointer appearance-none ${
-                                t.rilascio_produzione_eseguito
-                                  ? 'bg-green-50 text-green-700'
-                                  : 'bg-slate-100/50 text-slate-600'
-                              }`}
+                              className="ui-cell-input ui-cell-date"
+                              data-ok={t.rilascio_produzione_eseguito ? 'true' : undefined}
                               value={t.rilascio_in_produzione || ''}
                               onChange={(e) =>
                                 handleUpdate(t.id, 'rilascio_in_produzione', e.target.value)
                               }
                             />
 
-                            <label className="flex items-center gap-1 text-[11px] font-bold uppercase text-slate-500 cursor-pointer">
+                            <label className="ui-cell-check">
                               <input
                                 type="checkbox"
                                 checked={!!t.rilascio_produzione_eseguito}
@@ -1289,7 +1275,7 @@ export default function StoricoTicketPage() {
                                     e.target.checked
                                   )
                                 }
-                                className="accent-green-600 w-3.5 h-3.5"
+                                className="h-3.5 w-3.5"
                               />
                               OK
                             </label>
@@ -1297,7 +1283,7 @@ export default function StoricoTicketPage() {
                             {t.rilascio_in_produzione && (
                               <button
                                 onClick={() => handleUpdate(t.id, 'rilascio_in_produzione', null)}
-                                className="opacity-0 group-hover:opacity-100 text-slate-300 hover:text-red-500 transition-all"
+                                className="ui-cell-clear"
                                 title="Cancella data"
                               >
                                 <FilterX size={12} />
@@ -1310,7 +1296,7 @@ export default function StoricoTicketPage() {
                           <div className="relative flex items-center group">
                             <input
                               type="date"
-                              className="bg-slate-100/50 border-transparent px-2 py-1 rounded-lg text-[11px] font-bold text-slate-600 outline-none focus:ring-1 focus:ring-blue-500 focus:bg-white transition-all cursor-pointer appearance-none"
+                              className="ui-cell-input ui-cell-date"
                               value={t.data_chiusura_attivita || ''}
                               onChange={(e) =>
                                 handleUpdate(t.id, 'data_chiusura_attivita', e.target.value)
@@ -1321,7 +1307,7 @@ export default function StoricoTicketPage() {
                                 onClick={() =>
                                   handleUpdate(t.id, 'data_chiusura_attivita', null)
                                 }
-                                className="ml-1 opacity-0 group-hover:opacity-100 text-slate-300 hover:text-red-500 transition-all"
+                                className="ui-cell-clear ml-1"
                                 title="Cancella data"
                               >
                                 <FilterX size={12} />
@@ -1331,29 +1317,21 @@ export default function StoricoTicketPage() {
                         )}
 
                         {col.id === 'data_apertura_attivita' && (
-                          <span className="text-[11px] font-bold text-slate-600">
+                          <span className="ui-meta text-[12px]">
                             {formatDateOnly(t.creato_at)}
                           </span>
                         )}
                       </td>
                     ))}
 
-                    <td className="px-5 py-3 text-right">
-                      <Link
-                        href={`/ticket/${t.id}`}
-                        className="p-2 inline-flex rounded-lg border border-slate-100 text-slate-300 hover:text-blue-600 hover:bg-blue-50"
-                      >
-                        <ChevronRight size={18} />
-                      </Link>
-                    </td>
                   </tr>
                 ))}
               </tbody>
             </table>
 
             {filteredTickets.length === 0 && (
-              <div className="p-10 text-center text-slate-400 text-sm">
-                Nessun ticket trovato con i filtri selezionati.
+              <div className="ui-empty">
+                Nessun incident trovato con i filtri selezionati.
               </div>
             )}
           </div>

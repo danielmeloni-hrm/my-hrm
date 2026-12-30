@@ -23,6 +23,11 @@ type UseRealtimeTableOptions = {
   ) => void;
   /** Disabilita la subscription (default: attiva) */
   enabled?: boolean;
+  /**
+   * Chiamata quando il canale torna attivo dopo un'interruzione
+   * (rete, PC in sospensione): utile per ricaricare i dati persi nel frattempo.
+   */
+  onReconnect?: () => void;
 };
 
 /**
@@ -48,15 +53,20 @@ export function useRealtimeTable({
   filter,
   onChange,
   enabled = true,
+  onReconnect,
 }: UseRealtimeTableOptions) {
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
+  const onReconnectRef = useRef(onReconnect);
+  onReconnectRef.current = onReconnect;
 
   useEffect(() => {
     if (!enabled) return;
 
     // Nome canale univoco per evitare collisioni tra pagine/istanze
     const channelName = `rt-${table}-${Math.random().toString(36).slice(2)}`;
+    let attivo = false;
+    let interrotto = false;
 
     const channel = supabase
       .channel(channelName)
@@ -67,7 +77,29 @@ export function useRealtimeTable({
           onChangeRef.current(payload);
         }
       )
-      .subscribe();
+      .subscribe((status: string, err?: Error) => {
+        if (status === "SUBSCRIBED") {
+          if (interrotto) onReconnectRef.current?.();
+          attivo = true;
+          interrotto = false;
+          return;
+        }
+
+        if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+          if (!interrotto) {
+            // Se succede subito (mai stato attivo) di solito la tabella non è
+            // nella pubblicazione supabase_realtime o manca il permesso.
+            console.warn(
+              attivo
+                ? `[realtime] ${table}: connessione interrotta, nuovo tentativo in corso`
+                : `[realtime] ${table}: aggiornamenti in tempo reale non attivi (controlla che la tabella sia in supabase_realtime)`,
+              status,
+              err?.message ?? ""
+            );
+          }
+          interrotto = true;
+        }
+      });
 
     return () => {
       supabase.removeChannel(channel);

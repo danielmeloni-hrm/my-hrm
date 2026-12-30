@@ -3,6 +3,7 @@ import AiChatWidget from "@/components/ai/AiChatWidget";
 import TicketChangeToaster from "@/components/notifications/TicketChangeToaster";
 import ToastHost from "@/components/ui/ToastHost";
 import DialogHost from "@/components/ui/DialogHost";
+import TopScrollbars from "@/components/ui/TopScrollbars";
 
 export default function AppLayout({
   children,
@@ -25,6 +26,7 @@ export default function AppLayout({
       <TicketChangeToaster />
       <ToastHost />
       <DialogHost />
+      <TopScrollbars />
     </div>
   );
 }

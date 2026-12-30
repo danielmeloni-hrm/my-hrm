@@ -21,7 +21,7 @@ import {
  */
 
 const RUOLI_AMMESSI = new Set(['DIPENDENTE', 'HR_ADMIN', 'TECNICO'])
-const COLONNE =
+export const COLONNE_MAIL =
   'id, n_tag, topic, subject, contenuto, data_invio, created_at, received_at, sent_at, from_email, direction, emails, tread, linked_manually, link_status'
 const MAX_RIGHE = 1000
 
@@ -65,6 +65,43 @@ export async function contestoTicket(
 
   if (!ticketId) return errore('Manca il ticket.', 400)
 
+  const utente = await contestoUtenteEmail()
+  if (!utente.ok) return utente
+  const { supabase, userId } = utente
+
+  const { data: ticket, error: ticketError } = await supabase
+    .from('ticket')
+    .select(colonneTicket)
+    .eq('id', ticketId)
+    .maybeSingle()
+
+  if (ticketError) {
+    logErrore('errore ticket', ticketError)
+    return errore('Non riesco a leggere il ticket.', 500)
+  }
+
+  if (!ticket) return errore('Ticket non trovato.', 404)
+
+  return {
+    ok: true,
+    supabase,
+    userId,
+    ticket: ticket as unknown as TicketBase & Record<string, unknown>,
+  }
+}
+
+/**
+ * Sessione → profilo e ruolo, senza ticket: per le API AI che leggono le
+ * email con i permessi dell'utente (RLS), come il riepilogo per topic.
+ */
+export async function contestoUtenteEmail(): Promise<
+  { ok: true; supabase: SupabaseClient; userId: string } | { ok: false; response: NextResponse }
+> {
+  const errore = (message: string, status: number) => ({
+    ok: false as const,
+    response: NextResponse.json({ ok: false, message }, { status }),
+  })
+
   const cookieStore = await cookies()
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -107,25 +144,7 @@ export async function contestoTicket(
     return errore('Il tuo profilo non ha i permessi per leggere le email dei ticket.', 403)
   }
 
-  const { data: ticket, error: ticketError } = await supabase
-    .from('ticket')
-    .select(colonneTicket)
-    .eq('id', ticketId)
-    .maybeSingle()
-
-  if (ticketError) {
-    logErrore('errore ticket', ticketError)
-    return errore('Non riesco a leggere il ticket.', 500)
-  }
-
-  if (!ticket) return errore('Ticket non trovato.', 404)
-
-  return {
-    ok: true,
-    supabase: supabase as unknown as SupabaseClient,
-    userId: user.id,
-    ticket: ticket as unknown as TicketBase & Record<string, unknown>,
-  }
+  return { ok: true, supabase: supabase as unknown as SupabaseClient, userId: user.id }
 }
 
 function citaTag(row: MailThreadRow, tag: string) {
@@ -159,7 +178,7 @@ export async function raccogliThreadDelTicket(
 ): Promise<{ ok: true; threads: ThreadDelTicket[]; parziale: boolean } | { ok: false; timeout: boolean }> {
   const { data: collegate, error: erroreCollegate } = await supabase
     .from('mail_threads')
-    .select(COLONNE)
+    .select(COLONNE_MAIL)
     .eq('n_tag', tag)
     .limit(MAX_RIGHE)
 
@@ -176,7 +195,7 @@ export async function raccogliThreadDelTicket(
   if (tagSicuro.length >= 3) {
     const { data, error } = await supabase
       .from('mail_threads')
-      .select(COLONNE)
+      .select(COLONNE_MAIL)
       .or(`subject.ilike.%${tagSicuro}%,topic.ilike.%${tagSicuro}%,contenuto.ilike.%${tagSicuro}%`)
       .order('created_at', { ascending: false })
       .limit(MAX_RIGHE)
@@ -204,7 +223,7 @@ export async function raccogliThreadDelTicket(
   if (token.length > 0) {
     const { data, error } = await supabase
       .from('mail_threads')
-      .select(COLONNE)
+      .select(COLONNE_MAIL)
       .or(token.flatMap((t) => [`topic.ilike.%${t}%`, `subject.ilike.%${t}%`]).join(','))
       .limit(MAX_RIGHE)
 

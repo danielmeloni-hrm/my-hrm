@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { createClient } from '@/lib/supabase'
 import AppPage from '@/components/ui/AppPage'
 import HomeDashboard from '@/components/home/HomeDashboard'
-import HomeOverview from '@/components/home/HomeOverview'
+import HomeOverview, { type Ambito } from '@/components/home/HomeOverview'
 import type { HomeData } from '@/components/home/widgets'
 import { useRealtimeTable } from '@/hooks/useRealtimeTable'
 
@@ -35,6 +35,26 @@ export default function HomePage() {
   const [nomeUtente, setNomeUtente] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const [errore, setErrore] = useState<string | null>(null)
+  /**
+   * La Home mostra i ticket assegnati a chi la sta guardando; "Tutti"
+   * allarga al team. La scelta resta salvata nel browser.
+   */
+  const [ambito, setAmbitoState] = useState<Ambito>('miei')
+  useEffect(() => {
+    try {
+      if (window.localStorage.getItem('myhrm-home-ambito') === 'tutti') setAmbitoState('tutti')
+    } catch {
+      /* archivio del browser non disponibile */
+    }
+  }, [])
+  const setAmbito = (valore: Ambito) => {
+    setAmbitoState(valore)
+    try {
+      window.localStorage.setItem('myhrm-home-ambito', valore)
+    } catch {
+      /* archivio del browser non disponibile */
+    }
+  }
   /** Orario dell'ultimo caricamento riuscito dei ticket. */
   const [syncedAt, setSyncedAt] = useState<Date | null>(null)
 
@@ -142,21 +162,39 @@ export default function HomePage() {
     onChange: fetchTickets,
   })
 
+  const ticketVisibili = useMemo(
+    () =>
+      ambito === 'miei' && userId
+        ? tickets.filter((t) => String(t.assignee ?? '') === userId)
+        : tickets,
+    [tickets, ambito, userId]
+  )
+
   const data: HomeData = useMemo(
-    () => ({ tickets, profili, userId }),
-    [tickets, profili, userId]
+    () => ({ tickets: ticketVisibili, profili, userId }),
+    [ticketVisibili, profili, userId]
   )
 
   const saluto = useSaluto()
   const titolo = `${saluto}${nomeUtente ? ` ${nomeUtente}` : ''},`
 
   const azioni = (
+    <>
+      <div className="ui-seg" role="group" aria-label="Ticket mostrati nella Home">
+        <button type="button" aria-pressed={ambito === 'miei'} onClick={() => setAmbito('miei')}>
+          I miei ticket
+        </button>
+        <button type="button" aria-pressed={ambito === 'tutti'} onClick={() => setAmbito('tutti')}>
+          Tutto il team
+        </button>
+      </div>
     <Link href="/new_ticket" className="ui-btn ui-btn-primary">
       Crea attività
       <span className="arr" aria-hidden="true">
         →
       </span>
     </Link>
+    </>
   )
 
   if (loading) {
@@ -182,7 +220,7 @@ export default function HomePage() {
         </p>
       )}
 
-      <HomeOverview tickets={tickets} userId={userId} />
+      <HomeOverview tickets={ticketVisibili} userId={userId} ambito={ambito} />
 
       <section id="le-tue-card" className="mt-12 flex flex-col gap-6 scroll-mt-6" aria-labelledby="h-card">
         <div className="ui-section-head">

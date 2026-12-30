@@ -2,6 +2,7 @@ import type { LucideIcon } from 'lucide-react'
 import {
   AlertTriangle,
   BarChart3,
+  BookOpen,
   Building2,
   CalendarCheck,
   CalendarDays,
@@ -11,6 +12,7 @@ import {
   Home,
   KeyRound,
   KanbanSquare,
+  LayoutDashboard,
   LayoutList,
   ListChecks,
   Mail,
@@ -53,6 +55,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { name: 'Nuova attività', path: '/new_ticket', Icon: PlusCircle },
       { name: 'Attività in lavorazione', path: '/dashboard_in_lavorazione', Icon: ListChecks },
       { name: 'Note', path: '/note_board', Icon: StickyNote },
+      { name: 'Overview progetti', path: '/overview_progetti', Icon: LayoutDashboard },
     ],
   },
   {
@@ -89,6 +92,7 @@ export const NAV_GROUPS: NavGroup[] = [
     Icon: FolderOpen,
     items: [
       { name: 'Documenti e progetti', path: '/progetti', Icon: FolderOpen },
+      { name: 'Knowledge', path: '/knowledge', Icon: BookOpen },
       { name: 'Report', path: '/report_progetti', Icon: BarChart3 },
       { name: 'Clienti', path: '/clienti', Icon: Building2 },
       { name: 'Risorse', path: '/risorse', Icon: Users },
@@ -129,6 +133,8 @@ export const NEW_DEFAULT_VISIBLE_PATHS = [
   '/risorse',
   '/segnalazioni',
   '/ferie',
+  '/knowledge',
+  '/overview_progetti',
 ]
 
 /** Pagine fuori dal menu, con il gruppo da mostrare nell'eyebrow. */

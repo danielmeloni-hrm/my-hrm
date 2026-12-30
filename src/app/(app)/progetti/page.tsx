@@ -4,6 +4,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase";
 import AppPage from "@/components/ui/AppPage";
 import { useRealtimeTable } from "@/hooks/useRealtimeTable";
+import TicketCollegatiDrawer, {
+  ChipTicket,
+  SELECT_COLLEGAMENTI,
+  raggruppaCollegamenti,
+  type TicketCollegato,
+} from "@/components/progetti/TicketCollegati";
+import { confirmDialog } from "@/lib/dialogs";
+import DocCensimento, { type ProposteDoc } from "@/components/progetti/DocCensimento";
 import AppCard from "@/components/ui/AppCard";
 import AppButton from "@/components/ui/AppButton";
 import {
@@ -25,6 +33,7 @@ import {
   Trash2,
   X,
   Columns3,
+  Link2,
 } from "lucide-react";
 import {
   SiGoogletagmanager,
@@ -109,6 +118,7 @@ const TABLE_COLUMNS = [
   { key: "nome_evolutiva", label: "Nome evolutiva" },
   { key: "numero_change", label: "Numero change" },
   { key: "documento", label: "Documento" },
+  { key: "ticket", label: "Ticket collegati" },
   { key: "sviluppo", label: "Sviluppo" },
   { key: "step_workflow", label: "Step Workflow" },
 ] as const;
@@ -762,15 +772,15 @@ function StepSelectMulti({
       <button
         type="button"
         onClick={() => setOpen((prev) => !prev)}
-        className="w-full min-h-[42px] rounded-xl border border-gray-200 bg-white px-3 py-2 text-left flex items-center justify-between gap-3 hover:border-gray-300"
+        className="w-full min-h-[42px] rounded-xl border border-[var(--ui-divider)] bg-[var(--ui-card)] px-3 py-2 text-left flex items-center justify-between gap-3 hover:border-[var(--ui-fg-2)]"
       >
-        <span className="text-[11px] font-bold text-slate-700 truncate">
+        <span className="text-[11px] font-bold text-[var(--ui-fg)] truncate">
           {summary}
         </span>
         {open ? (
-          <ChevronUp size={16} className="text-slate-500 shrink-0" />
+          <ChevronUp size={16} className="text-[var(--ui-fg-2)] shrink-0" />
         ) : (
-          <ChevronDown size={16} className="text-slate-500 shrink-0" />
+          <ChevronDown size={16} className="text-[var(--ui-fg-2)] shrink-0" />
         )}
       </button>
 
@@ -790,7 +800,7 @@ function StepSelectMulti({
       )}
 
       {open && (
-        <div className="absolute z-30 mt-2 w-full rounded-xl border border-gray-200 bg-white shadow-xl p-2 max-h-72 overflow-auto">
+        <div className="absolute z-30 mt-2 w-full rounded-xl border border-[var(--ui-divider)] bg-[var(--ui-card)] shadow-xl p-2 max-h-72 overflow-auto">
           <div className="grid grid-cols-1 gap-2">
             {options.map((option) => {
               const active = values.includes(option);
@@ -801,7 +811,7 @@ function StepSelectMulti({
                   className={`flex items-center gap-2 rounded-lg border px-3 py-2 cursor-pointer transition ${
                     active
                       ? getStepBadgeClass(option)
-                      : "bg-white border-gray-200 text-slate-600"
+                      : "bg-[var(--ui-card)] border-[var(--ui-divider)] text-slate-600"
                   }`}
                 >
                   <input
@@ -903,25 +913,21 @@ function ColumnVisibilityMenu({
 
   return (
     <div className="relative" ref={containerRef}>
-      <AppButton
+      <button
         type="button"
-        variant="secondary"
         onClick={() => setOpen((prev) => !prev)}
-        className="h-11 inline-flex items-center gap-2"
+        className={`ui-btn ui-btn-sm ${open ? "ui-btn-ink" : "ui-btn-ghost"}`}
+        aria-expanded={open}
         title="Scegli le colonne da mostrare"
       >
-        <Columns3 size={16} />
+        <Columns3 size={14} aria-hidden="true" />
         Colonne
-        {hiddenCount > 0 && (
-          <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-slate-800 px-1 text-[11px] font-bold text-white">
-            {hiddenCount}
-          </span>
-        )}
-      </AppButton>
+        {hiddenCount > 0 && <span>({hiddenCount} nascoste)</span>}
+      </button>
 
       {open && (
-        <div className="absolute right-0 z-30 mt-2 w-64 rounded-xl border border-gray-200 bg-white shadow-xl p-2">
-          <div className="px-2 py-1 text-[11px] font-black uppercase tracking-widest text-slate-400">
+        <div className="ui-popover-menu absolute right-0 z-30 mt-2 w-64">
+          <div className="ui-meta mb-1 text-[11px] uppercase tracking-wider text-[var(--ui-fg-2)]">
             Colonne visibili
           </div>
 
@@ -929,7 +935,7 @@ function ColumnVisibilityMenu({
             {TABLE_COLUMNS.map((col) => (
               <label
                 key={col.key}
-                className="flex items-center gap-2 rounded-lg px-2 py-2 cursor-pointer hover:bg-slate-50"
+                className="flex cursor-pointer items-center gap-2 rounded px-1 py-1.5 hover:bg-[var(--ui-sunken)]"
               >
                 <input
                   type="checkbox"
@@ -937,18 +943,16 @@ function ColumnVisibilityMenu({
                   onChange={() => toggleColumn(col.key)}
                   className="rounded"
                 />
-                <span className="text-xs font-semibold text-slate-700">
-                  {col.label}
-                </span>
+                <span className="text-[13px] text-[var(--ui-fg)]">{col.label}</span>
               </label>
             ))}
           </div>
 
-          <div className="mt-1 border-t border-gray-100 pt-2 px-2">
+          <div className="mt-1 border-t border-[var(--ui-divider)] pt-2">
             <button
               type="button"
               onClick={() => onChange({ ...DEFAULT_COLUMN_VISIBILITY })}
-              className="text-[11px] font-bold text-slate-400 hover:text-slate-600"
+              className="ui-link-arrow !min-h-0"
             >
               Mostra tutte
             </button>
@@ -1016,9 +1020,9 @@ function ProjectModal({
   const renderStepRow = (col: StepColumn) => (
     <div
       key={col.key}
-      className="grid grid-cols-1 lg:grid-cols-[280px_320px_1fr] gap-3 items-start rounded-xl border border-gray-200 bg-white px-4 py-4"
+      className="grid grid-cols-1 lg:grid-cols-[280px_320px_1fr] gap-3 items-start rounded-xl border border-[var(--ui-divider)] bg-[var(--ui-card)] px-4 py-4"
     >
-      <div className="text-sm font-semibold text-slate-700 pt-2">
+      <div className="text-sm font-semibold text-[var(--ui-fg)] pt-2">
         {col.label}
       </div>
 
@@ -1062,7 +1066,7 @@ function ProjectModal({
           }
           placeholder="Aggiungi note per questo step..."
           rows={2}
-          className="w-full rounded-xl border border-gray-200 bg-slate-50 px-3 py-2 text-sm text-slate-700 outline-none resize-none focus:ring-2 focus:ring-blue-100"
+          className="w-full rounded-xl border border-[var(--ui-divider)] bg-[var(--ui-sunken)] px-3 py-2 text-sm text-[var(--ui-fg)] outline-none resize-none focus:ring-2 focus:ring-[color-mix(in_srgb,var(--ui-link)_25%,transparent)]"
         />
       </div>
     </div>
@@ -1074,12 +1078,12 @@ function ProjectModal({
         padded={false}
         className="flex w-full w-full max-h-[calc(90vh-100px)] flex-col overflow-hidden shadow-2xl"
       >
-        <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-gray-100">
+        <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[var(--ui-divider)]">
           <div>
-            <h2 className="text-xl font-bold text-slate-800">
+            <h2 className="text-xl font-bold text-[var(--ui-fg)]">
               {mode === "create" ? "Nuovo progetto" : "Modifica progetto"}
             </h2>
-            <p className="text-xs text-slate-400">
+            <p className="text-xs text-[var(--ui-fg-2)]">
               Gestisci evolutiva, change, documento, step e note operative
             </p>
           </div>
@@ -1103,29 +1107,29 @@ function ProjectModal({
 
         <div className="min-h-0 flex-1 overflow-y-auto p-6 space-y-8">
           <div>
-            <label className="block mb-2 text-[11px] font-black uppercase tracking-widest text-slate-500">
+            <label className="block mb-2 text-[11px] font-semibold uppercase tracking-widest text-[var(--ui-fg-2)]">
               Nome evolutiva
             </label>
             <input
               value={form.nome_evolutiva}
               onChange={(e) => onChange({ nome_evolutiva: e.target.value })}
               placeholder="Nome evolutiva..."
-              className={`w-full rounded-xl border px-4 py-3 text-2xl font-bold text-slate-800 outline-none focus:ring-2 ${
+              className={`w-full rounded-xl border px-4 py-3 text-2xl font-bold text-[var(--ui-fg)] outline-none focus:ring-2 ${
                 invalidFields.includes("nome_evolutiva")
                   ? "border-red-400 bg-red-50 focus:ring-red-100"
-                  : "border-gray-200 focus:ring-blue-100"
+                  : "border-[var(--ui-divider)] focus:ring-[color-mix(in_srgb,var(--ui-link)_25%,transparent)]"
               }`}
             />
           </div>
 
-          <div className="rounded-2xl border border-gray-100 bg-slate-50/60 p-4">
-            <div className="mb-4 text-[11px] font-black uppercase tracking-widest text-slate-500">
+          <div className="rounded-2xl border border-[var(--ui-divider)] bg-[var(--ui-sunken)]/60 p-4">
+            <div className="mb-4 text-[11px] font-semibold uppercase tracking-widest text-[var(--ui-fg-2)]">
               Dati principali
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
               <div>
-                <label className="block mb-2 text-[11px] font-black uppercase tracking-widest text-slate-500">
+                <label className="block mb-2 text-[11px] font-semibold uppercase tracking-widest text-[var(--ui-fg-2)]">
                   Cliente
                 </label>
                 <select
@@ -1140,10 +1144,10 @@ function ProjectModal({
                           : "",
                     })
                   }
-                  className={`w-full rounded-xl border bg-white px-3 py-3 text-sm text-slate-700 outline-none focus:ring-2 ${
+                  className={`w-full rounded-xl border bg-[var(--ui-card)] px-3 py-3 text-sm text-[var(--ui-fg)] outline-none focus:ring-2 ${
                     invalidFields.includes("cliente_id")
                       ? "border-red-400 bg-red-50 focus:ring-red-100"
-                      : "border-gray-200 focus:ring-blue-100"
+                      : "border-[var(--ui-divider)] focus:ring-[color-mix(in_srgb,var(--ui-link)_25%,transparent)]"
                   }`}
                 >
                   <option value="">Seleziona cliente</option>
@@ -1156,17 +1160,17 @@ function ProjectModal({
               </div>
 
               <div>
-                <label className="block mb-2 text-[11px] font-black uppercase tracking-widest text-slate-500">
+                <label className="block mb-2 text-[11px] font-semibold uppercase tracking-widest text-[var(--ui-fg-2)]">
                   Applicativo
                 </label>
                 {isEsselunga ? (
                   <select
                     value={form.applicativo}
                     onChange={(e) => onChange({ applicativo: e.target.value })}
-                    className={`w-full rounded-xl border bg-white px-3 py-3 text-sm text-slate-700 outline-none focus:ring-2 ${
+                    className={`w-full rounded-xl border bg-[var(--ui-card)] px-3 py-3 text-sm text-[var(--ui-fg)] outline-none focus:ring-2 ${
                       invalidFields.includes("applicativo")
                         ? "border-red-400 bg-red-50 focus:ring-red-100"
-                        : "border-gray-200 focus:ring-blue-100"
+                        : "border-[var(--ui-divider)] focus:ring-[color-mix(in_srgb,var(--ui-link)_25%,transparent)]"
                     }`}
                   >
                     <option value="">Seleziona applicativo</option>
@@ -1177,54 +1181,54 @@ function ProjectModal({
                     ))}
                   </select>
                 ) : (
-                  <div className="rounded-xl border border-dashed border-gray-200 bg-white px-3 py-3 text-xs font-bold text-slate-400">
+                  <div className="rounded-xl border border-dashed border-[var(--ui-divider)] bg-[var(--ui-card)] px-3 py-3 text-xs font-bold text-[var(--ui-fg-2)]">
                     Disponibile solo per Esselunga
                   </div>
                 )}
               </div>
 
               <div>
-                <label className="block mb-2 text-[11px] font-black uppercase tracking-widest text-slate-500">
+                <label className="block mb-2 text-[11px] font-semibold uppercase tracking-widest text-[var(--ui-fg-2)]">
                   Versione
                 </label>
                 <input
                   value={form.versione}
                   onChange={(e) => onChange({ versione: e.target.value })}
                   placeholder="Versione"
-                  className="w-full rounded-xl border border-gray-200 bg-white px-3 py-3 text-sm text-slate-700 outline-none focus:ring-2 focus:ring-blue-100"
+                  className="w-full rounded-xl border border-[var(--ui-divider)] bg-[var(--ui-card)] px-3 py-3 text-sm text-[var(--ui-fg)] outline-none focus:ring-2 focus:ring-[color-mix(in_srgb,var(--ui-link)_25%,transparent)]"
                 />
               </div>
 
               <div>
-                <label className="block mb-2 text-[11px] font-black uppercase tracking-widest text-slate-500">
+                <label className="block mb-2 text-[11px] font-semibold uppercase tracking-widest text-[var(--ui-fg-2)]">
                   Numero change
                 </label>
                 <input
                   value={form.numero_change}
                   onChange={(e) => onChange({ numero_change: e.target.value })}
                   placeholder="Change"
-                  className="w-full rounded-xl border border-gray-200 bg-white px-3 py-3 text-sm text-slate-700 outline-none focus:ring-2 focus:ring-blue-100"
+                  className="w-full rounded-xl border border-[var(--ui-divider)] bg-[var(--ui-card)] px-3 py-3 text-sm text-[var(--ui-fg)] outline-none focus:ring-2 focus:ring-[color-mix(in_srgb,var(--ui-link)_25%,transparent)]"
                 />
               </div>
 
               <div className="md:col-span-2 xl:col-span-2">
-                <label className="block mb-2 text-[11px] font-black uppercase tracking-widest text-slate-500">
+                <label className="block mb-2 text-[11px] font-semibold uppercase tracking-widest text-[var(--ui-fg-2)]">
                   Link documento
                 </label>
                 <input
                   value={form.document_link}
                   onChange={(e) => onChange({ document_link: e.target.value })}
                   placeholder="Link documento"
-                  className={`w-full rounded-xl border bg-white px-3 py-3 text-sm text-slate-700 outline-none focus:ring-2 ${
+                  className={`w-full rounded-xl border bg-[var(--ui-card)] px-3 py-3 text-sm text-[var(--ui-fg)] outline-none focus:ring-2 ${
                     invalidFields.includes("document_link")
                       ? "border-red-400 bg-red-50 focus:ring-red-100"
-                      : "border-gray-200 focus:ring-blue-100"
+                      : "border-[var(--ui-divider)] focus:ring-[color-mix(in_srgb,var(--ui-link)_25%,transparent)]"
                   }`}
                 />
               </div>
 
               <div className="md:col-span-2 xl:col-span-3">
-                <label className="block mb-2 text-[11px] font-black uppercase tracking-widest text-slate-500">
+                <label className="block mb-2 text-[11px] font-semibold uppercase tracking-widest text-[var(--ui-fg-2)]">
                   Note generali
                 </label>
                 <textarea
@@ -1232,19 +1236,19 @@ function ProjectModal({
                   onChange={(e) => onChange({ note_generali: e.target.value })}
                   placeholder="Note generali del documento..."
                   rows={4}
-                  className="w-full rounded-xl border border-gray-200 bg-white px-3 py-3 text-sm text-slate-700 outline-none resize-none focus:ring-2 focus:ring-blue-100"
+                  className="w-full rounded-xl border border-[var(--ui-divider)] bg-[var(--ui-card)] px-3 py-3 text-sm text-[var(--ui-fg)] outline-none resize-none focus:ring-2 focus:ring-[color-mix(in_srgb,var(--ui-link)_25%,transparent)]"
                 />
               </div>
             </div>
           </div>
 
-          <div className="rounded-2xl border border-gray-100 bg-slate-50/60 p-4">
+          <div className="rounded-2xl border border-[var(--ui-divider)] bg-[var(--ui-sunken)]/60 p-4">
             <div className="mb-4 flex items-center justify-between gap-3">
               <div>
-                <div className="text-[11px] font-black uppercase tracking-widest text-slate-500">
+                <div className="text-[11px] font-semibold uppercase tracking-widest text-[var(--ui-fg-2)]">
                   Sviluppo
                 </div>
-                <p className="mt-1 text-xs text-slate-400">
+                <p className="mt-1 text-xs text-[var(--ui-fg-2)]">
                   Elenca cosa dovrà essere sviluppato in questo documento, con lo stato di ciascuna voce
                 </p>
               </div>
@@ -1265,7 +1269,7 @@ function ProjectModal({
             </div>
 
             {form.sviluppo_voci.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-gray-200 bg-white px-4 py-6 text-center text-sm font-bold text-slate-400">
+              <div className="rounded-xl border border-dashed border-[var(--ui-divider)] bg-[var(--ui-card)] px-4 py-6 text-center text-sm font-bold text-[var(--ui-fg-2)]">
                 Nessuna voce di sviluppo. Aggiungine una con &quot;Aggiungi Sviluppo&quot;.
               </div>
             ) : (
@@ -1273,10 +1277,10 @@ function ProjectModal({
                 {form.sviluppo_voci.map((voce, index) => (
                   <div
                     key={voce.id}
-                    className="grid grid-cols-1 lg:grid-cols-[1fr_220px_220px_44px] gap-3 items-start rounded-xl border border-gray-200 bg-white px-4 py-4"
+                    className="grid grid-cols-1 lg:grid-cols-[1fr_220px_220px_44px] gap-3 items-start rounded-xl border border-[var(--ui-divider)] bg-[var(--ui-card)] px-4 py-4"
                   >
                     <div>
-                      <label className="block mb-2 text-[11px] font-black uppercase tracking-widest text-slate-500">
+                      <label className="block mb-2 text-[11px] font-semibold uppercase tracking-widest text-[var(--ui-fg-2)]">
                         Cosa dovrà essere sviluppato
                       </label>
                       <textarea
@@ -1292,12 +1296,12 @@ function ProjectModal({
                         }
                         placeholder="Descrivi questa voce di sviluppo..."
                         rows={2}
-                        className="w-full rounded-xl border border-gray-200 bg-slate-50 px-3 py-2 text-sm text-slate-700 outline-none resize-none focus:ring-2 focus:ring-blue-100"
+                        className="w-full rounded-xl border border-[var(--ui-divider)] bg-[var(--ui-sunken)] px-3 py-2 text-sm text-[var(--ui-fg)] outline-none resize-none focus:ring-2 focus:ring-[color-mix(in_srgb,var(--ui-link)_25%,transparent)]"
                       />
                     </div>
 
                     <div>
-                      <label className="block mb-2 text-[11px] font-black uppercase tracking-widest text-slate-500">
+                      <label className="block mb-2 text-[11px] font-semibold uppercase tracking-widest text-[var(--ui-fg-2)]">
                         Stato
                       </label>
                       <StepSelectSingle
@@ -1316,7 +1320,7 @@ function ProjectModal({
                     <div>
                       {voce.stato === "Sostituito" && (
                         <>
-                          <label className="block mb-2 text-[11px] font-black uppercase tracking-widest text-slate-500">
+                          <label className="block mb-2 text-[11px] font-semibold uppercase tracking-widest text-[var(--ui-fg-2)]">
                             Sostituito dal documento n°
                           </label>
                           <input
@@ -1331,7 +1335,7 @@ function ProjectModal({
                               })
                             }
                             placeholder="Es. 12"
-                            className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm text-slate-700 outline-none focus:ring-2 focus:ring-blue-100"
+                            className="w-full rounded-xl border border-[var(--ui-divider)] bg-[var(--ui-card)] px-3 py-2 text-sm text-[var(--ui-fg)] outline-none focus:ring-2 focus:ring-[color-mix(in_srgb,var(--ui-link)_25%,transparent)]"
                           />
                         </>
                       )}
@@ -1363,8 +1367,8 @@ function ProjectModal({
           <div>
             <div className="mb-4 flex items-center justify-between gap-3">
               <div>
-                <h3 className="text-sm font-bold text-slate-700">Workflow</h3>
-                <p className="text-xs text-slate-400">
+                <h3 className="text-sm font-bold text-[var(--ui-fg)]">Workflow</h3>
+                <p className="text-xs text-[var(--ui-fg-2)]">
                   Mostra solo gli step attivi per il cliente selezionato
                 </p>
               </div>
@@ -1383,11 +1387,11 @@ function ProjectModal({
             </div>
 
             {!form.cliente_id ? (
-              <div className="rounded-xl border border-dashed border-gray-200 bg-slate-50 px-4 py-6 text-center text-sm font-bold text-slate-400">
+              <div className="rounded-xl border border-dashed border-[var(--ui-divider)] bg-[var(--ui-sunken)] px-4 py-6 text-center text-sm font-bold text-[var(--ui-fg-2)]">
                 Seleziona un cliente per visualizzare il flusso progetto
               </div>
             ) : activeStepColumns.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-gray-200 bg-slate-50 px-4 py-6 text-center text-sm font-bold text-slate-400">
+              <div className="rounded-xl border border-dashed border-[var(--ui-divider)] bg-[var(--ui-sunken)] px-4 py-6 text-center text-sm font-bold text-[var(--ui-fg-2)]">
                 Nessuno step attivo per questo cliente
               </div>
             ) : (
@@ -1399,7 +1403,7 @@ function ProjectModal({
                     <button
                       type="button"
                       onClick={() => setShowStepsAnyway(true)}
-                      className="w-full rounded-xl border border-dashed border-blue-200 bg-blue-50 px-4 py-4 text-center text-xs font-bold text-blue-600 hover:bg-blue-100"
+                      className="w-full rounded-xl border border-dashed border-blue-200 bg-blue-50 px-4 py-4 text-center text-xs font-bold text-[var(--ui-link)] hover:bg-blue-100"
                     >
                       Documento sostituito — {otherStepColumns.length} step
                       nascosti. Mostra comunque
@@ -1410,7 +1414,7 @@ function ProjectModal({
                         <button
                           type="button"
                           onClick={() => setShowStepsAnyway(false)}
-                          className="text-[11px] font-bold text-slate-400 hover:text-slate-600"
+                          className="text-[11px] font-bold text-[var(--ui-fg-2)] hover:text-[var(--ui-fg)]"
                         >
                           Nascondi step
                         </button>
@@ -1422,7 +1426,7 @@ function ProjectModal({
             )}
           </div>
 
-          <div className="flex justify-end gap-2 pt-4 border-t border-gray-100">
+          <div className="flex justify-end gap-2 pt-4 border-t border-[var(--ui-divider)]">
             <AppButton type="button" variant="secondary" onClick={onClose}>
               Annulla
             </AppButton>
@@ -1460,6 +1464,11 @@ export default function OperationalProjectsPage() {
   const [modalMode, setModalMode] = useState<ModalMode>(null);
   const [createForm, setCreateForm] = useState<FormState>(EMPTY_FORM);
   const [editForm, setEditForm] = useState<FormState>(EMPTY_FORM);
+
+  // Ticket collegati ai documenti (documenti_operativi_ticket).
+  const [collegamenti, setCollegamenti] = useState<Map<string, TicketCollegato[]>>(new Map());
+  const [collegamentiAttivi, setCollegamentiAttivi] = useState(true);
+  const [documentoTicket, setDocumentoTicket] = useState<string | null>(null);
 
   const [filterClienteId, setFilterClienteId] = useState("");
   const [filterApplicativo, setFilterApplicativo] = useState("");
@@ -1684,9 +1693,38 @@ export default function OperationalProjectsPage() {
     setLoading(false);
   }, [normalizeRecord]);
 
+  const loadCollegamenti = useCallback(async () => {
+    const { data, error } = await supabase
+      .from("documenti_operativi_ticket")
+      .select(SELECT_COLLEGAMENTI);
+
+    if (error) {
+      // Tabella non ancora creata: la colonna "Ticket collegati" spiega cosa fare.
+      if (error.code === "42P01" || error.code === "PGRST205" || error.code === "PGRST200") {
+        setCollegamentiAttivi(false);
+      } else {
+        console.error("Errore caricamento ticket collegati:", error.message, error);
+      }
+      return;
+    }
+
+    setCollegamentiAttivi(true);
+    setCollegamenti(raggruppaCollegamenti((data ?? []) as never[]));
+  }, []);
+
   useEffect(() => {
     loadData();
-  }, [loadData]);
+    void loadCollegamenti();
+  }, [loadData, loadCollegamenti]);
+
+  useRealtimeTable({
+    supabase,
+    table: "documenti_operativi_ticket",
+    enabled: collegamentiAttivi,
+    onChange: () => {
+      void loadCollegamenti();
+    },
+  });
 
   useRealtimeTable({
     supabase,
@@ -1796,6 +1834,19 @@ export default function OperationalProjectsPage() {
     return arr;
   }, [filteredRecords, sortKey, sortDirection]);
 
+  const documentoTicketAperto = useMemo(() => {
+    if (!documentoTicket) return null;
+    const r = records.find((x) => String(x.id) === documentoTicket);
+    if (!r) return null;
+    return {
+      id: String(r.id),
+      titolo: r.nome_evolutiva,
+      sottotitolo: [r.cliente_nome, r.applicativo, r.versione ? `v${r.versione}` : ""]
+        .filter(Boolean)
+        .join(" · "),
+    };
+  }, [documentoTicket, records]);
+
   const latestDocuments = useMemo(() => {
     const grouped = sortedRecords.reduce<
       Record<string, OperationalProjectRecord>
@@ -1824,6 +1875,26 @@ export default function OperationalProjectsPage() {
     setModalErrorMessage(null);
     setInvalidFields([]);
   }, []);
+
+  // "Integra" dal controllo #DOC: nuovo documento già compilato.
+  const openCreateFromMail = useCallback((proposta: ProposteDoc) => {
+    setCreateForm({ ...EMPTY_FORM, ...proposta });
+    setEditingId(null);
+    setErrorMessage(null);
+    setModalMode("create");
+    setModalErrorMessage(null);
+    setInvalidFields([]);
+  }, []);
+
+  const documentiCensiti = useMemo(
+    () =>
+      records.map((r) => ({
+        id: r.id,
+        nome_evolutiva: r.nome_evolutiva,
+        document_link: r.document_link,
+      })),
+    [records],
+  );
 
   const closeModal = useCallback(() => {
     setModalMode(null);
@@ -2138,6 +2209,18 @@ export default function OperationalProjectsPage() {
   ]);
 
   const handleDelete = useCallback(async (recordId: string) => {
+    const record = records.find((r) => r.id === recordId);
+    const nTicket = collegamenti.get(String(recordId))?.length ?? 0;
+    const ok = await confirmDialog({
+      title: "Eliminare il documento?",
+      message: `${record?.nome_evolutiva ?? "Il documento"} verrà eliminato definitivamente${
+        nTicket > 0 ? `, insieme ai collegamenti con ${nTicket} ticket (i ticket restano)` : ""
+      }.`,
+      confirmLabel: "Elimina",
+      tone: "danger",
+    });
+    if (!ok) return;
+
     try {
       setSaving(true);
       setErrorMessage(null);
@@ -2160,7 +2243,7 @@ export default function OperationalProjectsPage() {
     } finally {
       setSaving(false);
     }
-  }, []);
+  }, [records, collegamenti]);
 
   const handleSort = useCallback((key: SortKey) => {
     setSortKey((prevKey) => {
@@ -2182,11 +2265,7 @@ export default function OperationalProjectsPage() {
         icon={<FileChartColumnIncreasing size={22} />}
         maxWidth="full"
       >
-        <AppCard className="h-[300px] flex items-center justify-center">
-          <div className="text-sm font-bold text-slate-400">
-            Caricamento progetti...
-          </div>
-        </AppCard>
+        <div className="ui-empty" role="status">Caricamento documenti…</div>
       </AppPage>
     );
   }
@@ -2204,130 +2283,133 @@ export default function OperationalProjectsPage() {
             onChange={handleColumnVisibilityChange}
           />
 
-          <AppButton
+          <button
             type="button"
             onClick={openCreateModal}
-            className="h-11 w-11 p-0 flex items-center justify-center"
-            title="Aggiungi progetto"
+            className="ui-btn ui-btn-sm ui-btn-primary"
           >
-            <Plus size={18} />
-          </AppButton>
+            <Plus size={14} aria-hidden="true" />
+            Nuovo documento
+          </button>
         </div>
       }
     >
-      <div className="space-y-6">
-        <AppCard>
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-[240px_280px_1fr]">
+      <div className="flex flex-col gap-4">
+        <div className="ui-toolbar" role="toolbar" aria-label="Filtri">
+          <DocCensimento
+            supabase={supabase}
+            documenti={documentiCensiti}
+            clienti={clienti}
+            onIntegra={openCreateFromMail}
+          />
+
+          <label className="ui-pill-field">
+            <span>Cerca</span>
+            <input
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Cliente, evolutiva, change…"
+            />
+          </label>
+
+          <label className="ui-pill-field">
+            <span>Cliente</span>
             <select
               value={filterClienteId}
               onChange={(e) => setFilterClienteId(e.target.value)}
-              className="w-full rounded-xl border border-gray-200 bg-white px-3 py-3 text-sm text-slate-700 outline-none focus:ring-2 focus:ring-blue-100"
             >
-              <option value="">Tutti i clienti</option>
+              <option value="">Tutti</option>
               {clienti.map((cliente) => (
                 <option key={cliente.id} value={cliente.id}>
                   {cliente.nome}
                 </option>
               ))}
             </select>
+          </label>
 
-            {isEsselungaFilter ? (
+          {isEsselungaFilter && (
+            <label className="ui-pill-field">
+              <span>Applicativo</span>
               <select
                 value={filterApplicativo}
                 onChange={(e) => setFilterApplicativo(e.target.value)}
-                className="w-full rounded-xl border border-gray-200 bg-white px-3 py-3 text-sm text-slate-700 outline-none focus:ring-2 focus:ring-blue-100"
               >
-                <option value="">Tutti gli applicativi</option>
+                <option value="">Tutti</option>
                 {ESSELUNGA_APPS.map((app) => (
                   <option key={app} value={app}>
                     {app}
                   </option>
                 ))}
               </select>
-            ) : (
-              <div className="rounded-xl border border-dashed border-gray-200 bg-slate-50 px-3 py-3 text-xs font-bold text-slate-400">
-                Disponibile solo selezionando Esselunga
-              </div>
-            )}
+            </label>
+          )}
 
-            <div className="flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-3 text-[12px] font-bold shadow-sm">
-              <Search size={15} className="text-slate-400" />
-              <input
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Cerca cliente / evolutiva / change..."
-                className="w-full bg-transparent text-[12px] font-bold text-slate-700 outline-none placeholder:text-slate-400"
-              />
-            </div>
-          </div>
-        </AppCard>
+          {(search || filterClienteId || filterApplicativo) && (
+            <button
+              type="button"
+              className="ui-btn ui-btn-sm ui-btn-ghost"
+              onClick={() => {
+                setSearch("");
+                setFilterClienteId("");
+                setFilterApplicativo("");
+              }}
+            >
+              <X size={14} aria-hidden="true" />
+              Azzera filtri
+            </button>
+          )}
+        </div>
 
         {errorMessage && (
-          <AppCard className="border-red-200 bg-red-50 text-sm font-bold text-red-700">
+          <div className="ui-banner" data-tone="danger" role="alert">
             {errorMessage}
-          </AppCard>
+          </div>
         )}
 
-        <AppCard padded={false} className="overflow-hidden">
+        <section className="ui-pr-latest" aria-label="Ultimi documenti consegnati">
           <button
             type="button"
             onClick={() => setShowLatest((prev) => !prev)}
-            className="flex w-full items-center justify-between px-4 py-3"
+            className="ui-pr-latest-h"
+            aria-expanded={showLatest}
           >
-            <div className="flex items-center gap-2">
-              <ExternalLink size={16} style={{ color: BRAND }} />
-              <span
-                className="text-xs font-black uppercase"
-                style={{ color: BRAND }}
-              >
-                Ultimi documenti consegnati
-              </span>
-            </div>
-
-            {showLatest ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+            <span className="ui-label m-0">Ultimi documenti consegnati</span>
+            <span className="ui-meta text-[12px] text-[var(--ui-fg-2)]">{latestDocuments.length}</span>
+            {showLatest ? <ChevronUp size={15} aria-hidden="true" /> : <ChevronDown size={15} aria-hidden="true" />}
           </button>
 
           {showLatest && (
-            <div className="px-4 pb-4">
-              <div className="flex flex-wrap gap-3">
-                {latestDocuments.length > 0 ? (
-                  latestDocuments.map((r) => (
-                    <a
-                      key={r.id}
-                      href={r.document_link}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="flex items-center gap-2 rounded-[10px] border border-gray-200 bg-white px-3 py-2 text-xs font-bold text-slate-600 hover:text-[var(--paper-100)]"
-                      onMouseEnter={(e) => {
-                        e.currentTarget.style.background = BRAND;
-                      }}
-                      onMouseLeave={(e) => {
-                        e.currentTarget.style.background = "white";
-                      }}
-                    >
-                      <ExternalLink size={14} />
-                      {r.cliente_nome}
-                      {r.applicativo ? ` - ${r.applicativo}` : ""}
-                      {r.versione ? ` (v${r.versione})` : ""}
-                    </a>
-                  ))
-                ) : (
-                  <div className="text-sm font-bold text-slate-400">
-                    Nessun documento disponibile
-                  </div>
-                )}
-              </div>
+            <div className="flex flex-wrap gap-2 px-4 pb-4">
+              {latestDocuments.length > 0 ? (
+                latestDocuments.map((r) => (
+                  <a
+                    key={r.id}
+                    href={r.document_link}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="ui-btn ui-btn-sm ui-btn-ghost"
+                  >
+                    <ExternalLink size={13} aria-hidden="true" />
+                    {r.cliente_nome}
+                    {r.applicativo ? ` · ${r.applicativo}` : ""}
+                    {r.versione ? ` v${r.versione}` : ""}
+                  </a>
+                ))
+              ) : (
+                <span className="text-sm text-[var(--ui-fg-2)]">Nessun documento disponibile.</span>
+              )}
             </div>
           )}
-        </AppCard>
+        </section>
 
         <AppCard padded={false} className="overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="min-w-full text-sm">
-              <thead style={{ background: BRAND_BG, color: BRAND }}>
+          <div className="ui-table-wrap">
+            <table className="ui-table ui-table-edit ui-pr-table">
+              <thead>
                 <tr>
                   {columnVisibility.cliente && (
-                    <th className="px-4 py-4 text-left text-[11px] font-black uppercase tracking-widest">
+                    <th>
                       <SortHeader
                         label="Cliente"
                         sortKey="cliente_nome"
@@ -2338,7 +2420,7 @@ export default function OperationalProjectsPage() {
                     </th>
                   )}
                   {columnVisibility.applicativo && (
-                    <th className="px-4 py-4 text-left text-[11px] font-black uppercase tracking-widest">
+                    <th>
                       <SortHeader
                         label="Applicativo"
                         sortKey="applicativo"
@@ -2349,7 +2431,7 @@ export default function OperationalProjectsPage() {
                     </th>
                   )}
                   {columnVisibility.versione && (
-                    <th className="px-4 py-4 text-left text-[11px] font-black uppercase tracking-widest">
+                    <th>
                       <SortHeader
                         label="Versione"
                         sortKey="versione"
@@ -2360,7 +2442,7 @@ export default function OperationalProjectsPage() {
                     </th>
                   )}
                   {columnVisibility.nome_evolutiva && (
-                    <th className="px-4 py-4 text-left text-[11px] font-black uppercase tracking-widest">
+                    <th>
                       <SortHeader
                         label="Nome evolutiva"
                         sortKey="nome_evolutiva"
@@ -2371,7 +2453,7 @@ export default function OperationalProjectsPage() {
                     </th>
                   )}
                   {columnVisibility.numero_change && (
-                    <th className="px-4 py-4 text-left text-[11px] font-black uppercase tracking-widest">
+                    <th>
                       <SortHeader
                         label="Numero change"
                         sortKey="numero_change"
@@ -2382,21 +2464,24 @@ export default function OperationalProjectsPage() {
                     </th>
                   )}
                   {columnVisibility.documento && (
-                    <th className="px-4 py-4 text-center text-[11px] font-black uppercase tracking-widest">
+                    <th className="text-center">
                       Documento
                     </th>
                   )}
+                  {columnVisibility.ticket && (
+                    <th className="min-w-[200px]">Ticket collegati</th>
+                  )}
                   {columnVisibility.sviluppo && (
-                    <th className="px-4 py-4 text-left text-[11px] font-black uppercase tracking-widest">
+                    <th>
                       Sviluppo
                     </th>
                   )}
                   {columnVisibility.step_workflow && (
-                    <th className="px-4 py-4 text-left text-[11px] font-black uppercase tracking-widest">
+                    <th>
                       Step Workflow
                     </th>
                   )}
-                  <th className="px-4 py-4 text-right text-[11px] font-black uppercase tracking-widest">
+                  <th className="text-right">
                     <SortHeader
                       label="Azioni"
                       sortKey="updated_at"
@@ -2411,67 +2496,85 @@ export default function OperationalProjectsPage() {
 
               <tbody>
                 {sortedRecords.map((record) => (
-                  <tr
-                    key={record.id}
-                    className="border-t border-gray-100 align-top hover:bg-slate-50"
-                  >
+                  <tr key={record.id} className="align-top">
                     {columnVisibility.cliente && (
-                      <td className="px-4 py-4 font-bold text-slate-700">
-                        {record.cliente_nome}
-                      </td>
+                      <td className="ui-pr-strong">{record.cliente_nome}</td>
                     )}
                     {columnVisibility.applicativo && (
-                      <td className="px-4 py-4 font-bold text-slate-700">
-                        {record.applicativo || "—"}
-                      </td>
+                      <td>{record.applicativo || "—"}</td>
                     )}
                     {columnVisibility.versione && (
-                      <td className="px-4 py-4 font-bold text-slate-700">
-                        {record.versione || "—"}
-                      </td>
+                      <td className="ui-meta">{record.versione || "—"}</td>
                     )}
                     {columnVisibility.nome_evolutiva && (
-                      <td className="px-4 py-4">
-                        <div className="font-black leading-tight text-slate-800">
+                      <td>
+                        <button
+                          type="button"
+                          className="ui-pr-title"
+                          onClick={() => startEdit(record)}
+                          title="Modifica il documento"
+                        >
                           {record.nome_evolutiva}
-                        </div>
+                        </button>
                         {record.note_generali && (
-                          <div className="mt-1 max-w-md truncate text-[11px] font-semibold text-slate-400">
+                          <div className="ui-pr-note" title={record.note_generali}>
                             {record.note_generali}
                           </div>
                         )}
                       </td>
                     )}
                     {columnVisibility.numero_change && (
-                      <td className="px-4 py-4 font-bold text-slate-700">
-                        {record.numero_change || "—"}
-                      </td>
+                      <td className="ui-meta">{record.numero_change || "—"}</td>
                     )}
                     {columnVisibility.documento && (
-                      <td className="px-4 py-4 text-center">
-                        <a
-                          href={record.document_link}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-flex h-10 w-10 items-center justify-center rounded-[10px] border border-gray-200 bg-white text-slate-600 transition-colors hover:text-[var(--paper-100)]"
-                          onMouseEnter={(e) => {
-                            e.currentTarget.style.background = BRAND;
-                            e.currentTarget.style.borderColor = BRAND;
-                          }}
-                          onMouseLeave={(e) => {
-                            e.currentTarget.style.background = "white";
-                            e.currentTarget.style.borderColor = "#e5e7eb";
-                          }}
-                          title="Apri documento"
-                        >
-                          <ExternalLink size={16} />
-                        </a>
+                      <td className="text-center">
+                        {record.document_link ? (
+                          <a
+                            href={record.document_link}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="ui-kc-icon"
+                            title="Apri documento"
+                            aria-label={`Apri il documento ${record.nome_evolutiva}`}
+                          >
+                            <ExternalLink size={15} aria-hidden="true" />
+                          </a>
+                        ) : (
+                          "—"
+                        )}
+                      </td>
+                    )}
+                    {columnVisibility.ticket && (
+                      <td>
+                        {collegamentiAttivi ? (
+                          <div className="ui-pr-tickets">
+                            {(collegamenti.get(String(record.id)) ?? []).map((t) => (
+                              <ChipTicket key={t.linkId} ticket={t} />
+                            ))}
+                            <button
+                              type="button"
+                              className="ui-pr-add"
+                              onClick={() => setDocumentoTicket(String(record.id))}
+                              title="Collega o scollega ticket"
+                            >
+                              <Link2 size={12} aria-hidden="true" />
+                              {(collegamenti.get(String(record.id)) ?? []).length === 0 ? "Collega" : "Gestisci"}
+                            </button>
+                          </div>
+                        ) : (
+                          <span
+                            className="text-[12px] text-[var(--ui-fg-2)]"
+                            title="Esegui supabase/documenti_operativi_ticket.sql per attivare i collegamenti"
+                          >
+                            Da attivare
+                          </span>
+                        )}
                       </td>
                     )}
                     {columnVisibility.sviluppo && (
-                      <td className="px-4 py-4">
+                      <td>
                         {record.sviluppo_voci.length === 0 ? (
-                          <span className="text-[11px] font-bold text-slate-300">
+                          <span className="text-[var(--ui-fg-2)]">
                             —
                           </span>
                         ) : (
@@ -2523,7 +2626,7 @@ export default function OperationalProjectsPage() {
                       </td>
                     )}
                     {columnVisibility.step_workflow && (
-                      <td className="px-4 py-4">
+                      <td>
                         {record.step_documento_operativo === "Sostituito" &&
                         !expandedStepRows.has(record.id) ? (
                           <button
@@ -2551,7 +2654,7 @@ export default function OperationalProjectsPage() {
                                 onClick={() =>
                                   toggleExpandedStepRow(record.id)
                                 }
-                                className="text-[11px] font-bold text-slate-400 hover:text-slate-600"
+                                className="ui-link-arrow !min-h-0 text-[12px]"
                                 title="Nascondi step"
                               >
                                 Nascondi
@@ -2561,25 +2664,26 @@ export default function OperationalProjectsPage() {
                         )}
                       </td>
                     )}
-                    <td className="px-4 py-4">
-                      <div className="flex items-center justify-end gap-2">
-                        <AppButton
+                    <td>
+                      <div className="flex items-center justify-end gap-1">
+                        <button
                           type="button"
                           onClick={() => startEdit(record)}
-                          className="h-10 w-10 p-0 flex items-center justify-center"
+                          className="ui-kc-icon"
                           title="Modifica"
+                          aria-label={`Modifica ${record.nome_evolutiva}`}
                         >
-                          <Pencil size={15} />
-                        </AppButton>
-                        <AppButton
+                          <Pencil size={15} aria-hidden="true" />
+                        </button>
+                        <button
                           type="button"
-                          variant="danger"
                           onClick={() => handleDelete(record.id)}
-                          className="h-10 w-10 p-0 flex items-center justify-center"
+                          className="ui-kc-icon ui-kc-icon-danger"
                           title="Elimina"
+                          aria-label={`Elimina ${record.nome_evolutiva}`}
                         >
-                          <Trash2 size={15} />
-                        </AppButton>
+                          <Trash2 size={15} aria-hidden="true" />
+                        </button>
                       </div>
                     </td>
                   </tr>
@@ -2592,9 +2696,9 @@ export default function OperationalProjectsPage() {
                         TABLE_COLUMNS.filter((col) => columnVisibility[col.key])
                           .length + 1
                       }
-                      className="px-4 py-10 text-center font-bold text-slate-400"
+                      className="!py-10 text-center text-[var(--ui-fg-2)]"
                     >
-                      Nessun progetto salvato.
+                      {records.length === 0 ? "Nessun documento salvato." : "Nessun documento con questi filtri."}
                     </td>
                   </tr>
                 )}
@@ -2631,6 +2735,14 @@ export default function OperationalProjectsPage() {
           onChange={(patch) => setEditForm((prev) => ({ ...prev, ...patch }))}
           errorMessage={modalErrorMessage}
           invalidFields={invalidFields}
+        />
+
+        <TicketCollegatiDrawer
+          supabase={supabase}
+          documento={documentoTicketAperto}
+          collegati={documentoTicket ? collegamenti.get(documentoTicket) ?? [] : []}
+          onClose={() => setDocumentoTicket(null)}
+          onCambio={() => void loadCollegamenti()}
         />
       </div>
     </AppPage>

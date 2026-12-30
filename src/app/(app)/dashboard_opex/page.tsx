@@ -9,7 +9,6 @@ import {
   Settings2,
   User,
   Users,
-  X,
 } from "lucide-react";
 import {
   DndContext,
@@ -24,7 +23,11 @@ import {
   closestCenter,
   DragOverlay,
 } from "@dnd-kit/core";
-import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
+import {
+  SortableContext,
+  horizontalListSortingStrategy,
+  verticalListSortingStrategy,
+} from "@dnd-kit/sortable";
 
 import TicketCard, { Ticket } from "@/components/ticket/TicketCard";
 import TicketDragPreview from "@/components/ticket/TicketDragPreview";
@@ -32,7 +35,7 @@ import TicketDetailModal from "@/components/ticket/TicketDetailModal";
 
 import AppPage from "@/components/ui/AppPage";
 import AppCard from "@/components/ui/AppCard";
-import AppButton from "@/components/ui/AppButton";
+import Drawer from "@/components/ui/Drawer";
 import { useRealtimeTable } from "@/hooks/useRealtimeTable";
 import { sendTicketChangeNotification } from "@/lib/ticket-notifications";
 
@@ -220,11 +223,10 @@ function extractTagNumber(tag?: string | null) {
 
 function DroppableColumn({
   id,
-  bgColorClass,
   children,
 }: {
   id: string;
-  bgColorClass: string;
+  bgColorClass?: string;
   children: React.ReactNode;
 }) {
   const { setNodeRef, isOver } = useDroppable({ id });
@@ -232,14 +234,42 @@ function DroppableColumn({
   return (
     <div
       ref={setNodeRef}
-      className={cn(
-        `flex-1 space-y-3 min-h-[620px] p-2.5 rounded-2xl ${bgColorClass} bg-opacity-30 border border-white/50 transition-all duration-200`,
-        isOver && "ring-4 ring-[var(--focus-ring)]/10 bg-white/50 scale-[1.01]"
-      )}
+      className="ui-wk-drop flex-1 min-h-[420px]"
+      data-over={isOver}
     >
       {children}
     </div>
   );
+}
+
+/**
+ * Riquadro "In lavorazione oggi" sopra le colonne: ticket in stato
+ * "In lavorazione" con il flag "in lavorazione ora" attivo. Ci si può
+ * trascinare una scheda: diventa "In lavorazione" con il flag acceso.
+ */
+const OGGI_ID = "in-lavorazione-oggi";
+
+function isInLavorazioneOggi(t: { columnId: string; in_lavorazione_ora?: boolean | null }) {
+  return t.columnId === "in-lavorazione" && Boolean(t.in_lavorazione_ora);
+}
+
+function DroppableOggi({ children }: { children: React.ReactNode }) {
+  const { setNodeRef, isOver } = useDroppable({ id: OGGI_ID });
+
+  return (
+    <div ref={setNodeRef} className="ui-wk-drop row ui-oggi-drop" data-over={isOver}>
+      {children}
+    </div>
+  );
+}
+
+/** Colore del pallino della colonna, dai toni di stato del design system. */
+function tonoColonna(id: string) {
+  if (id === "in-lavorazione") return "work";
+  if (id.startsWith("in-attesa")) return "warn";
+  if (id.startsWith("attenzione")) return "danger";
+  if (id.startsWith("completato")) return "ok";
+  return "idle";
 }
 
 export default function SprintBoardRefactor() {
@@ -436,11 +466,19 @@ export default function SprintBoardRefactor() {
   const dragOriginRef = useRef<Ticket | null>(null);
 
   // Risolve l'id di drop (colonna o ticket) nell'id colonna
+  // Restituisce la colonna di destinazione, oppure OGGI_ID per il riquadro
+  // "In lavorazione oggi".
   const resolveColumnId = (overId: string): string | null => {
+    if (overId === OGGI_ID) return OGGI_ID;
     if (columnIdToStatus[overId]) return overId;
     const overTicket = tickets.find((t) => t.id === overId);
-    return overTicket ? overTicket.columnId : null;
+    if (!overTicket) return null;
+    return isInLavorazioneOggi(overTicket) ? OGGI_ID : overTicket.columnId;
   };
+
+  /** Dove si trova un ticket sulla board: una colonna o il riquadro "oggi". */
+  const posizioneTicket = (t: Ticket) =>
+    isInLavorazioneOggi(t) ? OGGI_ID : t.columnId;
 
   const handleDragStart = (event: DragStartEvent) => {
     const activeId = String(event.active.id);
@@ -462,9 +500,13 @@ export default function SprintBoardRefactor() {
 
     setTickets((prev) => {
       const dragged = prev.find((t) => t.id === activeId);
-      if (!dragged || dragged.columnId === targetColId) return prev;
+      if (!dragged || posizioneTicket(dragged) === targetColId) return prev;
       return prev.map((t) =>
-        t.id === activeId ? { ...t, columnId: targetColId } : t
+        t.id === activeId
+          ? targetColId === OGGI_ID
+            ? { ...t, columnId: "in-lavorazione", in_lavorazione_ora: true }
+            : { ...t, columnId: targetColId, in_lavorazione_ora: false }
+          : t
       );
     });
   };
@@ -509,12 +551,14 @@ export default function SprintBoardRefactor() {
     const targetColId = resolveColumnId(String(over.id));
 
     // Drop non valido o nessun cambio colonna: ripristina l'origine
-    if (!targetColId || targetColId === origin.columnId) {
+    if (!targetColId || targetColId === posizioneTicket(origin)) {
       restoreDraggedTicket();
       return;
     }
 
-    const newStatus = columnIdToStatus[targetColId];
+    const inOggi = targetColId === OGGI_ID;
+    const colonnaFinale = inOggi ? "in-lavorazione" : targetColId;
+    const newStatus = columnIdToStatus[colonnaFinale];
 
     if (!newStatus) {
       restoreDraggedTicket();
@@ -526,8 +570,9 @@ export default function SprintBoardRefactor() {
     const updatePayload: Partial<Ticket> = {
       stato: newStatus,
       ultimo_ping: new Date().toISOString(),
-      in_lavorazione_ora: targetColId === "in-lavorazione",
-      columnId: targetColId,
+      // Solo il riquadro "In lavorazione oggi" accende il flag.
+      in_lavorazione_ora: inOggi,
+      columnId: colonnaFinale,
     };
 
     const ok = await handleUpdateTicket(activeId, updatePayload);
@@ -620,6 +665,8 @@ export default function SprintBoardRefactor() {
     sortMode,
   ]);
 
+  const ticketsOggi = filteredTickets.filter(isInLavorazioneOggi);
+
   if (!isMounted) {
     return (
       <AppPage
@@ -640,117 +687,104 @@ export default function SprintBoardRefactor() {
   return (
     <AppPage
       title="Opex"
-      subtitle="Le schede si aggiornano da sole quando cambiano."
+      subtitle="Le schede si aggiornano da sole quando cambiano. Trascinale per cambiare stato."
       icon={<LayoutDashboard size={22} />}
       maxWidth="full"
       actions={
         <>
-          <AppButton
+          <button
             type="button"
-            variant={filterOnlyExpired ? "danger" : "secondary"}
+            aria-pressed={filterOnlyExpired}
             onClick={() => setFilterOnlyExpired(!filterOnlyExpired)}
-            className="gap-2 text-[11px] font-black uppercase"
+            className={`ui-btn ui-btn-sm ${
+              filterOnlyExpired ? "ui-btn-danger-solid" : "ui-btn-ghost"
+            }`}
+            title="Mostra solo i ticket con l'ultimo ping vecchio"
           >
-            <Activity
-              size={12}
-              className={filterOnlyExpired ? "animate-pulse" : ""}
-            />
+            <Activity size={14} aria-hidden="true" />
             Da pingare
-          </AppButton>
+          </button>
 
-          <AppButton
+          <button
             type="button"
-            variant={filterMe ? "primary" : "secondary"}
+            aria-pressed={filterMe}
             onClick={() => setFilterMe(!filterMe)}
-            className="gap-2 text-[11px] font-black uppercase"
+            className={`ui-btn ui-btn-sm ${filterMe ? "ui-btn-ink" : "ui-btn-ghost"}`}
           >
-            {filterMe ? <User size={12} /> : <Users size={12} />}
-            {filterMe ? "Miei Task" : "Tutti i Task"}
-          </AppButton>
+            {filterMe ? <User size={14} aria-hidden="true" /> : <Users size={14} aria-hidden="true" />}
+            {filterMe ? "Solo i miei" : "Tutti"}
+          </button>
 
-          <AppButton
+          <button
             type="button"
-            variant="secondary"
             onClick={() => setShowSettings(true)}
-            className="h-10 w-10 p-0"
-            aria-label="Impostazioni board"
+            className="ui-icon-btn"
+            aria-label="Colonne visibili"
+            title="Colonne visibili"
           >
-            <Settings2 size={18} />
-          </AppButton>
+            <Settings2 size={18} aria-hidden="true" />
+          </button>
         </>
       }
     >
-      <AppCard className="mb-6">
-            <div className="flex flex-col lg:flex-row gap-4">
-              <div className="relative flex-1">
-                <Search
-                  className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400"
-                  size={16}
-                />
-                <input
-                  type="text"
-                  placeholder="Cerca titolo, TAG o cliente..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full pl-12 pr-4 py-3.5 bg-gray-50 rounded-xl text-sm font-bold outline-none border border-transparent focus:border-[var(--ui-link)]/30 focus:bg-white transition-all"
-                />
-              </div>
+      <div className="ui-toolbar mb-5" role="toolbar" aria-label="Filtri della board">
+        <label className="ui-pill-field">
+          <Search size={15} className="text-[var(--ui-fg-2)]" aria-hidden="true" />
+          <input
+            type="search"
+            placeholder="Titolo, TAG o cliente"
+            aria-label="Cerca"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="!w-[240px]"
+          />
+        </label>
 
-              <div className="flex gap-2 flex-wrap">
-                <select
-                  value={selectedCliente}
-                  onChange={(e) => setSelectedCliente(e.target.value)}
-                  className="px-6 py-3.5 bg-gray-50 rounded-xl text-[11px] font-black uppercase border border-transparent focus:border-gray-200 outline-none appearance-none cursor-pointer"
-                >
-                  <option value="Tutti">Tutti i Clienti</option>
-                  {clientiList.map((c) => (
-                    <option key={c} value={c}>
-                      {c}
-                    </option>
-                  ))}
-                </select>
+        <label className="ui-pill-field">
+          <span>Cliente</span>
+          <select
+            value={selectedCliente}
+            onChange={(e) => setSelectedCliente(e.target.value)}
+          >
+            <option value="Tutti">Tutti</option>
+            {clientiList.map((c) => (
+              <option key={c} value={c}>
+                {c}
+              </option>
+            ))}
+          </select>
+        </label>
 
-                <div className="flex bg-gray-100 p-1 rounded-xl">
-                  {(["Opex", "Backlog", "Tutti"] as const).map((s) => (
-                    <button
-                      key={s}
-                      onClick={() => setSelectedSprint(s)}
-                      className={`px-5 py-2.5 rounded-lg text-[11px] font-black uppercase transition-all ${
-                        selectedSprint === s
-                          ? "bg-white text-gray-900 shadow-sm"
-                          : "text-gray-500 hover:text-gray-700"
-                      }`}
-                    >
-                      {s}
-                    </button>
-                  ))}
-                </div>
+        <div className="ui-seg" role="group" aria-label="Elenco">
+          {(["Opex", "Backlog", "Tutti"] as const).map((s) => (
+            <button
+              key={s}
+              type="button"
+              aria-pressed={selectedSprint === s}
+              onClick={() => setSelectedSprint(s)}
+            >
+              {s}
+            </button>
+          ))}
+        </div>
 
-                <div className="flex bg-gray-100 p-1 rounded-xl">
-                  <button
-                    onClick={() => setSortMode("priorita")}
-                    className={`px-4 py-2.5 rounded-lg text-[11px] font-black uppercase transition-all ${
-                      sortMode === "priorita"
-                        ? "bg-white text-gray-900 shadow-sm"
-                        : "text-gray-500 hover:text-gray-700"
-                    }`}
-                  >
-                    Priorità
-                  </button>
-                  <button
-                    onClick={() => setSortMode("n_tag")}
-                    className={`px-4 py-2.5 rounded-lg text-[11px] font-black uppercase transition-all ${
-                      sortMode === "n_tag"
-                        ? "bg-white text-gray-900 shadow-sm"
-                        : "text-gray-500 hover:text-gray-700"
-                    }`}
-                  >
-                    N° TAG
-                  </button>
-                </div>
-              </div>
-            </div>
-      </AppCard>
+        <div className="ui-seg" role="group" aria-label="Ordina per">
+          <button
+            type="button"
+            aria-pressed={sortMode === "priorita"}
+            onClick={() => setSortMode("priorita")}
+          >
+            Priorità
+          </button>
+          <button
+            type="button"
+            aria-pressed={sortMode === "n_tag"}
+            onClick={() => setSortMode("n_tag")}
+          >
+            N° TAG
+          </button>
+        </div>
+      </div>
 
       <DndContext
           sensors={sensors}
@@ -760,70 +794,90 @@ export default function SprintBoardRefactor() {
           onDragCancel={handleDragCancel}
           onDragEnd={handleDragEnd}
         >
+          <section className="ui-oggi mb-5" aria-label="In lavorazione oggi">
+            <div className="ui-col-h">
+              <span className="ui-dot" data-tone="work" aria-hidden="true" />
+              <span className="name">In lavorazione oggi</span>
+              <span className="ui-meta text-[11px] font-normal text-[var(--ui-fg-2)]">
+                Trascina qui una scheda per metterla in lavorazione oggi
+              </span>
+              <span className="c">{ticketsOggi.length}</span>
+            </div>
+            <DroppableOggi>
+              <SortableContext
+                items={ticketsOggi.map((t) => t.id)}
+                strategy={horizontalListSortingStrategy}
+              >
+                {ticketsOggi.map((t) => (
+                  <TicketCard
+                    key={t.id}
+                    ticket={t}
+                    currentStyles={currentStyles}
+                    setSelectedTicket={setSelectedTicket}
+                    handleUpdateTicket={handleUpdateTicket}
+                    setTickets={setTickets}
+                  />
+                ))}
+              </SortableContext>
+              {ticketsOggi.length === 0 && (
+                <p className="ui-wk-empty w-full">Nessun ticket in lavorazione oggi</p>
+              )}
+            </DroppableOggi>
+          </section>
+
           <p className="ui-board-hint mb-3">Scorri in orizzontale per vedere le altre colonne. Con la tastiera: porta il focus sulla board e usa le frecce.</p>
-          <div className="ui-board gap-4 pb-10" tabIndex={0} aria-label="Colonne della board Opex">
+          <div className="ui-board items-start pb-10" tabIndex={0} aria-label="Colonne della board Opex">
             {allBoardColumns.map((col) => {
-              if (visibleColumns[col.id] === false) return null;
+            if (visibleColumns[col.id] === false) return null;
 
-              const columnTickets = filteredTickets.filter((t) => t.columnId === col.id);
+            const columnTickets = filteredTickets.filter(
+              (t) => t.columnId === col.id && !isInLavorazioneOggi(t)
+            );
 
-              return (
-                <div
-                  key={col.id}
-                  style={{ width: `${currentStyles.colWidth}px` }}
-                  className="flex-shrink-0 flex flex-col gap-4 rounded-[var(--radius-md)] bg-[var(--ui-sunken)] p-4 min-h-[320px]"
-                >
-                  <div className="px-1">
-                    <AppCard
-                      padded={false}
-                      className={`flex items-center justify-between px-5 py-4 ${col.bgColorClass}`}
-                    >
-                      <div className="flex flex-col">
-                        <span className="text-[11px] font-black uppercase opacity-50 tracking-tighter">
-                          {col.group}
-                        </span>
-                        <span
-                          className={`text-[11px] font-black uppercase tracking-widest ${col.textColorClass}`}
-                        >
-                          {col.label}
-                        </span>
-                      </div>
-
-                      <span
-                        className={`text-[11px] font-black px-2.5 py-1 rounded-lg bg-white/90 shadow-sm ${col.textColorClass}`}
-                      >
-                        {columnTickets.length}
-                      </span>
-                    </AppCard>
-                  </div>
-
-                  <DroppableColumn id={col.id} bgColorClass={col.bgColorClass}>
-                    <SortableContext
-                      items={columnTickets.map((t) => t.id)}
-                      strategy={verticalListSortingStrategy}
-                    >
-                      <div className="space-y-3">
-                        {columnTickets.map((t) => (
-                          <TicketCard
-                            key={t.id}
-                            ticket={t}
-                            currentStyles={currentStyles}
-                            setSelectedTicket={setSelectedTicket}
-                            handleUpdateTicket={handleUpdateTicket}
-                            setTickets={setTickets}
-                          />
-                        ))}
-                      </div>
-                    </SortableContext>
-                  </DroppableColumn>
+            return (
+              <section
+                key={col.id}
+                aria-label={col.label}
+                style={{ flexBasis: `${currentStyles.colWidth}px` }}
+                className="ui-col ui-wk-col"
+              >
+                <span className="ui-col-eyebrow">{col.group}</span>
+                <div className="ui-col-h">
+                  <span className="ui-dot" data-tone={tonoColonna(col.id)} aria-hidden="true" />
+                  <span className="name" title={col.label}>
+                    {col.label}
+                  </span>
+                  <span className="c">{columnTickets.length}</span>
                 </div>
-              );
-            })}
-          </div>
 
-          <DragOverlay adjustScale={true}>
+                <DroppableColumn id={col.id}>
+                  <SortableContext
+                    items={columnTickets.map((t) => t.id)}
+                    strategy={verticalListSortingStrategy}
+                  >
+                    {columnTickets.map((t) => (
+                      <TicketCard
+                        key={t.id}
+                        ticket={t}
+                        currentStyles={currentStyles}
+                        setSelectedTicket={setSelectedTicket}
+                        handleUpdateTicket={handleUpdateTicket}
+                        setTickets={setTickets}
+                      />
+                    ))}
+                  </SortableContext>
+                  {columnTickets.length === 0 && (
+                    <p className="ui-wk-empty">Nessun ticket</p>
+                  )}
+                </DroppableColumn>
+              </section>
+            );
+          })}
+        </div>
+
+        <DragOverlay adjustScale={true}>
             {activeTicket && (
-              <div className="rotate-2 scale-[1.05] shadow-2xl">
+              <div className="rotate-1">
                 <TicketDragPreview ticket={activeTicket} currentStyles={currentStyles} />
               </div>
             )}
@@ -847,79 +901,44 @@ export default function SprintBoardRefactor() {
         }}
       />
 
-      {showSettings && (
-        <div
-          className="fixed inset-0 z-[100] flex justify-end bg-black/20 backdrop-blur-sm"
-          onClick={() => setShowSettings(false)}
-        >
-          <div
-            className="w-full max-w-sm bg-white h-full shadow-2xl p-6 animate-in slide-in-from-right duration-300"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between mb-8">
-              <div>
-                <h2 className="text-xl font-black uppercase tracking-tighter">
-                  Impostazioni Board
-                </h2>
-                <p className="text-[11px] font-bold text-gray-400 uppercase tracking-widest">
-                  Personalizza la tua vista
-                </p>
-              </div>
-              <AppButton
+      <Drawer
+        open={showSettings}
+        onClose={() => setShowSettings(false)}
+        eyebrow="Board Opex"
+        title="Colonne visibili"
+        width={420}
+      >
+        <p className="ui-meta m-0 text-[var(--ui-fg-2)]">
+          La scelta viene salvata nel tuo profilo.
+        </p>
+        <div className="flex flex-col gap-2">
+          {allBoardColumns.map((col) => {
+            const visibile = visibleColumns[col.id] !== false;
+            return (
+              <button
+                key={col.id}
                 type="button"
-                variant="ghost"
-                onClick={() => setShowSettings(false)}
-                className="h-10 w-10 rounded-full p-0"
-                aria-label="Chiudi impostazioni"
+                role="switch"
+                aria-checked={visibile}
+                className="ui-switch-row"
+                onClick={() =>
+                  saveKanbanColumns({
+                    ...visibleColumns,
+                    [col.id]: !visibile,
+                  })
+                }
               >
-                <X size={20} />
-              </AppButton>
-            </div>
-
-            <div className="space-y-3 overflow-y-auto max-h-[calc(100vh-150px)] pr-2">
-              <p className="text-[11px] font-black text-gray-400 uppercase tracking-[0.2em] mb-4">
-                Visibilità Colonne
-              </p>
-
-              {allBoardColumns.map((col) => (
-                <AppCard
-                  key={col.id}
-                  className="flex cursor-pointer items-center justify-between transition-all hover:shadow-md"
-                  onClick={() => {
-                    const nextVisibleColumns = {
-                      ...visibleColumns,
-                      [col.id]: !visibleColumns[col.id],
-                    };
-
-                    saveKanbanColumns(nextVisibleColumns);
-                  }}
-                >
-                  <div className="flex items-center gap-4">
-                    <div
-                      className={`w-3 h-3 rounded-full ${col.bgColorClass} border border-black/5`}
-                    />
-                    <span className="text-[11px] font-bold text-gray-700 uppercase">
-                      {col.label}
-                    </span>
-                  </div>
-
-                  <div
-                    className={`w-10 h-5 rounded-full relative transition-colors ${
-                      visibleColumns[col.id] !== false ? "bg-[var(--cobalt-500)]" : "bg-gray-300"
-                    }`}
-                  >
-                    <div
-                      className={`absolute top-1 w-3 h-3 bg-white rounded-full transition-transform ${
-                        visibleColumns[col.id] !== false ? "left-6" : "left-1"
-                      }`}
-                    />
-                  </div>
-                </AppCard>
-              ))}
-            </div>
-          </div>
+                <span className="ui-dot" data-tone={tonoColonna(col.id)} aria-hidden="true" />
+                <span className="flex flex-col">
+                  <span className="text-sm">{col.label}</span>
+                  <span className="ui-meta text-[11px] text-[var(--ui-fg-2)]">{col.group}</span>
+                </span>
+                <span className="ui-switch" aria-hidden="true" />
+              </button>
+            );
+          })}
         </div>
-      )}
+      </Drawer>
     </AppPage>
   );
 }
