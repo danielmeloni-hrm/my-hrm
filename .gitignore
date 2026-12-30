@@ -42,3 +42,7 @@ next-env.d.ts
 
 # supabase CLI (stato locale del link al progetto)
 supabase/.temp/
+
+# contenuti riservati della knowledge: mai nel repository
+supabase/knowledge_dati.sql
+knowledge_dati.sql

@@ -31,7 +31,7 @@ type ChangeRow = {
   [key: string]: any;
 };
 
-const BRAND = '#0150a0';
+const BRAND = 'var(--ui-link)';
 const BRAND_BG = '#eaf2fb';
 
 const APPLICATIVI_OPTIONS = ['APPECOM', 'ECOM35', 'EOL', 'ESB', 'IST35', 'GCW', 'Parafarmacia'] as const;
@@ -59,6 +59,8 @@ function toISODateOrEmpty(v: any) {
 }
 
 import AppPage from '@/components/ui/AppPage';
+import { alertDialog, confirmDialog } from '@/lib/dialogs'
+import { toast } from '@/lib/toast'
 
 export default function EditChange({ params: paramsPromise }: { params: Promise<{ id: string }> }) {
   const params = use(paramsPromise);
@@ -163,7 +165,7 @@ export default function EditChange({ params: paramsPromise }: { params: Promise<
     .eq("id", id);
 
   if (error) {
-    alert("Errore: " + error.message);
+    void alertDialog("Errore: " + error.message);
   } else {
     router.refresh();
   }
@@ -190,7 +192,7 @@ export default function EditChange({ params: paramsPromise }: { params: Promise<
         {/* Top bar */}
         <div className="mb-6 flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
           <div>
-            <div className="text-[10px] font-black uppercase tracking-[0.35em]" style={{ color: `${BRAND}AA` }}>
+            <div className="text-[11px] font-black uppercase tracking-[0.35em]" style={{ color: 'var(--ui-fg-2)' }}>
               Change Management
             </div>
             <h1 className="text-3xl md:text-4xl font-black tracking-tight text-slate-900">Modifica Change</h1>
@@ -199,7 +201,7 @@ export default function EditChange({ params: paramsPromise }: { params: Promise<
           <div className="flex flex-wrap items-center gap-2">
             <span
               className="text-xs font-black rounded-full px-3 py-1 border shadow-sm bg-white"
-              style={{ borderColor: `${BRAND}22`, color: BRAND }}
+              style={{ borderColor: 'var(--border)', color: BRAND }}
               title="Change ID"
             >
               {formData.change_id || '—'}
@@ -218,7 +220,7 @@ export default function EditChange({ params: paramsPromise }: { params: Promise<
               type="submit"
               disabled={saving}
               className={cn(
-                'px-5 py-2 rounded-xl text-xs font-black uppercase text-[#ffffff] transition shadow-sm',
+                'px-5 py-2 rounded-xl text-xs font-black uppercase text-[var(--paper-100)] transition shadow-sm',
                 saving ? 'bg-slate-400' : 'hover:opacity-95'
               )}
               style={{ background: BRAND }}
@@ -288,10 +290,10 @@ export default function EditChange({ params: paramsPromise }: { params: Promise<
                           key={app}
                           onClick={() => toggleApp(app)}
                           className={cn(
-                            'px-3 py-1.5 rounded-full text-[10px] font-black uppercase border transition',
-                            active ? 'text-[#ffffff]' : 'bg-white text-slate-500 border-slate-200 hover:bg-slate-50'
+                            'px-3 py-1.5 rounded-full text-[11px] font-black uppercase border transition',
+                            active ? 'text-[var(--paper-100)]' : 'bg-white text-slate-500 border-slate-200 hover:bg-slate-50'
                           )}
-                          style={active ? { background: BRAND, borderColor: `${BRAND}55` } : {}}
+                          style={active ? { background: BRAND, borderColor: 'var(--border-strong)' } : {}}
                         >
                           {app}
                         </button>
@@ -367,7 +369,7 @@ export default function EditChange({ params: paramsPromise }: { params: Promise<
               </div>
 
               <div className="mt-4 rounded-2xl border border-slate-100 bg-slate-50 p-3">
-                <div className="text-[10px] font-black uppercase tracking-widest text-slate-400">Anteprima campo Ticket</div>
+                <div className="text-[11px] font-black uppercase tracking-widest text-slate-400">Anteprima campo Ticket</div>
                 <div className="mt-1 text-xs font-bold text-slate-700">
                   {[
                     formData.ticket_analisi ? "Ticket Analisi" : null,
@@ -404,7 +406,7 @@ export default function EditChange({ params: paramsPromise }: { params: Promise<
 
 
             <div className="rounded-[28px] border border-slate-100 bg-white p-5 shadow-sm">
-              <div className="text-[10px] font-black uppercase tracking-widest" style={{ color: `${BRAND}AA` }}>
+              <div className="text-[11px] font-black uppercase tracking-widest" style={{ color: 'var(--ui-fg-2)' }}>
                 Suggerimento
               </div>
               <div className="mt-2 text-sm text-slate-700 leading-relaxed">
@@ -423,7 +425,7 @@ export default function EditChange({ params: paramsPromise }: { params: Promise<
                   form="edit-change-form"
                   type="submit"
                   disabled={saving}
-                  className={cn('flex-1 px-4 py-2 rounded-xl text-xs font-black uppercase text-[#ffffff] transition', saving ? 'bg-slate-400' : '')}
+                  className={cn('flex-1 px-4 py-2 rounded-xl text-xs font-black uppercase text-[var(--paper-100)] transition', saving ? 'bg-slate-400' : '')}
                   style={!saving ? { background: BRAND } : {}}
                 >
                   {saving ? '...' : 'Salva'}
@@ -464,8 +466,8 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
   return (
     <div>
       <div className="flex items-baseline justify-between gap-3">
-        <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest">{label}</label>
-        {hint ? <div className="text-[10px] text-slate-400">{hint}</div> : null}
+        <label className="block text-[11px] font-black text-slate-400 uppercase tracking-widest">{label}</label>
+        {hint ? <div className="text-[11px] text-slate-400">{hint}</div> : null}
       </div>
       <div className="mt-2">{children}</div>
     </div>
@@ -490,7 +492,7 @@ function ToggleRow({
     <label className="flex items-center justify-between gap-3 rounded-2xl border border-slate-100 bg-slate-50 px-4 py-3 cursor-pointer hover:bg-slate-100/60 transition">
       <div className="min-w-0">
         <div className="text-xs font-black text-slate-800 truncate">{label}</div>
-        <div className="text-[10px] text-slate-500">Toggle</div>
+        <div className="text-[11px] text-slate-500">Toggle</div>
       </div>
       <input
         type="checkbox"
@@ -529,7 +531,7 @@ function TicketSquare({
       onClick={onClick}
       className={cn(
         "w-10 h-10 rounded-xl border-2 flex items-center justify-center font-black text-sm transition-all",
-        active ? `${palette.bg} border-transparent text-[#ffffff] shadow-sm` : `bg-white ${palette.border} text-slate-300 hover:${palette.soft}`
+        active ? `${palette.bg} border-transparent text-[var(--paper-100)] shadow-sm` : `bg-white ${palette.border} text-slate-300 hover:${palette.soft}`
       )}
     >
       {label}

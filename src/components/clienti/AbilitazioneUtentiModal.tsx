@@ -16,6 +16,8 @@ import {
   X,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase";
+import { alertDialog, confirmDialog } from '@/lib/dialogs'
+import { toast } from '@/lib/toast'
 
 /* ------------------------------------------------------------------ */
 /* Tipi                                                                */
@@ -230,7 +232,15 @@ export default function AbilitazioneUtentiModal({
   }
 
   async function elimina(step: StepAbilitazione) {
-    if (!confirm(`Eliminare lo step "${step.nome_step}"?`)) return;
+    if (
+      !(await confirmDialog({
+        title: `Eliminare lo step "${step.nome_step}"?`,
+        message: "Lo step sparirà dal flusso di abilitazione. L'operazione non si può annullare.",
+        confirmLabel: "Elimina step",
+        tone: 'danger',
+      }))
+    )
+      return;
 
     const { error } = await supabase
       .from("clienti_abilitazione_step")
@@ -288,7 +298,7 @@ export default function AbilitazioneUtentiModal({
       >
         <div className="flex shrink-0 items-center justify-between gap-4 border-b border-gray-200 px-6 py-4">
           <div className="flex items-center gap-3">
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-100 text-[#0150a0]">
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-100 text-[var(--ui-link)]">
               <UserPlus className="h-5 w-5" />
             </span>
 
@@ -318,7 +328,7 @@ export default function AbilitazioneUtentiModal({
             <button
               onClick={apriNuovo}
               disabled={inModifica === "nuovo"}
-              className="flex items-center gap-2 rounded-xl bg-[#0150a0] px-3 py-2 text-sm font-semibold text-[#ffffff] transition hover:bg-[#014080] disabled:opacity-50"
+              className="flex items-center gap-2 rounded-xl bg-[var(--cobalt-500)] px-3 py-2 text-sm font-semibold text-[var(--paper-100)] transition hover:bg-[var(--cobalt-600)] disabled:opacity-50"
             >
               <Plus className="h-4 w-4" />
               Nuovo step
@@ -332,7 +342,7 @@ export default function AbilitazioneUtentiModal({
           )}
 
           {inModifica && (
-            <div className="mb-5 rounded-2xl border border-[#0150a0]/30 bg-blue-50/50 p-4">
+            <div className="mb-5 rounded-2xl border border-[var(--ui-link)]/30 bg-blue-50/50 p-4">
               <h3 className="mb-3 text-sm font-bold text-gray-900">
                 {inModifica === "nuovo" ? "Nuovo step" : "Modifica step"}
               </h3>
@@ -348,7 +358,7 @@ export default function AbilitazioneUtentiModal({
                       setBozza((prev) => ({ ...prev, nome_step: e.target.value }))
                     }
                     placeholder="Es. Richiesta accesso VPN"
-                    className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm outline-none focus:border-[#0150a0]"
+                    className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm outline-none focus:border-[var(--ui-link)]"
                   />
                 </div>
 
@@ -362,7 +372,7 @@ export default function AbilitazioneUtentiModal({
                       setBozza((prev) => ({ ...prev, dettagli: e.target.value }))
                     }
                     placeholder="Es. Referente IT, tempi di attivazione"
-                    className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm outline-none focus:border-[#0150a0]"
+                    className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm outline-none focus:border-[var(--ui-link)]"
                   />
                 </div>
 
@@ -380,7 +390,7 @@ export default function AbilitazioneUtentiModal({
                     }
                     rows={3}
                     placeholder="Cosa fare, in che ordine, cosa serve..."
-                    className="w-full resize-y rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm outline-none focus:border-[#0150a0]"
+                    className="w-full resize-y rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm outline-none focus:border-[var(--ui-link)]"
                   />
                 </div>
 
@@ -392,7 +402,7 @@ export default function AbilitazioneUtentiModal({
 
                     <button
                       onClick={aggiungiLink}
-                      className="flex items-center gap-1 rounded-lg bg-white px-2 py-1 text-[11px] font-bold text-[#0150a0] hover:bg-blue-50"
+                      className="flex items-center gap-1 rounded-lg bg-white px-2 py-1 text-[11px] font-bold text-[var(--ui-link)] hover:bg-blue-50"
                     >
                       <Plus className="h-3 w-3" />
                       Aggiungi link
@@ -412,7 +422,7 @@ export default function AbilitazioneUtentiModal({
                             aggiornaLink(index, { etichetta: e.target.value })
                           }
                           placeholder="Etichetta"
-                          className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm outline-none focus:border-[#0150a0] sm:w-44"
+                          className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm outline-none focus:border-[var(--ui-link)] sm:w-44"
                         />
 
                         <input
@@ -421,7 +431,7 @@ export default function AbilitazioneUtentiModal({
                             aggiornaLink(index, { url: e.target.value })
                           }
                           placeholder="https://..."
-                          className="min-w-0 flex-1 rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm outline-none focus:border-[#0150a0]"
+                          className="min-w-0 flex-1 rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm outline-none focus:border-[var(--ui-link)]"
                         />
 
                         <button
@@ -448,7 +458,7 @@ export default function AbilitazioneUtentiModal({
                 <button
                   onClick={salva}
                   disabled={salvataggio}
-                  className="flex items-center gap-2 rounded-xl bg-[#0150a0] px-4 py-2 text-sm font-semibold text-[#ffffff] hover:bg-[#014080] disabled:opacity-60"
+                  className="flex items-center gap-2 rounded-xl bg-[var(--cobalt-500)] px-4 py-2 text-sm font-semibold text-[var(--paper-100)] hover:bg-[var(--cobalt-600)] disabled:opacity-60"
                 >
                   {salvataggio ? (
                     <Loader2 className="h-4 w-4 animate-spin" />
@@ -484,7 +494,7 @@ export default function AbilitazioneUtentiModal({
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex min-w-0 gap-3">
-                      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-xs font-black text-[#0150a0]">
+                      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-xs font-black text-[var(--ui-link)]">
                         {index + 1}
                       </span>
 
@@ -513,7 +523,7 @@ export default function AbilitazioneUtentiModal({
                                 href={link.url}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="flex items-center gap-1.5 rounded-lg bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-[#0150a0] hover:bg-blue-50"
+                                className="flex items-center gap-1.5 rounded-lg bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-[var(--ui-link)] hover:bg-blue-50"
                               >
                                 <Link2 className="h-3 w-3" />
                                 {link.etichetta || link.url}
@@ -546,7 +556,7 @@ export default function AbilitazioneUtentiModal({
 
                       <button
                         onClick={() => apriModifica(step)}
-                        className="rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 hover:text-[#0150a0]"
+                        className="rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 hover:text-[var(--ui-link)]"
                         aria-label="Modifica"
                       >
                         <Pencil className="h-4 w-4" />

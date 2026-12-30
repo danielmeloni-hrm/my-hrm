@@ -19,12 +19,12 @@ type SidebarSettingsResponse = {
 }
 
 const defaultConfig: SidebarItemsConfig = {
-  '/new_ticket': { iconType: 'lucide', icon: 'PlusCircle', emoji: '➕', color: '#0150a0' },
+  '/new_ticket': { iconType: 'lucide', icon: 'PlusCircle', emoji: '➕', color: '#1A3DC2' },
   '/dashboard_in_lavorazione': { iconType: 'lucide', icon: 'LayoutGrid', emoji: '📊', color: '#2563eb' },
   '/note_board': { iconType: 'lucide', icon: 'StickyNote', emoji: '📝', color: '#9333ea' },
   '/dashboard': { iconType: 'lucide', icon: 'Kanban', emoji: '🚀', color: '#16a34a' },
   '/dashboard_opex': { iconType: 'lucide', icon: 'Kanban', emoji: '🛠️', color: '#ea580c' },
-  '/tutti-i-ticket': { iconType: 'lucide', icon: 'Ticket', emoji: '🎫', color: '#0150a0' },
+  '/tutti-i-ticket': { iconType: 'lucide', icon: 'Ticket', emoji: '🎫', color: '#1A3DC2' },
   '/tutti-gli-incident': { iconType: 'lucide', icon: 'Ticket', emoji: '🚨', color: '#dc2626' },
   '/changes': { iconType: 'lucide', icon: 'Ticket', emoji: '🔄', color: '#0891b2' },
   '/progetti': { iconType: 'lucide', icon: 'BookMarked', emoji: '📁', color: '#4b5563' },
@@ -59,7 +59,7 @@ function normalizePathname(pathname: string) {
 }
 
 function sanitizeColor(color?: string) {
-  return color && /^#[0-9A-Fa-f]{6}$/.test(color) ? color : '#0150a0'
+  return color && /^#[0-9A-Fa-f]{6}$/.test(color) ? color : '#1A3DC2'
 }
 
 function escapeXml(value: string) {
@@ -193,7 +193,7 @@ export default function DynamicFavicon() {
             iconType: 'lucide',
             icon: 'LayoutGrid',
             emoji: '📌',
-            color: '#0150a0',
+            color: '#1A3DC2',
           }
 
         setFavicon(createFaviconSvg(pageConfig))
@@ -205,7 +205,7 @@ export default function DynamicFavicon() {
             iconType: 'lucide',
             icon: 'LayoutGrid',
             emoji: '📌',
-            color: '#0150a0',
+            color: '#1A3DC2',
           }
 
         setFavicon(createFaviconSvg(fallback))

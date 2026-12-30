@@ -1,5 +1,6 @@
 "use client";
 
+import PageHeader from "@/components/ui/PageHeader";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase";
 import {
@@ -32,6 +33,7 @@ import {
   Search,
   Square,
   Trash2,
+  FolderPlus,
   Users,
   ChevronDown,
   ChevronRight,
@@ -41,6 +43,18 @@ import {
   X,
 } from "lucide-react";
 import { sendNotePingNotification } from "@/lib/ticket-notifications";
+import {
+  aggiornamentiDaRiga,
+  isTicketStartLine,
+  normalizzaTesto,
+  notaDelBlocco,
+  parseRigaTask,
+  rimuoviSegmentiIgnorati,
+} from "@/lib/task-manager";
+import { toast } from "@/lib/toast";
+import { confirmDialog } from "@/lib/dialogs";
+import { useRealtimeTable } from "@/hooks/useRealtimeTable";
+import TaskManagerHelp from "@/components/notes/TaskManagerHelp";
 
 const supabase = createClient();
 
@@ -138,78 +152,16 @@ interface TaskManagerMatch {
   warning?: boolean;
   tagOnlyTicket?: TicketRecord | null;
   clienteMismatch?: boolean;
+  inLavorazioneOggi?: boolean;
+  avvisi?: string[];
 }
 
-const VALID_STATI = [
-  "NON INIZIATO",
-  "COMPLETATO",
-  "IN STAND-BY",
-  "IN LAVORAZIONE",
-  "IN LAVORAZIONE OGGI",
-  "ATTENZIONE BUSINESS",
-] as const;
+// Lettura delle righe: vedi src/lib/task-manager.ts
+const normalizeString = normalizzaTesto;
+const stripIgnoredSegments = rimuoviSegmentiIgnorati;
 
-const STATO_MAP: Record<string, string> = {
-  "NON INIZIATO": "Non Iniziato",
-  COMPLETATO: "Completato",
-  "IN STAND-BY": "In stand-by",
-  "IN LAVORAZIONE": "In lavorazione",
-  "IN LAVORAZIONE OGGI": "In lavorazione",
-  "ATTENZIONE BUSINESS": "Attenzione Business",
-};
-
-function isTicketStartLine(line: string) {
-  return /^\s*-\s+/.test(line);
-}
-
-function normalizeString(value: unknown) {
-  return String(value ?? "")
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .trim()
-    .toLowerCase()
-    .replace(/\s+/g, " ");
-}
-
-function extractClientName(line: string) {
-  const quotedMatch = line.match(/@"([^"]+)"/);
-  if (quotedMatch) return quotedMatch[1].trim();
-
-  const simpleMatch = line.match(/@([^\s]+)/);
-  if (simpleMatch) return simpleMatch[1].trim();
-
-  return null;
-}
-
-function extractStato(line: string): string | null {
-  const matches = [...line.matchAll(/\(([^)]+)\)/g)];
-
-  for (const match of matches) {
-    const candidate = match[1].trim().toUpperCase();
-    if (VALID_STATI.includes(candidate as (typeof VALID_STATI)[number])) {
-      return candidate;
-    }
-  }
-
-  return null;
-}
-
-function normalizeStato(stato: string | null | undefined) {
-  if (!stato) return null;
-  return STATO_MAP[stato] || stato;
-}
-
-function getInLavorazioneOra(stato: string | null | undefined) {
-  if (!stato) return false;
-  return stato.trim().toUpperCase() === "IN LAVORAZIONE OGGI";
-}
-
-function stripIgnoredSegments(value: string) {
-  return value
-    .replace(/\/\/[\s\S]*?\/\//g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-}
+/** Ticket caricati a blocchi: Supabase restituisce al massimo 1000 righe per richiesta. */
+const TICKET_PAGE_SIZE = 1000;
 
 function sortTabs(items: EditorNote[]) {
   return [...items].sort((a, b) => {
@@ -343,8 +295,8 @@ function SortableDroppableGroup({
     <div
       ref={setRefs}
       style={style}
-      className={`border-b border-white/5 transition-colors ${
-        droppable.isOver ? "bg-white/5" : ""
+      className={`border-b border-[var(--ui-divider)] transition-colors ${
+        droppable.isOver ? "bg-[color-mix(in_srgb,var(--ui-link)_8%,transparent)]" : ""
       }`}
     >
       {children({
@@ -399,12 +351,30 @@ export default function SublimeLikeEditorPage() {
   >("idle");
 
   const [newGroupName, setNewGroupName] = useState("");
+  const [showNewGroup, setShowNewGroup] = useState(false);
+  // Versione arrivata in tempo reale per la nota aperta mentre ci sono
+  // modifiche non salvate: non la applichiamo da sola per non perdere il testo.
+  const [pendingRemote, setPendingRemote] = useState<{
+    noteId: string;
+    content: string;
+    updatedAt: string;
+  } | null>(null);
   const [collapsedGroups, setCollapsedGroups] = useState<
     Record<string, boolean>
   >({});
   const [draggedNoteId, setDraggedNoteId] = useState<string | null>(null);
 
   const editorRef = useRef<HTMLTextAreaElement | null>(null);
+  // Colonna dei numeri di riga: scorre insieme all'editor.
+  const gutterRef = useRef<HTMLDivElement | null>(null);
+  const syncGutterScroll = useCallback(
+    (e: React.UIEvent<HTMLTextAreaElement>) => {
+      if (gutterRef.current) {
+        gutterRef.current.scrollTop = e.currentTarget.scrollTop;
+      }
+    },
+    [],
+  );
   const autosaveTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const [shareLoadingId, setShareLoadingId] = useState<string | null>(null);
   const [showScanPanel, setShowScanPanel] = useState(false);
@@ -581,10 +551,10 @@ export default function SublimeLikeEditorPage() {
 
   const getNoteOwnershipIconClass = useCallback(
     (note: EditorNote) => {
-      if (note.user_id === userId) return "text-sky-300";
-      if (note.share_mode === "shared_edit") return "text-green-300";
-      if (note.share_mode === "shared_view") return "text-yellow-300";
-      return "text-[#ffffff]/45";
+      if (note.user_id === userId) return "text-[var(--ui-link)]";
+      if (note.share_mode === "shared_edit") return "text-[var(--st-ok)]";
+      if (note.share_mode === "shared_view") return "text-[var(--ui-meta-honey)]";
+      return "text-[var(--ui-fg)]/45";
     },
     [userId],
   );
@@ -830,33 +800,43 @@ export default function SublimeLikeEditorPage() {
 
   const fetchTickets = useCallback(async () => {
     try {
-      const { data, error } = await supabase
-        .from("ticket")
-        .select(
-          `
-          id,
-          cliente_id,
-          n_tag,
-          titolo,
-          in_lavorazione_ora,
-          numero_priorita,
-          rilascio_in_collaudo,
-          rilascio_in_produzione,
-          note,
-          percentuale_avanzamento,
-          stato,
-          sprint,
-          clienti ( nome )
-        `,
-        )
-        .order("n_tag", { ascending: false });
+      const data: any[] = [];
 
-      if (error) {
-        console.error("Errore caricamento ticket:", error);
-        return;
+      for (let from = 0; ; from += TICKET_PAGE_SIZE) {
+        const { data: pagina, error } = await supabase
+          .from("ticket")
+          .select(
+            `
+            id,
+            cliente_id,
+            n_tag,
+            titolo,
+            in_lavorazione_ora,
+            numero_priorita,
+            rilascio_in_collaudo,
+            rilascio_in_produzione,
+            note,
+            percentuale_avanzamento,
+            stato,
+            sprint,
+            clienti ( nome )
+          `,
+          )
+          .order("n_tag", { ascending: false })
+          .order("id", { ascending: true })
+          .range(from, from + TICKET_PAGE_SIZE - 1);
+
+        if (error) {
+          console.error("Errore caricamento ticket:", error.message, error);
+          return;
+        }
+
+        const righe = pagina ?? [];
+        data.push(...righe);
+        if (righe.length < TICKET_PAGE_SIZE) break;
       }
 
-      if (data) {
+      {
         const formatted: TicketRecord[] = data.map((t: any) => ({
           id: t.id,
           cliente_id: t.cliente_id ?? null,
@@ -1211,7 +1191,7 @@ export default function SublimeLikeEditorPage() {
     );
 
     if (alreadyExists) {
-      setNewGroupName("");
+      toast("Esiste già una cartella con questo nome.", "error");
       return;
     }
 
@@ -1252,6 +1232,8 @@ export default function SublimeLikeEditorPage() {
         [createdGroup.name]: true,
       }));
       setNewGroupName("");
+      setShowNewGroup(false);
+      toast(`Cartella "${createdGroup.name}" creata.`);
     } catch (err) {
       console.error("Errore handleCreateGroup:", err);
     }
@@ -1465,7 +1447,8 @@ export default function SublimeLikeEditorPage() {
       if (match.title?.trim()) params.set("titolo", match.title.trim());
       if (match.tag?.trim()) params.set("n_tag", match.tag.trim());
       if (match.stato?.trim()) {
-        params.set("stato", normalizeStato(match.stato) || match.stato.trim());
+        params.set("stato", match.stato.trim());
+        params.set("in_lavorazione_ora", match.inLavorazioneOggi ? "1" : "0");
       }
       if (
         match.percentuale_avanzamento !== undefined &&
@@ -1624,109 +1607,19 @@ export default function SublimeLikeEditorPage() {
   [notesWithUserPins, noteGroups, saveGroupsOrder, persistNoteUserSettings],
 );
 
-  const isValidDate = (dateStr: string) => {
-    const match = dateStr.match(/^(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?$/);
-    if (!match) return false;
-
-    const d = parseInt(match[1], 10);
-    const m = parseInt(match[2], 10) - 1;
-    const y = match[3]
-      ? match[3].length === 2
-        ? 2000 + parseInt(match[3], 10)
-        : parseInt(match[3], 10)
-      : new Date().getFullYear();
-
-    const date = new Date(y, m, d);
-    return (
-      date.getFullYear() === y && date.getMonth() === m && date.getDate() === d
-    );
-  };
-
-  const parseDateToISO = (dateStr: string) => {
-    const parts = dateStr.split("/");
-    const d = parts[0].padStart(2, "0");
-    const m = parts[1].padStart(2, "0");
-    let y = parts[2] || new Date().getFullYear().toString();
-    if (y.length === 2) y = `20${y}`;
-    return `${y}-${m}-${d}`;
-  };
-
   const syncTicketData = useCallback(
     async (allLines: string[], startIndex: number) => {
       const firstLine = allLines[startIndex];
       if (!isTicketStartLine(firstLine)) return;
 
-      const clientName = extractClientName(firstLine);
-      const tagMatch = firstLine.match(/#([\w\d-]+)/);
-      const titleMatch = firstLine.match(/"(.*?)"/);
-      const stato = extractStato(firstLine);
-
-      const tag = tagMatch ? tagMatch[1].trim().toUpperCase() : null;
-      const title = titleMatch ? titleMatch[1].trim() : null;
+      const riga = parseRigaTask(firstLine);
+      const { clientName, tag, title } = riga;
 
       if (!clientName) return;
       if (!tag && !title) return;
 
-      const multiLineNote: string[] = [];
-
-      const firstLineClean = stripIgnoredSegments(
-        firstLine
-          .replace(/^\s*-\s+/, "")
-          .replace(/@"([^"]+)"/g, "")
-          .replace(/@([^\s]+)/g, "")
-          .replace(/#([\w\d-]+)/g, "")
-          .replace(/"(.*?)"/g, "")
-          .replace(
-            /\((NON INIZIATO|COMPLETATO|IN STAND-BY|IN LAVORAZIONE|IN LAVORAZIONE OGGI|ATTENZIONE BUSINESS)\)/gi,
-            "",
-          )
-          .replace(/\(coll:.*?\)/gi, "")
-          .replace(/\(prod:.*?\)/gi, "")
-          .replace(/\[perc:.*?\]/gi, "")
-          .trim(),
-      );
-
-      if (firstLineClean) multiLineNote.push(firstLineClean);
-
-      for (let i = startIndex + 1; i < allLines.length; i++) {
-        if (isTicketStartLine(allLines[i])) break;
-        const content = stripIgnoredSegments(allLines[i].trim());
-        if (content) multiLineNote.push(content);
-      }
-
-      const finalNote = multiLineNote.join("\n");
-      const statoNormalizzato = normalizeStato(stato);
-
-      const updates: any = {
-        note: finalNote,
-      };
-
-      if (statoNormalizzato !== null) {
-        updates.stato = statoNormalizzato;
-        updates.in_lavorazione_ora = getInLavorazioneOra(stato);
-      }
-
-      const percMatch = firstLine.match(/\[perc:\s*([^\]]+)\]/i);
-      if (percMatch) {
-        const val = percMatch[1].trim().toLowerCase();
-        if (val === "null") {
-          updates.percentuale_avanzamento = null;
-        } else {
-          const num = parseInt(val.replace("%", ""), 10);
-          if (!isNaN(num)) updates.percentuale_avanzamento = num;
-        }
-      }
-
-      const collMatch = firstLine.match(/\(coll:\s*([^)]+)\)/i);
-      const prodMatch = firstLine.match(/\(prod:\s*([^)]+)\)/i);
-
-      if (collMatch && isValidDate(collMatch[1])) {
-        updates.rilascio_in_collaudo = parseDateToISO(collMatch[1]);
-      }
-
-      if (prodMatch && isValidDate(prodMatch[1])) {
-        updates.rilascio_in_produzione = parseDateToISO(prodMatch[1]);
-      }
+      const finalNote = notaDelBlocco(allLines, startIndex, riga.testoPrimaRiga);
+      const updates: any = aggiornamentiDaRiga(riga, finalNote);
 
       try {
         let matchedTicket: TicketRecord | null = null;
@@ -1904,70 +1797,12 @@ export default function SublimeLikeEditorPage() {
 
         if (!isTicketStartLine(firstLine)) continue;
 
-        const clientName = extractClientName(firstLine);
-        const tagMatch = firstLine.match(/#([\w\d-]+)/);
-        const titleMatch = firstLine.match(/"(.*?)"/);
-        const stato = extractStato(firstLine);
-
-        const tag = tagMatch ? tagMatch[1].trim().toUpperCase() : null;
-        const title = titleMatch ? titleMatch[1].trim() : null;
-
-        const noteLines: string[] = [];
-
-        const firstLineClean = stripIgnoredSegments(
-          firstLine
-            .replace(/^\s*-\s+/, "")
-            .replace(/@"([^"]+)"/g, "")
-            .replace(/@([^\s]+)/g, "")
-            .replace(/#([\w\d-]+)/g, "")
-            .replace(/"(.*?)"/g, "")
-            .replace(
-              /\((NON INIZIATO|COMPLETATO|IN STAND-BY|IN LAVORAZIONE|IN LAVORAZIONE OGGI|ATTENZIONE BUSINESS)\)/gi,
-              "",
-            )
-            .replace(/\(coll:.*?\)/gi, "")
-            .replace(/\(prod:.*?\)/gi, "")
-            .replace(/\[perc:.*?\]/gi, "")
-            .trim(),
-        );
-
-        if (firstLineClean) {
-          noteLines.push(firstLineClean);
-        }
-
-        for (let i = startIndex + 1; i < lines.length; i++) {
-          if (isTicketStartLine(lines[i])) break;
-          const contentLine = stripIgnoredSegments(lines[i].trim());
-          if (contentLine) noteLines.push(contentLine);
-        }
-
-        const note = noteLines.join("\n");
-
-        const percMatch = firstLine.match(/\[perc:\s*([^\]]+)\]/i);
-        let percentuale_avanzamento: number | null | undefined = undefined;
-
-        if (percMatch) {
-          const raw = percMatch[1].trim().toLowerCase();
-          if (raw === "null") {
-            percentuale_avanzamento = null;
-          } else {
-            const num = parseInt(raw.replace("%", ""), 10);
-            if (!isNaN(num)) percentuale_avanzamento = num;
-          }
-        }
-
-        const collMatch = firstLine.match(/\(coll:\s*([^)]+)\)/i);
-        const prodMatch = firstLine.match(/\(prod:\s*([^)]+)\)/i);
-
-        const rilascio_in_collaudo =
-          collMatch && isValidDate(collMatch[1])
-            ? parseDateToISO(collMatch[1])
-            : undefined;
-
-        const rilascio_in_produzione =
-          prodMatch && isValidDate(prodMatch[1])
-            ? parseDateToISO(prodMatch[1])
-            : undefined;
+        const riga = parseRigaTask(firstLine);
+        const { clientName, tag, title, stato } = riga;
+        const note = notaDelBlocco(lines, startIndex, riga.testoPrimaRiga);
+        const percentuale_avanzamento = riga.percentuale_avanzamento;
+        const rilascio_in_collaudo = riga.rilascio_in_collaudo;
+        const rilascio_in_produzione = riga.rilascio_in_produzione;
 
         let queryField: "n_tag" | "title" | null = null;
         let queryValue: string | null = null;
@@ -2045,6 +1880,8 @@ export default function SublimeLikeEditorPage() {
           reason: valid ? undefined : reason,
           tagOnlyTicket,
           clienteMismatch,
+          inLavorazioneOggi: riga.inLavorazioneOggi,
+          avvisi: riga.avvisi,
         });
       }
 
@@ -2068,64 +1905,101 @@ export default function SublimeLikeEditorPage() {
     }
   }, [activeNote, extractTaskManagerEntries, editorValue]);
 
-  const handleUpdateMatchedTickets = useCallback(async () => {
+  /**
+   * Scansiona il testo e aggiorna i ticket trovati.
+   * Si usa dopo il salvataggio della nota (Salva modifiche) e dal
+   * pulsante "Aggiorna ticket". Lavora sempre sul testo passato, così
+   * non scrive nei ticket dati di una scansione precedente.
+   */
+  const handleUpdateMatchedTickets = useCallback(async (
+    testo?: string,
+    opzioni: { dopoSalvataggio?: boolean } = {},
+  ) => {
     if (!activeNote || activeNote.note_type !== "taskmanager") return;
-    if (!taskMatches.length) return;
     if (!isOwnerOfActiveNote) return;
+
+    // 1. Scansione
+    setScanStatus("scanning");
+    const content = (typeof testo === "string" ? testo : editorValue) || "";
+    const freshMatches = extractTaskManagerEntries(content);
+    setTaskMatches(freshMatches);
+    setShowScanPanel(true);
+    setScanStatus("done");
+
+    const daAggiornare = freshMatches.filter(
+      (m) => m.valid && m.matchedTicket?.id,
+    );
+
+    if (!daAggiornare.length) {
+      toast(
+        opzioni.dopoSalvataggio
+          ? freshMatches.length
+            ? "Nota salvata. Nessun ticket valido da aggiornare: controlla il risultato della scansione."
+            : "Nota salvata."
+          : "Nessun ticket valido da aggiornare.",
+        opzioni.dopoSalvataggio && !freshMatches.length ? "info" : "error",
+      );
+      return;
+    }
+
+    // 2. Aggiornamento dei ticket trovati
+
+    const lines = content.split("\n");
+    let aggiornati = 0;
+    const falliti: string[] = [];
 
     try {
       setUpdateStatus("updating");
 
-      for (const match of taskMatches) {
-        if (!match.valid || !match.matchedTicket?.id) continue;
+      for (const match of daAggiornare) {
+        const ticketId = match.matchedTicket!.id;
+        const riga = parseRigaTask(lines[match.lineIndex] ?? match.rawLine);
+        const updates: any = aggiornamentiDaRiga(riga, match.note);
 
-        const statoNormalizzato = normalizeStato(match.stato);
-
-        const updates: any = {
-          note: match.note || null,
-          sprint: "Sprint",
-          stato: statoNormalizzato,
-          in_lavorazione_ora: getInLavorazioneOra(match.stato),
-        };
-
-        if (match.percentuale_avanzamento !== undefined) {
-          updates.percentuale_avanzamento = match.percentuale_avanzamento;
-        }
-
-        if (match.rilascio_in_collaudo !== undefined) {
-          updates.rilascio_in_collaudo = match.rilascio_in_collaudo;
-        }
-
-        if (match.rilascio_in_produzione !== undefined) {
-          updates.rilascio_in_produzione = match.rilascio_in_produzione;
-        }
-
-        const { error } = await supabase
+        const { data, error } = await supabase
           .from("ticket")
           .update(updates)
-          .eq("id", match.matchedTicket.id);
+          .eq("id", ticketId)
+          .select("id");
 
-        if (error) {
-          console.error("Errore aggiornamento ticket:", error, match);
+        if (error || !data || data.length === 0) {
+          console.error(
+            "Errore aggiornamento ticket:",
+            error?.message ?? "nessuna riga aggiornata",
+            match,
+          );
+          falliti.push(match.tag || match.title || `riga ${match.lineIndex + 1}`);
           continue;
         }
 
+        aggiornati += 1;
         setAllTickets((prev) =>
-          prev.map((t) =>
-            t.id === match.matchedTicket?.id ? { ...t, ...updates } : t,
-          ),
+          prev.map((t) => (t.id === ticketId ? { ...t, ...updates } : t)),
         );
       }
 
-      setUpdateStatus("done");
-      setTimeout(() => {
-        setUpdateStatus("idle");
-      }, 2000);
+      if (falliti.length) {
+        setUpdateStatus("error");
+        toast(
+          `Aggiornati ${aggiornati} ticket su ${daAggiornare.length}. Non aggiornati: ${falliti.join(", ")}.`,
+          "error",
+        );
+      } else {
+        setUpdateStatus("done");
+        toast(
+          aggiornati === 1 ? "1 ticket aggiornato." : `${aggiornati} ticket aggiornati.`,
+        );
+      }
     } catch (err) {
       console.error("Errore update matched tickets:", err);
       setUpdateStatus("error");
+      toast("Aggiornamento dei ticket non riuscito.", "error");
+    } finally {
+      setTimeout(() => {
+        setUpdateStatus("idle");
+      }, 3000);
     }
-  }, [activeNote, taskMatches, isOwnerOfActiveNote]);
+  }, [activeNote, isOwnerOfActiveNote, editorValue, extractTaskManagerEntries]);
 
   const handleEditorChange = useCallback(
     (value: string) => {
@@ -2266,10 +2140,101 @@ export default function SublimeLikeEditorPage() {
     [createNote, notes.length, userId, newGroupName, noteGroups],
   );
 
-  const handleDeleteNote = useCallback(async () => {
-    if (!activeNote || !isOwnerOfActiveNote) return;
-    await deleteNote(activeNote.id);
-  }, [activeNote, deleteNote, isOwnerOfActiveNote]);
+  /** Elimina una singola nota/task (solo il proprietario), dopo conferma. */
+  const handleDeleteSingleNote = useCallback(
+    async (note: EditorNote) => {
+      if (!userId || note.user_id !== userId) return;
+
+      const condivisa =
+        note.share_mode === "shared_view" || note.share_mode === "shared_edit";
+      const tipo =
+        note.note_type === "todo"
+          ? "la lista to do"
+          : note.note_type === "taskmanager"
+            ? "il task"
+            : "la nota";
+
+      const ok = await confirmDialog({
+        title: `Eliminare "${note.file_name}"?`,
+        message: condivisa
+          ? `Elimini ${tipo} anche per le persone con cui è condivisa. L'operazione non si può annullare.`
+          : `Elimini ${tipo} definitivamente. L'operazione non si può annullare.`,
+        confirmLabel: "Elimina",
+        tone: "danger",
+      });
+      if (!ok) return;
+
+      await deleteNote(note.id);
+    },
+    [userId, deleteNote],
+  );
+
+  /**
+   * Elimina una cartella: le note che contiene non vengono eliminate,
+   * passano nella cartella Generale. La cartella Generale non si elimina.
+   */
+  const handleDeleteGroup = useCallback(
+    async (group: NoteGroup) => {
+      if (!userId) return;
+
+      const nome = group.name.trim();
+      if (nome.toLowerCase() === "generale") return;
+
+      const contenute = notesWithUserPins.filter(
+        (note) => (note.group_name || "Generale").trim() === nome,
+      );
+
+      const ok = await confirmDialog({
+        title: `Eliminare la cartella "${nome}"?`,
+        message:
+          contenute.length === 0
+            ? "La cartella è vuota."
+            : contenute.length === 1
+              ? "La nota che contiene non viene eliminata: passa nella cartella Generale."
+              : `Le ${contenute.length} note che contiene non vengono eliminate: passano nella cartella Generale.`,
+        confirmLabel: "Elimina cartella",
+        tone: "danger",
+      });
+      if (!ok) return;
+
+      for (const note of contenute) {
+        const spostata = await persistNoteUserSettings(note.id, {
+          group_name: "Generale",
+          sort_order: note.sort_order ?? null,
+        });
+
+        if (!spostata) {
+          toast(
+            "Non è stato possibile spostare tutte le note in Generale: la cartella non è stata eliminata.",
+            "error",
+          );
+          return;
+        }
+      }
+
+      const { error } = await supabase
+        .from("editor_note_groups")
+        .delete()
+        .eq("id", group.id)
+        .eq("user_id", userId);
+
+      if (error) {
+        console.error("Errore eliminazione cartella:", error.message, error);
+        toast("Eliminazione della cartella non riuscita.", "error");
+        return;
+      }
+
+      setNoteGroups((prev) => prev.filter((g) => g.id !== group.id));
+      setCollapsedGroups((prev) => {
+        const next = { ...prev };
+        delete next[nome];
+        if (contenute.length > 0) next["Generale"] = false;
+        return next;
+      });
+      toast(`Cartella "${nome}" eliminata.`);
+    },
+    [userId, notesWithUserPins, persistNoteUserSettings],
+  );
 
   const handleManualSave = useCallback(async () => {
     if (!activeNote || !canEditActiveNote) return;
@@ -2295,6 +2260,14 @@ export default function SublimeLikeEditorPage() {
 
         if (activeNote.note_type === "text") {
           await syncAllTextTickets(editorValue);
+        }
+
+        // Task Manager: prima il salvataggio della nota, poi la scansione,
+        // poi l'aggiornamento dei ticket (solo per il proprietario).
+        if (activeNote.note_type === "taskmanager" && isOwnerOfActiveNote) {
+          await handleUpdateMatchedTickets(editorValue, {
+            dopoSalvataggio: true,
+          });
         }
       }
 
@@ -2324,6 +2297,7 @@ export default function SublimeLikeEditorPage() {
     isOwnerOfActiveNote,
     editorValue,
     syncAllTextTickets,
+    handleUpdateMatchedTickets,
   ]);
 
   const updateActiveTodoItems = useCallback(
@@ -2606,6 +2580,184 @@ export default function SublimeLikeEditorPage() {
     setSaveStatus("saved");
   }, [activeNoteId, activeNote?.content, activeNote?.note_type]);
 
+  // ------------------------------------------------------------------
+  // Aggiornamenti in tempo reale (altre persone, altre schede, altri
+  // dispositivi). Le tabelle devono essere nella pubblicazione
+  // supabase_realtime: vedi supabase/note_realtime.sql.
+  // ------------------------------------------------------------------
+
+  const isNotaVisibile = useCallback(
+    (row: any) =>
+      Boolean(row) &&
+      (row.user_id === userId ||
+        row.share_mode === "shared_view" ||
+        row.share_mode === "shared_edit"),
+    [userId],
+  );
+
+  useRealtimeTable({
+    supabase,
+    table: "editor_notes",
+    enabled: Boolean(userId),
+    onChange: (payload) => {
+      if (payload.eventType === "DELETE") {
+        const id = (payload.old as any)?.id;
+        if (!id || !notes.some((n) => n.id === id)) return;
+        const rimaste = notes.filter((n) => n.id !== id);
+        setNotes((prev) => prev.filter((n) => n.id !== id));
+        if (activeNoteId === id) {
+          setActiveNoteId(rimaste[0]?.id ?? "");
+          toast("La nota che avevi aperto è stata eliminata.");
+        }
+        setPinnedNoteIds((prev) => prev.filter((pid) => pid !== id));
+        setPendingRemote((prev) => (prev?.noteId === id ? null : prev));
+        return;
+      }
+
+      const row = payload.new as any;
+      if (!row?.id) return;
+
+      // Nota non più visibile (es. condivisione tolta).
+      if (!isNotaVisibile(row)) {
+        setNotes((prev) => prev.filter((n) => n.id !== row.id));
+        if (activeNoteId === row.id) {
+          setActiveNoteId(notes.find((n) => n.id !== row.id)?.id ?? "");
+        }
+        return;
+      }
+
+      const arrivata = normalizeNote(row);
+      const attuale = notes.find((n) => n.id === row.id);
+
+      if (!attuale) {
+        setNotes((prev) =>
+          prev.some((n) => n.id === row.id)
+            ? prev
+            : sortTabs([arrivata, ...prev]),
+        );
+        return;
+      }
+
+      // Eco di un nostro salvataggio: stessa data di modifica, niente da fare.
+      // (Non si confrontano le date come "più vecchia/più nuova" perché
+      // updated_at arriva dall'orologio di chi salva.)
+      if (
+        attuale.updated_at &&
+        row.updated_at &&
+        new Date(row.updated_at).getTime() ===
+          new Date(attuale.updated_at).getTime()
+      ) {
+        return;
+      }
+
+      const contenutoCambiato = (arrivata.content || "") !== (attuale.content || "");
+      const conflitto =
+        row.id === activeNoteId &&
+        hasUnsavedChanges &&
+        contenutoCambiato &&
+        (attuale.note_type === "text" || attuale.note_type === "taskmanager") &&
+        arrivata.content !== editorValue;
+
+      setNotes((prev) =>
+        prev.map((n) =>
+          n.id === row.id
+            ? {
+                ...n,
+                ...arrivata,
+                // In conflitto teniamo il testo attuale finché l'utente non sceglie.
+                content: conflitto ? n.content : arrivata.content,
+              }
+            : n,
+        ),
+      );
+
+      if (conflitto) {
+        setPendingRemote({
+          noteId: row.id,
+          content: arrivata.content || "",
+          updatedAt: row.updated_at,
+        });
+      } else if (pendingRemote?.noteId === row.id) {
+        setPendingRemote(null);
+      }
+    },
+  });
+
+  useRealtimeTable({
+    supabase,
+    table: "editor_note_groups",
+    enabled: Boolean(userId),
+    onChange: (payload) => {
+      if (payload.eventType === "DELETE") {
+        const id = (payload.old as any)?.id;
+        if (id) setNoteGroups((prev) => prev.filter((g) => g.id !== id));
+        return;
+      }
+
+      const row = payload.new as any;
+      if (!row?.id || row.user_id !== userId) return;
+
+      const gruppo: NoteGroup = {
+        id: row.id,
+        name: String(row.name || "").trim(),
+        sort_order: typeof row.sort_order === "number" ? row.sort_order : 0,
+        color:
+          typeof row.color === "string" && row.color.trim()
+            ? row.color
+            : DEFAULT_GROUP_COLOR,
+      };
+
+      setNoteGroups((prev) => {
+        const esiste = prev.some((g) => g.id === gruppo.id);
+        const next = esiste
+          ? prev.map((g) => (g.id === gruppo.id ? gruppo : g))
+          : [...prev, gruppo];
+        return next.slice().sort((a, b) => a.sort_order - b.sort_order);
+      });
+    },
+  });
+
+  useRealtimeTable({
+    supabase,
+    table: "editor_note_user_settings",
+    enabled: Boolean(userId),
+    filter: userId ? `user_id=eq.${userId}` : undefined,
+    onChange: (payload) => {
+      if (payload.eventType === "DELETE") return;
+      const row = payload.new as any;
+      if (!row?.note_id || row.user_id !== userId) return;
+      setNoteUserSettings((prev) => ({
+        ...prev,
+        [row.note_id]: {
+          group_name: row.group_name || "Generale",
+          sort_order: row.sort_order ?? null,
+        },
+      }));
+    },
+  });
+
+  useRealtimeTable({
+    supabase,
+    table: "editor_note_pins",
+    enabled: Boolean(userId),
+    onChange: () => {
+      if (userId) void loadPinnedNotes(userId);
+    },
+  });
+
+  const applicaVersioneRemota = useCallback(() => {
+    if (!pendingRemote) return;
+    const { noteId, content } = pendingRemote;
+    setNotes((prev) =>
+      prev.map((n) => (n.id === noteId ? { ...n, content } : n)),
+    );
+    if (noteId === activeNoteId) {
+      setEditorValue(content);
+      setHasUnsavedChanges(false);
+    }
+    setPendingRemote(null);
+  }, [pendingRemote, activeNoteId]);
+
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
@@ -2624,78 +2776,65 @@ export default function SublimeLikeEditorPage() {
     setUpdateStatus("idle");
     setShowPreview(false);
     setShowScanPanel(false);
+    setPendingRemote(null);
   }, [activeNoteId]);
 
   if (loading) {
     return (
-      <div className="h-screen w-full bg-[#1e1e1e] text-[#ffffff] flex items-center justify-center font-mono">
-        Caricamento...
+      <div className="ui-page">
+        <PageHeader title="Note" showSearch={false} />
+        <p className="ui-meta" role="status">Caricamento delle note…</p>
       </div>
     );
   }
 
   if (authError && !userId) {
     return (
-      <div className="h-screen w-full bg-[#1e1e1e] text-[#ffffff] flex items-center justify-center font-mono">
-        {authError}
+      <div className="ui-page">
+        <PageHeader title="Note" showSearch={false} />
+        <p className="ui-error" role="alert">{authError}</p>
       </div>
     );
   }
 
   return (
-    <div className="h-screen w-full bg-[#1e1e1e] text-[#d4d4d4] font-mono flex overflow-hidden">
-      <aside className="w-[320px] bg-[#252526] border-r border-white/10 flex flex-col shrink-0">
-        <div className="h-12 px-3 border-b border-white/10 flex items-center justify-between gap-2 text-sm font-bold tracking-wide text-[#ffffff]">
+    <div className="ui-page is-full !gap-6">
+      <PageHeader title="Note" showSearch={false} />
+    <div className="flex h-[calc(100dvh-260px)] min-h-[520px] w-full overflow-hidden rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--ui-card)] text-[var(--ui-fg)] shadow-[var(--shadow-card)]">
+      <aside className="w-[320px] bg-[var(--bg)] border-r border-[var(--ui-divider)] flex flex-col shrink-0">
+        <div className="h-12 px-3 border-b border-[var(--ui-divider)] flex items-center justify-between gap-2 text-sm font-bold tracking-wide text-[var(--ui-fg)]">
           <div className="flex items-center gap-2">
             <FileText size={16} />
-            NOTES
+            Note
           </div>
 
           <button
             type="button"
             onClick={handleCleanSharedTabs}
-            className="h-7 px-2 rounded bg-[#3c3c3c] hover:bg-[#4a4a4a] text-[10px] font-bold uppercase tracking-wide text-[#ffffff]/80"
+            className="h-7 px-2 rounded bg-[var(--ui-sunken)] hover:bg-[color-mix(in_srgb,var(--ui-link)_12%,transparent)] text-[11px] font-bold uppercase tracking-wide text-[var(--ui-fg)]/80"
             title="Sposta tutte le tab condivise nella cartella TAB CONDIVISE"
           >
             Pulisci
           </button>
         </div>
 
-        <div className="p-2 border-b border-white/10">
-          <div className="flex items-center gap-2 bg-[#1e1e1e] border border-white/10 rounded px-2 h-9">
-            <Search size={14} className="text-[#ffffff]/60" />
+        <div className="p-2 border-b border-[var(--ui-divider)]">
+          <div className="flex items-center gap-2 bg-[var(--ui-card)] border border-[var(--ui-divider)] rounded px-2 h-9">
+            <Search size={14} className="text-[var(--ui-fg)]/60" />
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Cerca note o gruppi..."
-              className="bg-transparent outline-none w-full text-sm text-[#ffffff] placeholder:text-[#ffffff]/40"
+              className="bg-transparent outline-none w-full text-sm text-[var(--ui-fg)] placeholder:text-[var(--ui-fg)]/40"
             />
           </div>
         </div>
 
-        <div className="p-2 border-b border-white/10 space-y-2">
-          <div className="text-[10px] uppercase tracking-wider text-[#ffffff]/40">
-            Nuovo gruppo
-          </div>
-          <input
-            value={newGroupName}
-            onChange={(e) => setNewGroupName(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                e.preventDefault();
-                handleCreateGroup();
-              }
-            }}
-            placeholder="Scrivi nome gruppo e premi Invio"
-            className="w-full h-9 rounded bg-[#1e1e1e] border border-white/10 px-2 text-sm text-[#ffffff] outline-none placeholder:text-[#ffffff]/30"
-          />
-        </div>
-
-        <div className="p-2 flex gap-2 border-b border-white/10">
+        <div className="p-2 flex gap-2 border-b border-[var(--ui-divider)]">
           <button
             type="button"
             onClick={() => handleCreateNote("text")}
-            className="flex-1 h-9 rounded bg-[#0e639c] hover:bg-[#1177bb] text-[#ffffff] text-sm flex items-center justify-center gap-2"
+            className="flex-1 h-9 rounded bg-[var(--cobalt-500)] hover:bg-[var(--cobalt-400)] text-[var(--paper-100)] text-sm flex items-center justify-center gap-2"
           >
             <Plus size={14} />
             Testo
@@ -2704,7 +2843,7 @@ export default function SublimeLikeEditorPage() {
           <button
             type="button"
             onClick={() => handleCreateNote("todo")}
-            className="flex-1 h-9 rounded bg-[#5a3ea7] hover:bg-[#6d4fc4] text-[#ffffff] text-sm flex items-center justify-center gap-2"
+            className="flex-1 h-9 rounded bg-[var(--cobalt-600)] hover:bg-[var(--cobalt-400)] text-[var(--paper-100)] text-sm flex items-center justify-center gap-2"
           >
             <CheckSquare size={14} />
             To do
@@ -2713,7 +2852,7 @@ export default function SublimeLikeEditorPage() {
           <button
             type="button"
             onClick={() => handleCreateNote("taskmanager")}
-            className="flex-1 h-9 rounded bg-[#7a5c00] hover:bg-[#947000] text-[#ffffff] text-sm flex items-center justify-center gap-2"
+            className="flex-1 h-9 rounded bg-[var(--honey-300)] hover:bg-[var(--honey-400)] text-[var(--cobalt-900)] text-sm flex items-center justify-center gap-2"
           >
             <FileText size={14} />
             Task
@@ -2721,14 +2860,70 @@ export default function SublimeLikeEditorPage() {
 
           <button
             type="button"
-            onClick={handleDeleteNote}
-            disabled={!activeNote || notes.length <= 1 || !isOwnerOfActiveNote}
-            className="w-10 h-9 rounded bg-[#3c3c3c] hover:bg-[#4a4a4a] disabled:opacity-40 text-[#ffffff] flex items-center justify-center"
-            title="Elimina nota"
+            onClick={() => {
+              setShowNewGroup((prev) => !prev);
+              setNewGroupName("");
+            }}
+            aria-expanded={showNewGroup}
+            aria-controls="nuova-cartella"
+            className={`w-10 h-9 rounded flex items-center justify-center transition ${
+              showNewGroup
+                ? "bg-[var(--ui-ink-bg)] text-[var(--ui-ink-fg)]"
+                : "bg-[var(--ui-sunken)] text-[var(--ui-fg)] hover:bg-[color-mix(in_srgb,var(--ui-link)_12%,transparent)]"
+            }`}
+            title="Nuova cartella"
+            aria-label="Nuova cartella"
           >
-            <Trash2 size={14} />
+            <FolderPlus size={15} />
           </button>
         </div>
+
+        {showNewGroup && (
+          <form
+            id="nuova-cartella"
+            className="p-2 border-b border-[var(--ui-divider)] flex flex-col gap-1.5"
+            onSubmit={(e) => {
+              e.preventDefault();
+              handleCreateGroup();
+            }}
+          >
+            <label
+              htmlFor="nuova-cartella-nome"
+              className="ui-meta text-[11px] uppercase tracking-wider text-[var(--ui-fg-2)]"
+            >
+              Nome della nuova cartella
+            </label>
+            <div className="flex gap-2">
+              <input
+                id="nuova-cartella-nome"
+                value={newGroupName}
+                onChange={(e) => setNewGroupName(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Escape") {
+                    e.preventDefault();
+                    setShowNewGroup(false);
+                    setNewGroupName("");
+                  }
+                }}
+                placeholder="Es. Esselunga"
+                autoFocus
+                maxLength={80}
+                className="min-w-0 flex-1 h-9 rounded bg-[var(--ui-card)] border border-[var(--ui-field-border)] px-2 text-sm text-[var(--ui-fg)] outline-none focus:border-[var(--ui-link)] placeholder:text-[var(--ui-fg-2)] placeholder:opacity-60"
+              />
+              <button
+                type="submit"
+                disabled={!newGroupName.trim()}
+                className="h-9 px-3 rounded bg-[var(--cobalt-500)] hover:bg-[var(--cobalt-400)] text-[var(--paper-100)] text-sm disabled:opacity-50"
+              >
+                Crea
+              </button>
+            </div>
+            <p className="m-0 text-[11px] text-[var(--ui-fg-2)]">
+              Invio per creare, Esc per annullare.
+            </p>
+          </form>
+        )}
+
 
         <div className="flex-1 overflow-y-auto">
           <DndContext
@@ -2765,15 +2960,17 @@ export default function SublimeLikeEditorPage() {
                       {({ attributes, listeners }) => (
                         <>
                           <div
-                            className="w-full px-3 py-2 text-left text-[11px] uppercase tracking-wider text-[#ffffff]/70 flex items-center justify-between gap-2"
-                            style={{
-                              background: `linear-gradient(90deg, ${group.color}55, #2a2a2a 72%)`,
-                            }}
+                            className="ui-nb-group"
+                            style={
+                              {
+                                "--gc": group.color || DEFAULT_GROUP_COLOR,
+                              } as React.CSSProperties
+                            }
                           >
                             <div className="flex items-center gap-2 min-w-0">
                               <button
                                 type="button"
-                                className="cursor-grab active:cursor-grabbing text-[#ffffff]/45 hover:text-[#ffffff]/80"
+                                className="cursor-grab active:cursor-grabbing text-[var(--ui-fg-2)] opacity-60 hover:opacity-100"
                                 title="Sposta cartella"
                                 {...attributes}
                                 {...listeners}
@@ -2788,20 +2985,35 @@ export default function SublimeLikeEditorPage() {
                               >
                                 <FolderOpen size={13} className="shrink-0" />
                                 <span className="truncate">{groupName}</span>
-                                <span className="text-[#ffffff]/35 normal-case">
-                                  ({groupItems.length})
+                                <span className="text-[var(--ui-fg-2)]">
+                                  {groupItems.length}
                                 </span>
                               </button>
                             </div>
 
-                            <div className="flex items-center gap-2 shrink-0">
+                            <div className="flex items-center gap-1 shrink-0">
+                              {groupName.trim().toLowerCase() !== "generale" && (
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleDeleteGroup(group);
+                                  }}
+                                  className="rounded p-1 text-[var(--ui-fg-2)] opacity-60 hover:opacity-100 hover:bg-[color-mix(in_srgb,var(--st-danger)_12%,transparent)] hover:text-[var(--st-danger)]"
+                                  title="Elimina cartella"
+                                  aria-label={`Elimina cartella ${groupName}`}
+                                >
+                                  <Trash2 size={14} />
+                                </button>
+                              )}
+
                               <button
                                 type="button"
                                 onClick={(e) => {
                                   e.stopPropagation();
                                   openGroupEditor(group);
                                 }}
-                                className="rounded p-1 text-[#ffffff]/65 hover:bg-white/10 hover:text-[#ffffff]"
+                                className="rounded p-1 text-[var(--ui-fg)]/65 hover:bg-[color-mix(in_srgb,var(--ui-link)_10%,transparent)] hover:text-[var(--ui-link)]"
                                 title="Modifica nome e colore cartella"
                               >
                                 <Pencil size={14} />
@@ -2810,7 +3022,7 @@ export default function SublimeLikeEditorPage() {
                               <button
                                 type="button"
                                 onClick={() => toggleGroupCollapse(groupName)}
-                                className="rounded p-1 text-[#ffffff]/70 hover:bg-white/10 hover:text-[#ffffff]"
+                                className="rounded p-1 text-[var(--ui-fg)]/70 hover:bg-[color-mix(in_srgb,var(--ui-link)_10%,transparent)] hover:text-[var(--ui-link)]"
                               >
                                 {isCollapsed ? (
                                   <ChevronRight size={14} />
@@ -2843,16 +3055,16 @@ export default function SublimeLikeEditorPage() {
                                       }
                                       className={`mx-2 my-1 rounded-md border px-2.5 py-2 transition ${
                                         isDragging
-                                          ? "border-sky-300/60 bg-[#2d2d2d] shadow-lg shadow-black/30 ring-1 ring-sky-300/40"
+                                          ? "border-[var(--ui-link)] bg-[var(--ui-card)] shadow-[var(--shadow-lg)]"
                                           : isActive
-                                            ? "border-yellow-400/30 bg-[#1e1e1e] ring-1 ring-yellow-400/50 text-[#ffffff]"
-                                            : "border-white/5 bg-[#252526]/70 text-[#cccccc] hover:border-white/15 hover:bg-white/5"
+                                            ? "ui-nb-tab-active border-[var(--ui-link)] bg-[var(--ui-card)] text-[var(--ui-fg)] shadow-[var(--shadow-card)]"
+                                            : "border-transparent bg-transparent text-[var(--ui-fg)] hover:border-[var(--border)] hover:bg-[var(--ui-card)]"
                                       }`}
                                     >
                                       <div className="flex items-start justify-between gap-2">
                                         <button
                                           type="button"
-                                          className="mt-0.5 flex h-9 w-7 shrink-0 cursor-grab items-center justify-center rounded border border-white/10 bg-white/5 text-[#ffffff]/55 transition hover:border-sky-300/40 hover:bg-sky-300/10 hover:text-sky-200 active:cursor-grabbing"
+                                          className="mt-0.5 flex h-9 w-6 shrink-0 cursor-grab items-center justify-center rounded text-[var(--ui-fg-2)] opacity-50 transition hover:opacity-100 hover:text-[var(--ui-link)] active:cursor-grabbing"
                                           title="Sposta tab"
                                           {...attributes}
                                           {...listeners}
@@ -2887,8 +3099,8 @@ export default function SublimeLikeEditorPage() {
                                                 }}
                                                 className={`shrink-0 rounded p-0.5 transition ${
                                                   note.is_pinned
-                                                    ? "text-yellow-300 hover:text-yellow-200"
-                                                    : "text-[#ffffff]/50 hover:text-yellow-300"
+                                                    ? "text-[var(--ui-meta-honey)] hover:opacity-80"
+                                                    : "text-[var(--ui-fg-2)] hover:text-[var(--ui-meta-honey)]"
                                                 }`}
                                                 title={
                                                   note.is_pinned
@@ -2923,12 +3135,12 @@ export default function SublimeLikeEditorPage() {
                                             {note.is_pinned && (
                                               <Pin
                                                 size={11}
-                                                className="text-yellow-300 shrink-0"
+                                                className="text-[var(--ui-meta-honey)] shrink-0"
                                               />
                                             )}
                                           </div>
 
-                                          <div className="mt-1 text-[10px] text-[#ffffff]/45 truncate">
+                                          <div className="ui-meta mt-1 text-[11px] text-[var(--ui-fg-2)] truncate">
                                             {new Date(
                                               note.updated_at,
                                             ).toLocaleString()}
@@ -2955,14 +3167,33 @@ export default function SublimeLikeEditorPage() {
                                             }
                                             className={`mt-0.5 h-8 w-8 shrink-0 rounded flex items-center justify-center transition ${
                                               note.share_mode === "shared_view"
-                                                ? "bg-yellow-500/20 text-yellow-300 hover:bg-yellow-500/30"
+                                                ? "bg-[color-mix(in_srgb,var(--ui-meta-honey)_14%,transparent)] text-[var(--ui-meta-honey)] hover:bg-[color-mix(in_srgb,var(--ui-meta-honey)_22%,transparent)]"
                                                 : note.share_mode ===
                                                     "shared_edit"
-                                                  ? "bg-green-600/20 text-green-300 hover:bg-green-600/30"
-                                                  : "bg-white/10 text-[#ffffff]/60 hover:bg-white/20"
+                                                  ? "bg-[color-mix(in_srgb,var(--st-ok)_14%,transparent)] text-[var(--st-ok)] hover:bg-[color-mix(in_srgb,var(--st-ok)_22%,transparent)]"
+                                                  : "text-[var(--ui-fg-2)] opacity-60 hover:opacity-100 hover:bg-[color-mix(in_srgb,var(--ui-link)_10%,transparent)] hover:text-[var(--ui-link)]"
                                             } disabled:opacity-50`}
                                           >
                                             <Users size={14} />
+                                          </button>
+                                        )}
+
+                                        {canManageNote(note) && (
+                                          <button
+                                            type="button"
+                                            title="Elimina"
+                                            aria-label={`Elimina ${note.file_name}`}
+                                            onClick={(e) => {
+                                              e.stopPropagation();
+                                              handleDeleteSingleNote(note);
+                                            }}
+                                            className={`mt-0.5 h-8 w-8 shrink-0 rounded flex items-center justify-center transition text-[var(--ui-fg-2)] hover:bg-[color-mix(in_srgb,var(--st-danger)_12%,transparent)] hover:text-[var(--st-danger)] focus-visible:opacity-100 ${
+                                              hoveredNoteId === note.id || isActive
+                                                ? "opacity-100"
+                                                : "opacity-0"
+                                            }`}
+                                          >
+                                            <Trash2 size={14} />
                                           </button>
                                         )}
                                       </div>
@@ -2973,7 +3204,7 @@ export default function SublimeLikeEditorPage() {
                             })}
 
                           {!isCollapsed && groupItems.length === 0 && (
-                            <div className="mx-2 my-2 rounded border border-dashed border-white/10 px-3 py-3 text-xs text-[#ffffff]/35">
+                            <div className="mx-2 my-2 rounded border border-dashed border-[var(--ui-divider)] px-3 py-3 text-xs text-[var(--ui-fg)]/35">
                               Gruppo vuoto: trascina qui una nota
                             </div>
                           )}
@@ -2985,7 +3216,7 @@ export default function SublimeLikeEditorPage() {
               </SortableContext>
 
               {noteGroups.length === 0 && (
-                <div className="px-3 py-4 text-xs text-[#ffffff]/40">
+                <div className="px-3 py-4 text-xs text-[var(--ui-fg)]/40">
                   Nessun gruppo trovato
                 </div>
               )}
@@ -2993,9 +3224,9 @@ export default function SublimeLikeEditorPage() {
 
             <DragOverlay dropAnimation={{ duration: 180, easing: 'cubic-bezier(0.2, 0, 0, 1)' }}>
               {draggedNote ? (
-                <div className="mx-2 w-[288px] rounded-md border border-sky-300/60 bg-[#2d2d2d] px-2.5 py-2 text-[#ffffff] shadow-2xl shadow-black/50 ring-1 ring-sky-300/40">
+                <div className="mx-2 w-[288px] rounded-md border border-[var(--ui-link)] bg-[var(--ui-card)] px-2.5 py-2 text-[var(--ui-fg)] shadow-[var(--shadow-lg)]">
                   <div className="flex items-start gap-2">
-                    <div className="mt-0.5 flex h-9 w-7 shrink-0 items-center justify-center rounded border border-sky-300/40 bg-sky-300/10 text-sky-200">
+                    <div className="mt-0.5 flex h-9 w-6 shrink-0 items-center justify-center rounded text-[var(--ui-link)]">
                       <GripVertical size={14} />
                     </div>
                     <div className="min-w-0 flex-1">
@@ -3006,9 +3237,9 @@ export default function SublimeLikeEditorPage() {
                           <FileText size={13} className={`${getNoteOwnershipIconClass(draggedNote)} shrink-0`} />
                         )}
                         <div className="truncate text-sm">{draggedNote.file_name}</div>
-                        {draggedNote.is_pinned && <Pin size={11} className="shrink-0 text-yellow-300" />}
+                        {draggedNote.is_pinned && <Pin size={11} className="shrink-0 text-[var(--ui-meta-honey)]" />}
                       </div>
-                      <div className="mt-1 truncate text-[10px] text-[#ffffff]/45">
+                      <div className="mt-1 truncate text-[11px] text-[var(--ui-fg)]/45">
                         {new Date(draggedNote.updated_at).toLocaleString()}
                       </div>
                     </div>
@@ -3021,14 +3252,14 @@ export default function SublimeLikeEditorPage() {
       </aside>
 
       {editingGroup && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-4">
-          <div className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-xl border border-white/10 bg-[#252526] shadow-2xl">
-            <div className="flex items-center justify-between border-b border-white/10 px-4 py-3">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--ui-scrim)] px-4">
+          <div className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--ui-card)] shadow-[var(--shadow-lg)]">
+            <div className="flex items-center justify-between border-b border-[var(--ui-divider)] px-4 py-3">
               <div>
-                <div className="text-sm font-bold text-[#ffffff]">
+                <div className="text-sm font-bold text-[var(--ui-fg)]">
                   Modifica cartella
                 </div>
-                <div className="text-[11px] text-[#ffffff]/45">
+                <div className="text-[11px] text-[var(--ui-fg)]/45">
                   Rinomina la cartella o scegli un colore
                 </div>
               </div>
@@ -3036,7 +3267,7 @@ export default function SublimeLikeEditorPage() {
               <button
                 type="button"
                 onClick={closeGroupEditor}
-                className="rounded p-1 text-[#ffffff]/60 hover:bg-white/10 hover:text-[#ffffff]"
+                className="rounded p-1 text-[var(--ui-fg)]/60 hover:bg-[color-mix(in_srgb,var(--ui-link)_10%,transparent)] hover:text-[var(--ui-link)]"
                 title="Chiudi"
               >
                 <X size={16} />
@@ -3045,7 +3276,7 @@ export default function SublimeLikeEditorPage() {
 
             <div className="space-y-5 px-4 py-4">
               <div className="space-y-2">
-                <label className="text-[11px] uppercase tracking-wider text-[#ffffff]/45">
+                <label className="text-[11px] uppercase tracking-wider text-[var(--ui-fg)]/45">
                   Nome cartella
                 </label>
                 <input
@@ -3060,29 +3291,29 @@ export default function SublimeLikeEditorPage() {
                       saveGroupEditor();
                     }
                   }}
-                  className="h-10 w-full rounded bg-[#1e1e1e] border border-white/10 px-3 text-sm text-[#ffffff] outline-none focus:border-white/30"
+                  className="h-10 w-full rounded bg-[var(--ui-card)] border border-[var(--ui-divider)] px-3 text-sm text-[var(--ui-fg)] outline-none focus:border-[var(--ui-link)]"
                   autoFocus
                 />
               </div>
 
               <div className="space-y-3">
-                <label className="text-[11px] uppercase tracking-wider text-[#ffffff]/45">
+                <label className="text-[11px] uppercase tracking-wider text-[var(--ui-fg)]/45">
                   Colore cartella
                 </label>
 
                 <div className="flex items-center gap-3">
                   <div
-                    className="h-10 w-10 rounded-lg border border-white/15"
+                    className="h-10 w-10 rounded-lg border border-[var(--border)]"
                     style={{ backgroundColor: editingGroupColor }}
                   />
                   <input
                     type="color"
                     value={editingGroupColor}
                     onChange={(e) => setEditingGroupColor(e.target.value)}
-                    className="h-10 w-16 cursor-pointer rounded border border-white/10 bg-transparent p-1"
+                    className="h-10 w-16 cursor-pointer rounded border border-[var(--ui-divider)] bg-transparent p-1"
                     title="Selettore colore"
                   />
-                  <span className="text-xs text-[#ffffff]/45">
+                  <span className="text-xs text-[var(--ui-fg)]/45">
                     {editingGroupColor}
                   </span>
                 </div>
@@ -3095,8 +3326,8 @@ export default function SublimeLikeEditorPage() {
                       onClick={() => setEditingGroupColor(color)}
                       className={`h-7 w-7 rounded-full border transition hover:scale-110 ${
                         editingGroupColor.toLowerCase() === color.toLowerCase()
-                          ? "border-white ring-2 ring-white/30"
-                          : "border-white/20"
+                          ? "border-[var(--ui-card)] ring-2 ring-[var(--focus-ring)]"
+                          : "border-[var(--border)]"
                       }`}
                       style={{ backgroundColor: color }}
                       title={`Colore ${color}`}
@@ -3106,24 +3337,24 @@ export default function SublimeLikeEditorPage() {
               </div>
 
               {groupEditError && (
-                <div className="rounded border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-200">
+                <div className="rounded border border-[var(--st-danger)] px-3 py-2 text-xs text-[var(--st-danger)]">
                   {groupEditError}
                 </div>
               )}
             </div>
 
-            <div className="flex items-center justify-end gap-2 border-t border-white/10 px-4 py-3">
+            <div className="flex items-center justify-end gap-2 border-t border-[var(--ui-divider)] px-4 py-3">
               <button
                 type="button"
                 onClick={closeGroupEditor}
-                className="h-9 rounded bg-white/10 px-3 text-sm text-[#ffffff]/75 hover:bg-white/15 hover:text-[#ffffff]"
+                className="h-9 rounded bg-[color-mix(in_srgb,var(--ui-link)_8%,transparent)] px-3 text-sm text-[var(--ui-fg)]/75 hover:bg-[color-mix(in_srgb,var(--ui-link)_10%,transparent)] hover:text-[var(--ui-link)]"
               >
                 Annulla
               </button>
               <button
                 type="button"
                 onClick={saveGroupEditor}
-                className="h-9 rounded bg-[#0e639c] px-4 text-sm font-bold text-[#ffffff] hover:bg-[#1177bb]"
+                className="h-9 rounded bg-[var(--cobalt-500)] px-4 text-sm font-bold text-[var(--paper-100)] hover:bg-[var(--cobalt-400)]"
               >
                 Salva
               </button>
@@ -3132,8 +3363,8 @@ export default function SublimeLikeEditorPage() {
         </div>
       )}
 
-      <main className="flex-1 flex flex-col min-w-0">
-        <div className="h-12 px-4 bg-[#2d2d2d] border-b border-white/10 flex items-center justify-between gap-4">
+      <main className="ui-nb-dark flex-1 flex flex-col min-w-0">
+        <div className="min-h-14 px-4 py-2 bg-[var(--ui-card)] border-b border-[var(--ui-divider)] flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0 flex-1">
             <input
               disabled={!isOwnerOfActiveNote}
@@ -3155,29 +3386,32 @@ export default function SublimeLikeEditorPage() {
                 const trimmed = e.target.value.trim() || "untitled";
                 persistNote(activeNote.id, { file_name: trimmed });
               }}
-              className={`bg-transparent outline-none text-sm text-[#ffffff] font-semibold min-w-0 max-w-[420px] border rounded px-2 py-1 ${
+              className={`bg-transparent outline-none text-sm text-[var(--ui-fg)] font-semibold min-w-0 max-w-[420px] border rounded px-2 py-1 ${
                 isOwnerOfActiveNote
-                  ? "border-transparent focus:border-white/20"
+                  ? "border-transparent focus:border-[var(--border)]"
                   : "border-transparent opacity-60 cursor-not-allowed"
               }`}
             />
 
-            <span className="text-xs text-[#ffffff]/40 truncate">
-              Gruppo: {activeNote?.group_name || "Generale"}
+            <span className="ui-meta text-xs text-[var(--ui-fg-2)] truncate">
+              {activeNote?.group_name || "Generale"}
             </span>
 
             <select
               value={activeNote?.note_type || "text"}
               onChange={(e) => changeNoteType(e.target.value as NoteType)}
               disabled={!isOwnerOfActiveNote}
-              className="bg-[#1e1e1e] border border-white/10 rounded px-2 py-1 text-xs text-[#ffffff] outline-none"
+              className="h-8 rounded-[var(--radius-pill)] border border-[var(--ui-field-border)] bg-[var(--ui-card)] px-3 text-xs text-[var(--ui-fg)] outline-none focus:border-[var(--ui-link)]"
+              aria-label="Tipo di nota"
             >
               <option value="text">Nota testuale</option>
               <option value="todo">To do</option>
               <option value="taskmanager">TaskManager</option>
             </select>
 
-            <span className="text-xs text-[#ffffff]/40 truncate">
+            {activeNote?.note_type === "taskmanager" && <TaskManagerHelp />}
+
+            <span className="ui-meta text-xs text-[var(--ui-fg-2)] truncate">
               {activeNote?.updated_at
                 ? `Ultima modifica: ${new Date(activeNote.updated_at).toLocaleString()}`
                 : ""}
@@ -3191,16 +3425,16 @@ export default function SublimeLikeEditorPage() {
               disabled={
                 !activeNote || !canEditActiveNote || saveStatus === "saving"
               }
-              className={`h-9 px-4 rounded text-[#ffffff] text-sm font-bold transition ${
-                hasUnsavedChanges
-                  ? "bg-yellow-500 hover:bg-yellow-400 text-black"
-                  : "bg-green-600 hover:bg-green-500"
-              } disabled:opacity-50`}
+              className={`ui-btn ui-btn-sm ${
+                hasUnsavedChanges ? "ui-btn-primary" : "ui-btn-ghost"
+              }`}
             >
               {saveStatus === "saving"
                 ? "Salvataggio..."
                 : hasUnsavedChanges
-                  ? "Salva modifiche"
+                  ? activeNote?.note_type === "taskmanager" && isOwnerOfActiveNote
+                    ? "Salva e aggiorna ticket"
+                    : "Salva modifiche"
                   : "Salvato"}
             </button>
             {activeNote?.note_type === "taskmanager" && (
@@ -3208,33 +3442,26 @@ export default function SublimeLikeEditorPage() {
                 <button
                   type="button"
                   onClick={handleScanTaskManager}
-                  className="h-9 px-3 rounded bg-[#8b6b00] hover:bg-[#a07c00] text-[#ffffff] text-sm"
+                  className="ui-btn ui-btn-sm ui-btn-ghost"
                 >
                   Scansiona testo
                 </button>
 
                 <button
                   type="button"
-                  onClick={handleUpdateMatchedTickets}
+                  onClick={() => handleUpdateMatchedTickets()}
                   disabled={
-                    !taskMatches.length ||
                     !isOwnerOfActiveNote ||
                     updateStatus === "updating"
                   }
-                  className={`h-9 px-3 rounded text-[#ffffff] text-sm transition ${
-                    updateStatus === "done"
-                      ? "bg-green-600"
-                      : updateStatus === "error"
-                        ? "bg-red-600"
-                        : updateStatus === "updating"
-                          ? "bg-yellow-600"
-                          : "bg-[#0e639c] hover:bg-[#1177bb]"
-                  } disabled:opacity-50`}
+                  className={`ui-btn ui-btn-sm ${
+                    updateStatus === "error" ? "ui-btn-danger-solid" : "ui-btn-ink"
+                  }`}
                 >
                   {updateStatus === "updating"
                     ? "Aggiornamento..."
                     : updateStatus === "done"
-                      ? "✔ Aggiornato"
+                      ? "Aggiornato"
                       : updateStatus === "error"
                         ? "Errore"
                         : "Aggiorna ticket"}
@@ -3244,7 +3471,39 @@ export default function SublimeLikeEditorPage() {
           </div>
         </div>
 
-        <div className="flex-1 min-h-0 flex bg-[#1e1e1e]">
+        {pendingRemote && pendingRemote.noteId === activeNoteId && (
+          <div
+            role="status"
+            className="flex flex-wrap items-center gap-3 border-b border-[var(--ui-divider)] bg-[color-mix(in_srgb,var(--honey-300)_14%,var(--ui-card))] px-4 py-2 text-sm text-[var(--ui-fg)]"
+          >
+            <span className="ui-dot" data-tone="warn" aria-hidden="true" />
+            <span className="min-w-0 flex-1">
+              Questa nota è stata modificata da un&apos;altra parte (
+              {new Date(pendingRemote.updatedAt).toLocaleTimeString("it-IT", {
+                hour: "2-digit",
+                minute: "2-digit",
+              })}
+              ). Hai modifiche non salvate: se salvi, sostituisci la versione
+              arrivata.
+            </span>
+            <button
+              type="button"
+              className="ui-btn ui-btn-sm ui-btn-ink"
+              onClick={applicaVersioneRemota}
+            >
+              Carica la versione aggiornata
+            </button>
+            <button
+              type="button"
+              className="ui-btn ui-btn-sm ui-btn-ghost"
+              onClick={() => setPendingRemote(null)}
+            >
+              Tieni la mia
+            </button>
+          </div>
+        )}
+
+        <div className="flex-1 min-h-0 flex bg-[var(--ui-card)] ui-nb-body">
           {activeNote?.note_type === "todo" ? (
             <div className="flex-1 min-w-0 overflow-auto p-5">
               <div className="mb-4">
@@ -3252,7 +3511,7 @@ export default function SublimeLikeEditorPage() {
                   type="button"
                   onClick={addTodoItem}
                   disabled={!canEditActiveNote}
-                  className="h-9 px-3 rounded bg-[#5a3ea7] hover:bg-[#6d4fc4] text-[#ffffff] text-sm flex items-center gap-2"
+                  className="ui-btn ui-btn-sm ui-btn-ink"
                 >
                   <Plus size={14} />
                   Aggiungi attività
@@ -3263,16 +3522,16 @@ export default function SublimeLikeEditorPage() {
                 {(activeNote.todo_items || []).map((item) => (
                   <div
                     key={item.id}
-                    className="flex items-center gap-3 bg-[#252526] border border-white/10 rounded px-3 py-2"
+                    className="flex items-center gap-3 bg-[var(--bg)] border border-[var(--ui-divider)] rounded px-3 py-2"
                   >
                     <button
                       type="button"
                       onClick={() => toggleTodoItem(item.id)}
                       disabled={!canEditActiveNote}
-                      className="text-[#ffffff]/80 hover:text-[#ffffff] shrink-0"
+                      className="text-[var(--ui-fg)]/80 hover:text-[var(--ui-link)] shrink-0"
                     >
                       {item.done ? (
-                        <CheckSquare size={18} className="text-green-400" />
+                        <CheckSquare size={18} className="text-[var(--st-ok)]" />
                       ) : (
                         <Square size={18} />
                       )}
@@ -3286,7 +3545,7 @@ export default function SublimeLikeEditorPage() {
                       placeholder="Scrivi attività..."
                       disabled={!canEditActiveNote}
                       className={`flex-1 bg-transparent outline-none text-sm ${
-                        item.done ? "line-through text-[#ffffff]/40" : "text-[#ffffff]"
+                        item.done ? "line-through text-[var(--ui-fg)]/40" : "text-[var(--ui-fg)]"
                       }`}
                     />
 
@@ -3294,7 +3553,7 @@ export default function SublimeLikeEditorPage() {
                       type="button"
                       onClick={() => deleteTodoItem(item.id)}
                       disabled={!canEditActiveNote}
-                      className="text-[#ffffff]/60 hover:text-red-400 shrink-0"
+                      className="text-[var(--ui-fg)]/60 hover:text-[var(--st-danger)] shrink-0"
                     >
                       <Trash2 size={15} />
                     </button>
@@ -3302,7 +3561,7 @@ export default function SublimeLikeEditorPage() {
                 ))}
 
                 {(activeNote.todo_items || []).length === 0 && (
-                  <div className="text-sm text-[#ffffff]/40">
+                  <div className="text-sm text-[var(--ui-fg)]/40">
                     Nessuna attività presente
                   </div>
                 )}
@@ -3310,7 +3569,11 @@ export default function SublimeLikeEditorPage() {
             </div>
           ) : activeNote?.note_type === "taskmanager" ? (
             <>
-              <div className="w-[60px] bg-[#1e1e1e] border-r border-white/5 text-right text-[#858585] text-sm py-4 px-2 overflow-hidden select-none">
+              <div
+                ref={gutterRef}
+                aria-hidden="true"
+                className="ui-nb-gutter"
+              >
                 {lineNumbers.map((n) => (
                   <div key={n} className="leading-7 h-7">
                     {n}
@@ -3329,9 +3592,11 @@ export default function SublimeLikeEditorPage() {
                     onClick={updateCursorPosition}
                     onKeyUp={updateCursorPosition}
                     onSelect={updateCursorPosition}
+                    onScroll={syncGutterScroll}
                     spellCheck={false}
+                    wrap="off"
                     readOnly={!canEditActiveNote}
-                    className={`w-full h-full resize-none bg-[#1e1e1e] text-[#f8f8f2] outline-none border-none p-4 leading-7 text-sm caret-white ${
+                    className={`ui-nb-textarea ${
                       !canEditActiveNote ? "opacity-80 cursor-not-allowed" : ""
                     }`}
                     placeholder={`Esempio:
@@ -3356,7 +3621,7 @@ Altra nota`}
                     <button
                       type="button"
                       onClick={() => setShowScanPanel((prev) => !prev)}
-                      className="h-28 w-8 rounded-l-md border border-r-0 border-white/10 bg-[#2a2a2a] hover:bg-[#333] text-[#ffffff]/70 hover:text-[#ffffff] text-[10px] tracking-wide uppercase flex items-center justify-center"
+                      className="h-28 w-8 rounded-l-md border border-r-0 border-[var(--ui-divider)] bg-[var(--ui-sunken)] hover:bg-[color-mix(in_srgb,var(--ui-link)_12%,transparent)] text-[var(--ui-fg)]/70 hover:text-[var(--ui-link)] text-[11px] tracking-wide uppercase flex items-center justify-center"
                       title={
                         showScanPanel
                           ? "Nascondi risultato scansione"
@@ -3370,7 +3635,7 @@ Altra nota`}
                   </div>
 
                   <div
-                    className={`h-full border-l border-white/10 bg-[#202020] overflow-hidden ${
+                    className={`h-full border-l border-[var(--ui-divider)] bg-[var(--ui-sunken)] overflow-hidden ${
                       showScanPanel
                         ? "opacity-100"
                         : "opacity-0 pointer-events-none"
@@ -3378,10 +3643,10 @@ Altra nota`}
                   >
                     <div className="h-full overflow-auto p-4 space-y-3">
                       <div className="flex items-center justify-between">
-                        <div className="text-xs font-bold uppercase tracking-wider text-[#ffffff]/50">
+                        <div className="text-xs font-bold uppercase tracking-wider text-[var(--ui-fg)]/50">
                           Risultato scansione
                         </div>
-                        <div className="text-[10px] uppercase text-[#ffffff]/40">
+                        <div className="text-[11px] uppercase text-[var(--ui-fg)]/40">
                           {scanStatus === "scanning"
                             ? "Scansione..."
                             : scanStatus === "done"
@@ -3393,7 +3658,7 @@ Altra nota`}
                       </div>
 
                       {taskMatches.length === 0 ? (
-                        <div className="text-sm text-[#ffffff]/40">
+                        <div className="text-sm text-[var(--ui-fg)]/40">
                           Nessuna scansione eseguita
                         </div>
                       ) : (
@@ -3402,14 +3667,14 @@ Altra nota`}
                             key={`${match.lineIndex}-${idx}`}
                             className={`rounded border p-3 ${
                               isClienteMismatch(match)
-                                ? "border-yellow-500/30 bg-yellow-500/10"
+                                ? "border-[var(--ui-meta-honey)] bg-[var(--ui-card)]"
                                 : match.valid
-                                  ? "border-green-500/30 bg-green-500/10"
-                                  : "border-red-500/30 bg-red-500/10"
+                                  ? "border-[var(--st-ok)] bg-[var(--ui-card)]"
+                                  : "border-[var(--st-danger)] bg-[var(--ui-card)]"
                             }`}
                           >
                             <div className="flex items-start justify-between gap-3 mb-2">
-                              <div className="text-xs text-[#ffffff]/50">
+                              <div className="text-xs text-[var(--ui-fg)]/50">
                                 Riga {match.lineIndex + 1}
                               </div>
 
@@ -3418,8 +3683,8 @@ Altra nota`}
                                   <div
                                     className={`mt-2 text-xs ${
                                       isClienteMismatch(match)
-                                        ? "text-yellow-300"
-                                        : "text-red-300"
+                                        ? "text-[var(--ui-meta-honey)]"
+                                        : "text-[var(--st-danger)]"
                                     }`}
                                   >
                                     {isClienteMismatch(match) ? "⚠️" : "❌"}{" "}
@@ -3436,7 +3701,7 @@ Altra nota`}
                                       fixingClienteKey ===
                                       `${match.lineIndex}-${match.queryValue || match.matchedTicket?.id}`
                                     }
-                                    className="h-8 px-3 rounded bg-yellow-600 hover:bg-yellow-500 disabled:opacity-50 text-[#ffffff] text-xs font-bold"
+                                    className="ui-btn ui-btn-sm ui-btn-primary"
                                   >
                                     {fixingClienteKey ===
                                     `${match.lineIndex}-${match.queryValue || match.matchedTicket?.id}`
@@ -3454,8 +3719,8 @@ Altra nota`}
                                     disabled={!canCreateTicketFromMatch(match)}
                                     className={`h-7 w-7 rounded flex items-center justify-center text-sm font-bold transition ${
                                       canCreateTicketFromMatch(match)
-                                        ? "bg-green-600 hover:bg-green-500 text-[#ffffff]"
-                                        : "bg-white/10 text-[#ffffff]/40 cursor-not-allowed"
+                                        ? "bg-[var(--st-ok)] text-[var(--cobalt-900)] hover:opacity-90"
+                                        : "bg-[color-mix(in_srgb,var(--ui-link)_8%,transparent)] text-[var(--ui-fg)]/40 cursor-not-allowed"
                                     }`}
                                   >
                                     +
@@ -3464,12 +3729,20 @@ Altra nota`}
                               </div>
                             </div>
 
+                            {match.avvisi && match.avvisi.length > 0 && (
+                              <ul className="mb-2 space-y-0.5 text-xs text-[var(--ui-meta-honey)]">
+                                {match.avvisi.map((a) => (
+                                  <li key={a}>⚠️ {a}</li>
+                                ))}
+                              </ul>
+                            )}
+
                             {match.matchedTicket && (
                               <div
                                 className={`mt-2 mb-3 text-xs ${
                                   isClienteMismatch(match)
-                                    ? "text-yellow-300"
-                                    : "text-green-300"
+                                    ? "text-[var(--ui-meta-honey)]"
+                                    : "text-[var(--st-ok)]"
                                 }`}
                               >
                                 {isClienteMismatch(match)
@@ -3478,7 +3751,7 @@ Altra nota`}
                               </div>
                             )}
 
-                            <div className="space-y-1 text-sm text-[#ffffff]">
+                            <div className="space-y-1 text-sm text-[var(--ui-fg)]">
                               <div>
                                 <strong>Cliente:</strong>{" "}
                                 {match.clientName || "-"}
@@ -3493,7 +3766,10 @@ Altra nota`}
                                 <strong>Tag:</strong> {match.tag || "-"}
                               </div>
                               <div>
-                                <strong>Stato:</strong> {match.stato || "-"}
+                                <strong>Stato:</strong>{" "}
+                                {match.inLavorazioneOggi
+                                  ? "In lavorazione oggi"
+                                  : match.stato || "-"}
                               </div>
                               <div>
                                 <strong>Match su:</strong>{" "}
@@ -3505,7 +3781,7 @@ Altra nota`}
                               </div>
                             </div>
 
-                            <div className="mt-3 text-xs text-[#ffffff]/80 space-y-1">
+                            <div className="mt-3 text-xs text-[var(--ui-fg)]/80 space-y-1">
                               <div>
                                 <strong>Percentuale:</strong>{" "}
                                 {match.percentuale_avanzamento ?? "-"}
@@ -3521,7 +3797,7 @@ Altra nota`}
                             </div>
 
                             {match.note && (
-                              <div className="mt-2 text-xs text-[#ffffff]/70 whitespace-pre-wrap">
+                              <div className="mt-2 text-xs text-[var(--ui-fg)]/70 whitespace-pre-wrap">
                                 <strong>Note:</strong> {match.note}
                               </div>
                             )}
@@ -3535,7 +3811,11 @@ Altra nota`}
             </>
           ) : !showPreview ? (
             <>
-              <div className="w-[60px] bg-[#1e1e1e] border-r border-white/5 text-right text-[#858585] text-sm py-4 px-2 overflow-hidden select-none">
+              <div
+                ref={gutterRef}
+                aria-hidden="true"
+                className="ui-nb-gutter"
+              >
                 {lineNumbers.map((n) => (
                   <div key={n} className="leading-7 h-7">
                     {n}
@@ -3553,9 +3833,11 @@ Altra nota`}
                   onClick={updateCursorPosition}
                   onKeyUp={updateCursorPosition}
                   onSelect={updateCursorPosition}
+                  onScroll={syncGutterScroll}
                   spellCheck={false}
+                  wrap="off"
                   readOnly={!canEditActiveNote}
-                  className={`w-full h-full resize-none bg-[#1e1e1e] text-[#f8f8f2] outline-none border-none p-4 leading-7 text-sm caret-white ${
+                  className={`ui-nb-textarea ${
                     !canEditActiveNote ? "opacity-80 cursor-not-allowed" : ""
                   }`}
                   placeholder="Scrivi qui le tue note..."
@@ -3565,7 +3847,7 @@ Altra nota`}
                 {/* Dropdown menzioni @ */}
                 {mentionState && mentionCandidates.length > 0 && (
                   <div
-                    className="absolute z-50 w-72 overflow-hidden rounded-lg border border-white/10 bg-[#252526] shadow-2xl"
+                    className="absolute z-50 w-72 overflow-hidden rounded-lg border border-[var(--ui-divider)] bg-[var(--bg)] shadow-2xl"
                     style={{
                       top: Math.max(
                         8,
@@ -3576,7 +3858,7 @@ Altra nota`}
                       left: 16,
                     }}
                   >
-                    <div className="border-b border-white/10 px-3 py-2 text-[10px] font-bold uppercase tracking-widest text-[#ffffff]/40">
+                    <div className="border-b border-[var(--ui-divider)] px-3 py-2 text-[11px] font-bold uppercase tracking-widest text-[var(--ui-fg)]/40">
                       Menziona utente
                     </div>
 
@@ -3591,8 +3873,8 @@ Altra nota`}
                         onMouseEnter={() => setMentionIndex(i)}
                         className={`flex w-full items-center gap-2 px-3 py-2 text-left text-sm transition-colors ${
                           i === mentionIndex
-                            ? "bg-[#0e639c] text-[#ffffff]"
-                            : "text-[#ffffff]/80 hover:bg-white/10"
+                            ? "bg-[var(--cobalt-500)] text-[var(--paper-100)]"
+                            : "text-[var(--ui-fg)]/80 hover:bg-[color-mix(in_srgb,var(--ui-link)_10%,transparent)]"
                         }`}
                       >
                         <AtSign size={13} className="shrink-0 opacity-60" />
@@ -3604,47 +3886,41 @@ Altra nota`}
               </div>
             </>
           ) : (
-            <div className="flex-1 overflow-auto p-6 whitespace-pre-wrap text-sm leading-7 text-[#f8f8f2]">
+            <div className="ui-nb-preview flex-1 overflow-auto">
               {currentEditorContent || "Nessun contenuto"}
             </div>
           )}
         </div>
 
         <div
-          className={`h-8 px-4 flex items-center justify-between text-[11px] uppercase tracking-wide text-[#ffffff] ${
-            saveStatus === "saving"
-              ? "bg-amber-600"
-              : saveStatus === "error"
-                ? "bg-red-600"
-                : "bg-[#007acc]"
-          }`}
+          className="ui-nb-status"
+          data-state={saveStatus}
         >
           <div className="flex items-center gap-4">
             <span className="flex items-center gap-1">
               <Cloud size={12} />
               {saveStatus === "saving"
-                ? "Saving..."
+                ? "Salvataggio…"
                 : saveStatus === "error"
-                  ? "Save Error"
-                  : "Saved"}
+                  ? "Salvataggio non riuscito"
+                  : "Salvato"}
             </span>
-            <span>UTF-8</span>
             <span>
               {activeNote?.note_type === "todo"
-                ? "TO DO NOTE"
+                ? "Nota to do"
                 : activeNote?.note_type === "taskmanager"
-                  ? "TASK MANAGER"
-                  : "PLAIN TEXT"}
+                  ? "Task"
+                  : "Testo semplice"}
             </span>
             {activeNote?.note_type === "taskmanager" && (
               <span>
                 {updateStatus === "updating"
-                  ? "Updating tickets..."
+                  ? "Aggiornamento ticket…"
                   : updateStatus === "done"
-                    ? "Tickets updated"
+                    ? "Ticket aggiornati"
                     : updateStatus === "error"
-                      ? "Update error"
-                      : "Ready"}
+                      ? "Aggiornamento con errori"
+                      : "Pronto"}
               </span>
             )}
           </div>
@@ -3661,17 +3937,17 @@ Altra nota`}
 
             {activeNote?.note_type === "taskmanager" ? (
               <div className="flex items-center gap-3 text-[11px]">
-                <span
-                  className="text-green-400"
-                  title="Ticket trovati e validi"
-                >
-                  ✅ {matchStats.matched}
+                <span className="flex items-center gap-1.5" title="Ticket trovati e validi">
+                  <span className="ui-dot" data-tone="ok" aria-hidden="true" />
+                  {matchStats.matched} trovati
                 </span>
-                <span className="text-yellow-300" title="Ticket con problemi">
-                  ⚠️ {matchStats.issues}
+                <span className="flex items-center gap-1.5" title="Ticket con problemi">
+                  <span className="ui-dot" data-tone="warn" aria-hidden="true" />
+                  {matchStats.issues} da verificare
                 </span>
-                <span className="text-red-400" title="Nessun ticket trovato">
-                  ❌ {matchStats.noMatch}
+                <span className="flex items-center gap-1.5" title="Nessun ticket trovato">
+                  <span className="ui-dot" data-tone="danger" aria-hidden="true" />
+                  {matchStats.noMatch} non trovati
                 </span>
               </div>
             ) : (
@@ -3680,6 +3956,7 @@ Altra nota`}
           </div>
         </div>
       </main>
+    </div>
     </div>
   );
 }

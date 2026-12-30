@@ -3,6 +3,16 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { createClient } from '@/lib/supabase'
 import { sendTicketChangeNotification } from '@/lib/ticket-notifications'
+import { useRealtimeTable } from '@/hooks/useRealtimeTable'
+import { campiCambiati, flashFieldsDopoRender } from '@/lib/field-flash'
+
+/**
+ * Per quanto tempo, dopo una modifica fatta qui, si ignorano gli
+ * aggiornamenti in tempo reale dello stesso campo: sono l'eco dei nostri
+ * salvataggi (i campi di testo salvano a ogni tasto) e sovrascriverebbero
+ * quello che si sta scrivendo.
+ */
+const FINESTRA_ECO_MS = 4000
 
 export function useTicket(id: string | string[] | undefined) {
   const supabase = createClient()
@@ -16,6 +26,8 @@ export function useTicket(id: string | string[] | undefined) {
   // Il record può stare nei ticket (attività) o negli incident: teniamo
   // traccia della tabella d'origine per scrivere gli aggiornamenti al posto giusto.
   const tabellaRef = useRef<'ticket' | 'incident'>('ticket')
+  const [tabella, setTabella] = useState<'ticket' | 'incident' | null>(null)
+  const ultimaModificaLocale = useRef<Record<string, number>>({})
 
   // Fetch dati iniziale
   useEffect(() => {
@@ -54,7 +66,10 @@ export function useTicket(id: string | string[] | undefined) {
       const { data: dataColleghi } = await supabase.from('profili').select('id, nome_completo')
       const { data: dataClienti } = await supabase.from('clienti').select('id, nome')
 
-      if (ticket) setTicketData(ticket)
+      if (ticket) {
+        setTicketData(ticket)
+        setTabella(tabellaRef.current)
+      }
       if (dataColleghi) setColleghi(dataColleghi)
       if (dataClienti) setClienti(dataClienti)
 
@@ -71,6 +86,7 @@ export function useTicket(id: string | string[] | undefined) {
     // TRUCCO: Se il valore è una stringa vuota, trasformalo in null
     // Questo evita l'errore "invalid input syntax for type date"
     const sanitizedValue = value === "" ? null : value;
+    ultimaModificaLocale.current[field] = Date.now()
 
     setTicketData((prev: any) => {
       const newData = { ...prev, [field]: sanitizedValue }
@@ -101,6 +117,45 @@ export function useTicket(id: string | string[] | undefined) {
 
     setTimeout(() => setSaving(false), 400)
   }, [id, clienti, supabase, ticketData])
+
+  // Aggiornamenti in tempo reale del ticket aperto: i campi cambiati da
+  // un'altra parte si aggiornano e lampeggiano in verde (data-flash).
+  useRealtimeTable({
+    supabase,
+    table: tabella ?? 'ticket',
+    event: 'UPDATE',
+    filter: id ? `id=eq.${String(id)}` : undefined,
+    enabled: Boolean(id && tabella),
+    onChange: (payload) => {
+      const nuovo = payload.new as Record<string, any> | null
+      if (!nuovo || !ticketData) return
+
+      const adesso = Date.now()
+      const cambiati = campiCambiati(ticketData, nuovo).filter(
+        (campo) =>
+          adesso - (ultimaModificaLocale.current[campo] ?? 0) > FINESTRA_ECO_MS
+      )
+      if (cambiati.length === 0) return
+
+      setTicketData((prev: any) => {
+        if (!prev) return prev
+        const next = { ...prev }
+        for (const campo of cambiati) next[campo] = nuovo[campo]
+        // Le relazioni caricate con la select vanno riallineate a mano.
+        if (cambiati.includes('cliente_id')) {
+          const c = clienti.find((item) => String(item.id) === String(nuovo.cliente_id))
+          next.clienti = c ? { id: c.id, nome: c.nome } : null
+        }
+        if (cambiati.includes('assignee')) {
+          const p = colleghi.find((item) => String(item.id) === String(nuovo.assignee))
+          next.profili = p ? { id: p.id, nome_completo: p.nome_completo } : null
+        }
+        return next
+      })
+
+      flashFieldsDopoRender(cambiati)
+    },
+  })
 
   return {
     ticketData,

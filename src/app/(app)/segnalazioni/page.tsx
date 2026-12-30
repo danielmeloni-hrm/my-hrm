@@ -24,6 +24,8 @@ import IncidentPanel, {
   StatoIncident,
 } from "@/components/segnalazioni/IncidentPanel";
 import MultiSelectCreatable from "@/components/ui/MultiSelectCreatable";
+import { alertDialog, confirmDialog } from '@/lib/dialogs'
+import { toast } from '@/lib/toast'
 
 /** Valore sentinella per il selettore cliente: mostra tutti i clienti insieme. */
 const ALL_CLIENTI = "__all__";
@@ -419,7 +421,15 @@ export default function SegnalazioniPage() {
 
   async function elimina(s: Segnalazione) {
     const etichetta = s.nome_evento || s.titolo || "senza nome";
-    if (!confirm(`Eliminare la segnalazione "${etichetta}"?`)) return;
+    if (
+      !(await confirmDialog({
+        title: `Eliminare la segnalazione "${etichetta}"?`,
+        message: "La segnalazione sparirà dall'elenco. L'operazione non si può annullare.",
+        confirmLabel: "Elimina segnalazione",
+        tone: 'danger',
+      }))
+    )
+      return;
 
     const { error } = await supabase
       .from("segnalazioni_problemi")
@@ -444,8 +454,8 @@ export default function SegnalazioniPage() {
 
   return (
     <AppPage
-      title="Segnalazioni e Problemi noti"
-      subtitle="Problemi tecnologici o da sistemare, per cliente e applicativo"
+      title="Segnalazioni"
+      subtitle="Problemi noti e da sistemare, per cliente e applicativo"
       icon={<AlertTriangle size={22} />}
       maxWidth="full"
       actions={
@@ -453,7 +463,7 @@ export default function SegnalazioniPage() {
           <button
             onClick={apriNuova}
             disabled={!clienteId}
-            className="flex items-center justify-center gap-2 rounded-xl bg-[#0150a0] px-4 py-2.5 text-sm font-semibold text-[#ffffff] transition hover:bg-[#014080] disabled:opacity-50"
+            className="flex items-center justify-center gap-2 rounded-xl bg-[var(--cobalt-500)] px-4 py-2.5 text-sm font-semibold text-[var(--paper-100)] transition hover:bg-[var(--cobalt-600)] disabled:opacity-50"
           >
             <Plus className="h-4 w-4" />
             Nuova segnalazione
@@ -477,7 +487,7 @@ export default function SegnalazioniPage() {
                 setFiltroParametroIncident("");
                 setRicercaIncident("");
               }}
-              className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-bold text-slate-700 outline-none focus:border-[#0150a0] sm:w-56"
+              className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-bold text-slate-700 outline-none focus:border-[var(--ui-link)] sm:w-56"
             >
               {clienti.length === 0 && <option value="">Nessun cliente</option>}
               {clienti.length > 0 && (
@@ -494,7 +504,7 @@ export default function SegnalazioniPage() {
               <select
                 value={filtroApplicativo}
                 onChange={(e) => setFiltroApplicativo(e.target.value)}
-                className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-bold text-slate-700 outline-none focus:border-[#0150a0] sm:w-48"
+                className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-bold text-slate-700 outline-none focus:border-[var(--ui-link)] sm:w-48"
               >
                 <option value="">Tutti gli applicativi</option>
                 {APPLICATIVI_LIST.map((app) => (
@@ -511,7 +521,7 @@ export default function SegnalazioniPage() {
                 onChange={(e) =>
                   setFiltroStato(e.target.value as StatoSegnalazione | "")
                 }
-                className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-bold text-slate-700 outline-none focus:border-[#0150a0] sm:w-44"
+                className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-bold text-slate-700 outline-none focus:border-[var(--ui-link)] sm:w-44"
               >
                 <option value="">Tutti gli stati</option>
                 {STATI.map((s) => (
@@ -563,7 +573,7 @@ export default function SegnalazioniPage() {
                 onChange={(e) =>
                   setFiltroStatoIncident(e.target.value as StatoIncident | "")
                 }
-                className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-bold text-slate-700 outline-none focus:border-[#0150a0] sm:w-44"
+                className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-bold text-slate-700 outline-none focus:border-[var(--ui-link)] sm:w-44"
               >
                 <option value="">Tutti gli stati</option>
                 {STATI_INCIDENT.map((s) => (
@@ -578,7 +588,7 @@ export default function SegnalazioniPage() {
               <select
                 value={filtroEventoIncident}
                 onChange={(e) => setFiltroEventoIncident(e.target.value)}
-                className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-bold text-slate-700 outline-none focus:border-[#0150a0] sm:w-48"
+                className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-bold text-slate-700 outline-none focus:border-[var(--ui-link)] sm:w-48"
               >
                 <option value="">Tutti gli eventi</option>
                 {datiIncident.opzioniEventi.map((e) => (
@@ -593,7 +603,7 @@ export default function SegnalazioniPage() {
               <select
                 value={filtroParametroIncident}
                 onChange={(e) => setFiltroParametroIncident(e.target.value)}
-                className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-bold text-slate-700 outline-none focus:border-[#0150a0] sm:w-48"
+                className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-bold text-slate-700 outline-none focus:border-[var(--ui-link)] sm:w-48"
               >
                 <option value="">Tutti i parametri</option>
                 {datiIncident.opzioniParametri.map((p) => (
@@ -624,7 +634,7 @@ export default function SegnalazioniPage() {
                 onClick={() => setTipoVista("attivita")}
                 className={`flex items-center gap-1.5 px-4 py-2.5 text-xs font-black transition ${
                   tipoVista === "attivita"
-                    ? "bg-slate-900 text-[#ffffff]"
+                    ? "bg-slate-900 text-[var(--paper-100)]"
                     : "bg-white text-slate-500 hover:bg-slate-50"
                 }`}
               >
@@ -637,7 +647,7 @@ export default function SegnalazioniPage() {
                 onClick={() => setTipoVista("incident")}
                 className={`flex items-center gap-1.5 px-4 py-2.5 text-xs font-black transition ${
                   tipoVista === "incident"
-                    ? "bg-red-600 text-[#ffffff]"
+                    ? "bg-red-600 text-[var(--paper-100)]"
                     : "bg-white text-slate-500 hover:bg-slate-50"
                 }`}
               >
@@ -695,7 +705,7 @@ export default function SegnalazioniPage() {
         )}
 
         {formAperto && (
-          <AppCard className="border-[#0150a0]/30 bg-blue-50/40">
+          <AppCard className="border-[var(--ui-link)]/30 bg-blue-50/40">
             <div className="mb-4 flex items-center justify-between">
               <h3 className="text-sm font-black text-gray-900">
                 {inModifica ? "Modifica segnalazione" : "Nuova segnalazione"}
@@ -796,7 +806,7 @@ export default function SegnalazioniPage() {
                     placeholder="Opzionale. Più eventi separati da virgola"
                     className={inputClass}
                   />
-                  <p className="mt-1 text-[10px] font-semibold text-gray-400">
+                  <p className="mt-1 text-[11px] font-semibold text-gray-400">
                     Campo facoltativo. Separa con la virgola per creare una segnalazione per ogni evento.
                   </p>
                 </Campo>
@@ -874,7 +884,7 @@ export default function SegnalazioniPage() {
               <button
                 onClick={salva}
                 disabled={salvataggio}
-                className="flex items-center gap-2 rounded-xl bg-[#0150a0] px-4 py-2 text-sm font-semibold text-[#ffffff] hover:bg-[#014080] disabled:opacity-60"
+                className="flex items-center gap-2 rounded-xl bg-[var(--cobalt-500)] px-4 py-2 text-sm font-semibold text-[var(--paper-100)] hover:bg-[var(--cobalt-600)] disabled:opacity-60"
               >
                 {salvataggio ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
@@ -958,7 +968,7 @@ export default function SegnalazioniPage() {
                                 {(s.applicativo ?? []).map((app) => (
                                   <span
                                     key={app}
-                                    className="rounded-md bg-slate-100 px-2 py-1 text-[10px] font-black uppercase tracking-tight text-slate-600"
+                                    className="rounded-md bg-slate-100 px-2 py-1 text-[11px] font-black uppercase tracking-tight text-slate-600"
                                   >
                                     {app}
                                   </span>
@@ -998,7 +1008,7 @@ export default function SegnalazioniPage() {
 
                         <td className="px-4 py-3">
                           <span
-                            className={`inline-block rounded-lg px-2 py-1 text-[10px] font-black ${stato?.chip}`}
+                            className={`inline-block rounded-lg px-2 py-1 text-[11px] font-black ${stato?.chip}`}
                           >
                             {stato?.label}
                           </span>
@@ -1011,7 +1021,7 @@ export default function SegnalazioniPage() {
                                 href={s.thread_email}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1 text-[#0150a0] hover:underline"
+                                className="inline-flex items-center gap-1 text-[var(--ui-link)] hover:underline"
                               >
                                 <ExternalLink className="h-3 w-3" />
                                 Email
@@ -1033,7 +1043,7 @@ export default function SegnalazioniPage() {
                           <div className="flex items-center justify-end gap-1">
                             <button
                               onClick={() => apriModifica(s)}
-                              className="rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 hover:text-[#0150a0]"
+                              className="rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 hover:text-[var(--ui-link)]"
                               aria-label="Modifica"
                             >
                               <Pencil className="h-4 w-4" />
@@ -1068,7 +1078,7 @@ export default function SegnalazioniPage() {
 /* ------------------------------------------------------------------ */
 
 const inputClass =
-  "w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm outline-none focus:border-[#0150a0]";
+  "w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm outline-none focus:border-[var(--ui-link)]";
 
 const thClass =
   "px-4 py-3 text-[11px] font-black uppercase tracking-widest text-gray-400";

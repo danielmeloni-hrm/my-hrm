@@ -24,7 +24,7 @@ const supabase = createClient();
 
 type ShareMode = 'private' | 'shared_view' | 'shared_edit';
 
-const BRAND = '#0150a0';
+const BRAND = 'var(--ui-link)';
 const BRAND_BG = '#eaf2fb';
 const BRAND_SOFT_TEXT = '#0150a0CC';
 
@@ -500,7 +500,7 @@ export default function PasswordVaultPage() {
                 setEditingId(null);
                 setSaveError(null);
               }}
-              className="h-11 w-11 rounded-[10px] text-[#ffffff] flex items-center justify-center shadow-sm"
+              className="h-11 w-11 rounded-[10px] text-[var(--paper-100)] flex items-center justify-center shadow-sm"
               style={{ background: BRAND }}
               title="Aggiungi password"
             >
@@ -520,28 +520,28 @@ export default function PasswordVaultPage() {
             <table className="min-w-full text-sm">
               <thead style={{ background: BRAND_BG, color: BRAND }}>
                 <tr>
-                  <th className="px-4 py-4 text-left text-[10px] font-black uppercase tracking-widest">
+                  <th className="px-4 py-4 text-left text-[11px] font-black uppercase tracking-widest">
                     Descrizione
                   </th>
-                  <th className="px-4 py-4 text-left text-[10px] font-black uppercase tracking-widest">
+                  <th className="px-4 py-4 text-left text-[11px] font-black uppercase tracking-widest">
                     Cliente
                   </th>
-                  <th className="px-4 py-4 text-left text-[10px] font-black uppercase tracking-widest">
+                  <th className="px-4 py-4 text-left text-[11px] font-black uppercase tracking-widest">
                     Note
                   </th>
-                  <th className="px-4 py-4 text-center text-[10px] font-black uppercase tracking-widest">
+                  <th className="px-4 py-4 text-center text-[11px] font-black uppercase tracking-widest">
                     Link
                   </th>
-                  <th className="px-4 py-4 text-left text-[10px] font-black uppercase tracking-widest">
+                  <th className="px-4 py-4 text-left text-[11px] font-black uppercase tracking-widest">
                     Email
                   </th>
-                  <th className="px-4 py-4 text-left text-[10px] font-black uppercase tracking-widest">
+                  <th className="px-4 py-4 text-left text-[11px] font-black uppercase tracking-widest">
                     Password
                   </th>
-                  <th className="px-4 py-4 text-left text-[10px] font-black uppercase tracking-widest">
+                  <th className="px-4 py-4 text-left text-[11px] font-black uppercase tracking-widest">
                     Condivisione
                   </th>
-                  <th className="px-4 py-4 text-right text-[10px] font-black uppercase tracking-widest">
+                  <th className="px-4 py-4 text-right text-[11px] font-black uppercase tracking-widest">
                     Azioni
                   </th>
                 </tr>
@@ -627,7 +627,7 @@ export default function PasswordVaultPage() {
                           type="button"
                           onClick={handleCreate}
                           disabled={saving}
-                          className="h-10 w-10 rounded-[10px] bg-emerald-500 hover:bg-emerald-600 text-[#ffffff] flex items-center justify-center disabled:opacity-50"
+                          className="h-10 w-10 rounded-[10px] bg-emerald-500 hover:bg-emerald-600 text-[var(--paper-100)] flex items-center justify-center disabled:opacity-50"
                           title="Salva"
                         >
                           <Save size={16} />
@@ -724,7 +724,7 @@ export default function PasswordVaultPage() {
                                 type="button"
                                 onClick={handleUpdate}
                                 disabled={saving}
-                                className="h-10 w-10 rounded-[10px] bg-emerald-500 hover:bg-emerald-600 text-[#ffffff] flex items-center justify-center disabled:opacity-50"
+                                className="h-10 w-10 rounded-[10px] bg-emerald-500 hover:bg-emerald-600 text-[var(--paper-100)] flex items-center justify-center disabled:opacity-50"
                                 title="Salva modifiche"
                               >
                                 <Save size={16} />
@@ -765,7 +765,7 @@ export default function PasswordVaultPage() {
                                 href={record.link}
                                 target="_blank"
                                 rel="noreferrer"
-                                className="inline-flex h-10 w-10 items-center justify-center rounded-[10px] border border-gray-200 bg-white text-slate-600 hover:text-[#ffffff] transition-colors"
+                                className="inline-flex h-10 w-10 items-center justify-center rounded-[10px] border border-gray-200 bg-white text-slate-600 hover:text-[var(--paper-100)] transition-colors"
                                 style={{ boxShadow: '0 1px 0 rgba(0,0,0,0.02)' }}
                                 onMouseEnter={(e) => {
                                   e.currentTarget.style.background = BRAND;
@@ -841,7 +841,7 @@ export default function PasswordVaultPage() {
                           <td className="px-4 py-4 relative">
                             <div className="flex items-center gap-2">
                               <span
-                                className={`inline-flex rounded-full px-3 py-1.5 text-[10px] font-black uppercase tracking-wide ${
+                                className={`inline-flex rounded-full px-3 py-1.5 text-[11px] font-black uppercase tracking-wide ${
                                   record.share_mode === 'private'
                                     ? 'bg-slate-100 text-slate-500'
                                     : record.share_mode === 'shared_view'
@@ -909,7 +909,7 @@ export default function PasswordVaultPage() {
                                 type="button"
                                 onClick={() => startEdit(record)}
                                 disabled={!canEditRecord(record)}
-                                className="h-10 w-10 rounded-[10px] text-[#ffffff] flex items-center justify-center disabled:opacity-40"
+                                className="h-10 w-10 rounded-[10px] text-[var(--paper-100)] flex items-center justify-center disabled:opacity-40"
                                 style={{ background: BRAND }}
                                 title="Modifica"
                               >
@@ -920,7 +920,7 @@ export default function PasswordVaultPage() {
                                 <button
                                   type="button"
                                   onClick={() => handleDelete(record)}
-                                  className="h-10 w-10 rounded-[10px] bg-red-500 hover:bg-red-600 text-[#ffffff] flex items-center justify-center"
+                                  className="h-10 w-10 rounded-[10px] bg-red-500 hover:bg-red-600 text-[var(--paper-100)] flex items-center justify-center"
                                   title="Elimina"
                                 >
                                   <Trash2 size={15} />

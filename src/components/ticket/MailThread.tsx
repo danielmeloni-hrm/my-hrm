@@ -27,6 +27,8 @@ import {
   type ThreadGroup,
   type ThreadNote,
 } from '@/lib/mail-thread-utils'
+import { alertDialog, confirmDialog } from '@/lib/dialogs'
+import { toast } from '@/lib/toast'
 
 interface MailThreadProps {
   ticketData: any
@@ -542,12 +544,15 @@ export default function MailThread({
 
     if (idsDelTicket.length === 0) return
 
-    const confermato = window.confirm(
-      `Vuoi scollegare questo thread dal ticket ${String(nTag)}?\n\n` +
+    const confermato = await confirmDialog({
+      title: `Scollegare il thread dal ticket ${String(nTag)}?`,
+      message:
         `${thread.nome}\n\n` +
         `Verranno rimosse ${idsDelTicket.length} righe collegate a questo ticket. ` +
-        `Le mail collegate ad altri ticket restano al loro posto.`
-    )
+        `Le mail collegate ad altri ticket restano al loro posto.`,
+      confirmLabel: 'Scollega thread',
+      tone: 'danger',
+    })
 
     if (!confermato) return
 
@@ -575,7 +580,12 @@ export default function MailThread({
   }
 
   const eliminaNota = async (rowId: string, noteId: string) => {
-    const confermato = window.confirm('Vuoi eliminare questa nota?')
+    const confermato = await confirmDialog({
+      title: 'Eliminare questa nota?',
+      message: 'La nota sparirà dal thread. L’operazione non si può annullare.',
+      confirmLabel: 'Elimina nota',
+      tone: 'danger',
+    })
     if (!confermato) return
 
     const riga = rows.find((item) => item.id === rowId)
@@ -626,7 +636,7 @@ export default function MailThread({
       >
         <div className="flex items-center gap-2">
           <div
-            className={`flex items-center gap-2 font-black uppercase text-[9px] tracking-[0.15em] ${
+            className={`flex items-center gap-2 font-black uppercase text-[11px] tracking-[0.15em] ${
               isOverdue ? 'text-red-600' : 'text-blue-600'
             }`}
           >
@@ -639,7 +649,7 @@ export default function MailThread({
           </div>
 
           <span
-            className={`text-[10px] font-black px-2 py-0.5 rounded-full border ${
+            className={`text-[11px] font-black px-2 py-0.5 rounded-full border ${
               isOverdue
                 ? 'bg-red-50 text-red-600 border-red-100'
                 : 'bg-blue-50 text-blue-600 border-blue-100'
@@ -650,7 +660,7 @@ export default function MailThread({
           </span>
 
           {noteCount > 0 && (
-            <span className="text-[10px] font-black px-2 py-0.5 rounded-full border bg-yellow-50 text-yellow-600 border-yellow-100">
+            <span className="text-[11px] font-black px-2 py-0.5 rounded-full border bg-yellow-50 text-yellow-600 border-yellow-100">
               {noteCount} note
             </span>
           )}
@@ -658,7 +668,7 @@ export default function MailThread({
           {/* Ultima mail su tutti i thread collegati, non solo sul primo. */}
           {ultimaMailDelTicket && (
             <span
-              className={`inline-flex items-center gap-1 text-[10px] font-black px-2 py-0.5 rounded-full border ${
+              className={`inline-flex items-center gap-1 text-[11px] font-black px-2 py-0.5 rounded-full border ${
                 isOverdue
                   ? 'bg-red-50 text-red-600 border-red-100'
                   : 'bg-slate-50 text-slate-500 border-slate-100'
@@ -702,7 +712,7 @@ export default function MailThread({
           </button>
 
           {isOverdue && (
-            <span className="text-[10px] font-black uppercase tracking-widest text-red-500">
+            <span className="text-[11px] font-black uppercase tracking-widest text-red-500">
               Overdue
             </span>
           )}
@@ -724,7 +734,7 @@ export default function MailThread({
       >
         <div className="px-5 pb-5 space-y-4">
           {errore && (
-            <div className="rounded-xl border border-red-100 bg-red-50 px-4 py-3 text-[10px] font-bold text-red-600">
+            <div className="rounded-xl border border-red-100 bg-red-50 px-4 py-3 text-[11px] font-bold text-red-600">
               {errore}
             </div>
           )}
@@ -732,7 +742,7 @@ export default function MailThread({
           {showNewThreadForm && (
             <div className="border border-blue-100 bg-blue-50/30 rounded-xl p-4">
               <div className="flex justify-between items-center mb-3">
-                <div className="flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.15em] text-blue-600">
+                <div className="flex items-center gap-2 text-[11px] font-black uppercase tracking-[0.15em] text-blue-600">
                   <Link2 size={14} />
                   Collega thread email
                 </div>
@@ -743,7 +753,7 @@ export default function MailThread({
                     type="date"
                     value={dataInvioMail}
                     onChange={(e) => setDataInvioMail(e.target.value)}
-                    className="text-[10px] font-black text-gray-400 bg-transparent cursor-pointer"
+                    className="text-[11px] font-black text-gray-400 bg-transparent cursor-pointer"
                   />
                 </div>
               </div>
@@ -777,14 +787,14 @@ export default function MailThread({
                   }
                   className={`absolute top-1/2 right-2 -translate-y-1/2 p-2.5 rounded-lg disabled:opacity-50 ${
                     isOverdue ? 'bg-red-600' : 'bg-blue-600'
-                  } text-[#ffffff]`}
+                  } text-[var(--paper-100)]`}
                   title="Collega thread al ticket"
                 >
                   <Send size={14} />
                 </button>
               </div>
 
-              <div className="mt-2 text-[10px] text-gray-400">
+              <div className="mt-2 text-[11px] text-gray-400">
                 I prefissi <span className="font-black">R:</span>,{' '}
                 <span className="font-black">I:</span>,{' '}
                 <span className="font-black">RE:</span> e{' '}
@@ -796,7 +806,7 @@ export default function MailThread({
 
           {/* Elenco dei thread: nome + data dell'ultima mail. */}
           {loadingThreads && threads.length === 0 ? (
-            <div className="text-[10px] text-gray-300 text-center py-4">
+            <div className="text-[11px] text-gray-300 text-center py-4">
               Caricamento thread...
             </div>
           ) : threads.length > 0 ? (
@@ -829,7 +839,7 @@ export default function MailThread({
 
                         <div className="mt-1.5 flex flex-wrap items-center gap-2">
                           <span
-                            className={`inline-flex items-center gap-1 text-[9px] font-black uppercase tracking-wider ${
+                            className={`inline-flex items-center gap-1 text-[11px] font-black uppercase tracking-wider ${
                               thread.ultimaMail
                                 ? 'text-blue-600'
                                 : 'text-gray-300'
@@ -850,20 +860,20 @@ export default function MailThread({
                           </span>
 
                           {thread.emails.length > 0 && (
-                            <span className="rounded-full bg-slate-50 px-2 py-0.5 text-[9px] font-black text-slate-400">
+                            <span className="rounded-full bg-slate-50 px-2 py-0.5 text-[11px] font-black text-slate-400">
                               {thread.emails.length} email
                             </span>
                           )}
 
                           {thread.notes.length > 0 && (
-                            <span className="rounded-full bg-yellow-50 px-2 py-0.5 text-[9px] font-black text-yellow-600">
+                            <span className="rounded-full bg-yellow-50 px-2 py-0.5 text-[11px] font-black text-yellow-600">
                               {thread.notes.length} note
                             </span>
                           )}
 
                           {altriTicket.length > 0 && (
                             <span
-                              className="rounded-full bg-purple-50 px-2 py-0.5 text-[9px] font-black text-purple-600"
+                              className="rounded-full bg-purple-50 px-2 py-0.5 text-[11px] font-black text-purple-600"
                               title={`Thread condiviso con: ${altriTicket.join(', ')}`}
                             >
                               anche su {altriTicket.length} altro
@@ -898,7 +908,7 @@ export default function MailThread({
                       <div className="border-t border-gray-100 bg-gray-50/60 p-4">
                         {thread.notes.length > 0 ? (
                           <div className="space-y-2">
-                            <div className="text-[9px] font-black uppercase tracking-[0.15em] text-yellow-600">
+                            <div className="text-[11px] font-black uppercase tracking-[0.15em] text-yellow-600">
                               Note associate
                             </div>
 
@@ -919,18 +929,18 @@ export default function MailThread({
                                   <Trash2 size={12} />
                                 </button>
 
-                                <div className="text-[9px] font-black text-yellow-600 mb-1">
+                                <div className="text-[11px] font-black text-yellow-600 mb-1">
                                   {formatDateTime(note.created_at)}
                                 </div>
 
-                                <div className="text-[10px] whitespace-pre-wrap text-gray-600">
+                                <div className="text-[11px] whitespace-pre-wrap text-gray-600">
                                   {note.nota}
                                 </div>
                               </div>
                             ))}
                           </div>
                         ) : (
-                          <div className="text-[10px] text-gray-400">
+                          <div className="text-[11px] text-gray-400">
                             Nessuna nota su questo thread. Il contenuto delle
                             mail si consulta nella pagina Email.
                           </div>
@@ -943,7 +953,7 @@ export default function MailThread({
             </div>
           ) : (
             !showNewThreadForm && (
-              <div className="text-[10px] text-gray-300 text-center py-4">
+              <div className="text-[11px] text-gray-300 text-center py-4">
                 Nessun thread collegato. Clicca il pulsante + per collegarne uno.
               </div>
             )
@@ -954,7 +964,7 @@ export default function MailThread({
               <button
                 type="button"
                 onClick={() => setShowNoteForm(!showNoteForm)}
-                className="flex items-center gap-2 text-[9px] font-black uppercase tracking-[0.15em] text-yellow-600 hover:text-yellow-700"
+                className="flex items-center gap-2 text-[11px] font-black uppercase tracking-[0.15em] text-yellow-600 hover:text-yellow-700"
               >
                 <StickyNote size={13} />
                 {showNoteForm ? 'Chiudi nota' : 'Aggiungi nota a un thread'}
@@ -981,7 +991,7 @@ export default function MailThread({
                         type="date"
                         value={dataNota}
                         onChange={(e) => setDataNota(e.target.value)}
-                        className="text-[10px] font-black text-gray-400 bg-transparent cursor-pointer"
+                        className="text-[11px] font-black text-gray-400 bg-transparent cursor-pointer"
                       />
                     </div>
                   </div>
@@ -1003,7 +1013,7 @@ export default function MailThread({
                         saving ||
                         loadingThreads
                       }
-                      className="absolute bottom-3 right-3 p-2.5 rounded-lg disabled:opacity-50 bg-yellow-500 hover:bg-yellow-600 text-[#ffffff]"
+                      className="absolute bottom-3 right-3 p-2.5 rounded-lg disabled:opacity-50 bg-yellow-500 hover:bg-yellow-600 text-[var(--paper-100)]"
                     >
                       <Send size={14} />
                     </button>

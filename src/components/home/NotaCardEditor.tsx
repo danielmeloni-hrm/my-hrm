@@ -118,7 +118,7 @@ export default function NotaCardEditor({ config, onSave, onClose }: Props) {
                 placeholder={
                   notaScelta?.file_name || "Vuoto: si usa il nome della nota"
                 }
-                className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm outline-none focus:border-[#0150a0]"
+                className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm outline-none focus:border-[var(--ui-link)]"
               />
             </div>
 
@@ -132,7 +132,7 @@ export default function NotaCardEditor({ config, onSave, onClose }: Props) {
               }
               className={`rounded-xl px-3 py-2 text-xs font-black transition ${
                 bozza.soloLettura
-                  ? "bg-[#0150a0] text-[#ffffff]"
+                  ? "bg-[var(--cobalt-500)] text-[var(--paper-100)]"
                   : "bg-gray-100 text-gray-500 hover:bg-gray-200"
               }`}
             >
@@ -154,7 +154,7 @@ export default function NotaCardEditor({ config, onSave, onClose }: Props) {
                     value={ricerca}
                     onChange={(event) => setRicerca(event.target.value)}
                     placeholder="Cerca…"
-                    className="w-44 rounded-lg border border-gray-200 py-1.5 pl-7 pr-2 text-[11px] outline-none focus:border-[#0150a0]"
+                    className="w-44 rounded-lg border border-gray-200 py-1.5 pl-7 pr-2 text-[11px] outline-none focus:border-[var(--ui-link)]"
                   />
                 </div>
               </div>
@@ -190,14 +190,14 @@ export default function NotaCardEditor({ config, onSave, onClose }: Props) {
                         }
                         className={`flex w-full items-start gap-2.5 rounded-xl border p-3 text-left transition ${
                           scelta
-                            ? "border-[#0150a0] bg-blue-50/60"
+                            ? "border-[var(--ui-link)] bg-blue-50/60"
                             : "border-gray-100 bg-gray-50/60 hover:border-gray-200 hover:bg-gray-100/60"
                         }`}
                       >
                         <Icona
                           size={14}
                           className={`mt-0.5 shrink-0 ${
-                            scelta ? "text-[#0150a0]" : "text-gray-400"
+                            scelta ? "text-[var(--ui-link)]" : "text-gray-400"
                           }`}
                         />
 
@@ -233,7 +233,7 @@ export default function NotaCardEditor({ config, onSave, onClose }: Props) {
             <button
               onClick={() => onSave(bozza)}
               disabled={!bozza.noteId}
-              className="flex items-center gap-2 rounded-xl bg-[#0150a0] px-4 py-2 text-sm font-semibold text-[#ffffff] transition hover:bg-[#014080] disabled:opacity-40"
+              className="flex items-center gap-2 rounded-xl bg-[var(--cobalt-500)] px-4 py-2 text-sm font-semibold text-[var(--paper-100)] transition hover:bg-[var(--cobalt-600)] disabled:opacity-40"
             >
               <Save className="h-4 w-4" />
               Salva card

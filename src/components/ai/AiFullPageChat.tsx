@@ -14,6 +14,8 @@ import {
 } from "lucide-react";
 import { createClient } from "@/lib/supabase";
 import ReactMarkdown from "react-markdown";
+import { alertDialog, confirmDialog } from '@/lib/dialogs'
+import { toast } from '@/lib/toast'
 
 type Conversation = {
   id: string;
@@ -135,7 +137,7 @@ export default function AiFullPageChat() {
     await loadConversations();
   } catch (error) {
     console.error("Errore nuova chat:", error);
-    alert("Non sono riuscito a creare una nuova chat.");
+    void alertDialog("Non sono riuscito a creare una nuova chat.");
   } finally {
     setLoading(false);
   }
@@ -184,7 +186,7 @@ export default function AiFullPageChat() {
       await loadConversations();
     } catch (error) {
       console.error("Errore rinomina conversazione:", error);
-      alert("Non sono riuscito a rinominare la conversazione.");
+      void alertDialog("Non sono riuscito a rinominare la conversazione.");
     } finally {
       setRenaming(false);
     }
@@ -324,13 +326,13 @@ export default function AiFullPageChat() {
           type="button"
           onClick={() => newChat()}
           disabled={loading}
-          className="mb-4 flex w-full items-center justify-center gap-2 rounded-2xl bg-[#00529F] px-4 py-3 text-sm font-black text-[#ffffff] shadow-sm transition hover:bg-[#003F7A] disabled:cursor-not-allowed disabled:opacity-50"
+          className="mb-4 flex w-full items-center justify-center gap-2 rounded-2xl bg-[var(--cobalt-600)] px-4 py-3 text-sm font-black text-[var(--paper-100)] shadow-sm transition hover:bg-[var(--cobalt-600)] disabled:cursor-not-allowed disabled:opacity-50"
         >
           <Plus size={17} />
           Nuova chat
         </button>
 
-        <div className="mb-3 px-2 text-[10px] font-black uppercase tracking-widest text-gray-400">
+        <div className="mb-3 px-2 text-[11px] font-black uppercase tracking-widest text-gray-400">
           Conversazioni
         </div>
 
@@ -350,7 +352,7 @@ export default function AiFullPageChat() {
                 key={conv.id}
                 className={`group rounded-2xl border px-3 py-3 transition ${
                   isActive
-                    ? "border-[#00529F] bg-[#00529F] text-[#ffffff] shadow-sm"
+                    ? "border-[var(--ui-link)] bg-[var(--cobalt-600)] text-[var(--paper-100)] shadow-sm"
                     : "border-gray-100 bg-white text-gray-700 hover:border-blue-100 hover:bg-blue-50/40"
                 }`}
               >
@@ -372,14 +374,14 @@ export default function AiFullPageChat() {
                           cancelRename();
                         }
                       }}
-                      className="min-w-0 flex-1 rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs font-black text-gray-900 outline-none focus:border-[#00529F]"
+                      className="min-w-0 flex-1 rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs font-black text-gray-900 outline-none focus:border-[var(--ui-link)]"
                     />
 
                     <button
                       type="button"
                       onClick={() => renameConversation(conv.id)}
                       disabled={renaming || !editingTitle.trim()}
-                      className="flex h-8 w-8 items-center justify-center rounded-xl bg-green-600 text-[#ffffff] disabled:opacity-50"
+                      className="flex h-8 w-8 items-center justify-center rounded-xl bg-green-600 text-[var(--paper-100)] disabled:opacity-50"
                       title="Salva nome"
                     >
                       {renaming ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
@@ -421,8 +423,8 @@ export default function AiFullPageChat() {
                       disabled={loading}
                       className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl transition disabled:cursor-not-allowed disabled:opacity-50 ${
                         isActive
-                          ? "bg-white/15 text-[#ffffff] hover:bg-white/25"
-                          : "bg-gray-50 text-gray-400 opacity-100 hover:bg-gray-100 hover:text-[#00529F] md:opacity-0 md:group-hover:opacity-100"
+                          ? "bg-white/15 text-[var(--paper-100)] hover:bg-white/25"
+                          : "bg-gray-50 text-gray-400 opacity-100 hover:bg-gray-100 hover:text-[var(--ui-link)] md:opacity-0 md:group-hover:opacity-100"
                       }`}
                       title="Rinomina conversazione"
                     >
@@ -440,7 +442,7 @@ export default function AiFullPageChat() {
         <header className="border-b border-gray-100 bg-white px-6 py-5">
           <div className="flex items-center justify-between gap-4">
             <div className="flex items-center gap-4">
-              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#00529F] text-[#ffffff] shadow-sm">
+              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--cobalt-600)] text-[var(--paper-100)] shadow-sm">
                 <Bot size={24} />
               </div>
 
@@ -449,7 +451,7 @@ export default function AiFullPageChat() {
                   <h1 className="text-xl font-black tracking-tight text-gray-900">
                     Assistente AI MyHRM
                   </h1>
-                  <span className="rounded-full bg-blue-50 px-2 py-1 text-[10px] font-black uppercase tracking-widest text-[#00529F]">
+                  <span className="rounded-full bg-blue-50 px-2 py-1 text-[11px] font-black uppercase tracking-widest text-[var(--ui-link)]">
                     Gemini
                   </span>
                 </div>
@@ -477,7 +479,7 @@ export default function AiFullPageChat() {
               <div className="overflow-hidden rounded-[28px] border border-gray-100 bg-white shadow-sm">
                 <div className="border-b border-gray-100 bg-blue-50/50 px-6 py-5">
                   <div className="flex items-center gap-3">
-                    <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#00529F] text-[#ffffff]">
+                    <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[var(--cobalt-600)] text-[var(--paper-100)]">
                       <Sparkles size={22} />
                     </div>
                     <div>
@@ -515,7 +517,7 @@ export default function AiFullPageChat() {
                 className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}
               >
                 {msg.role === "assistant" && (
-                  <div className="mr-3 mt-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-[#00529F] text-[#ffffff]">
+                  <div className="mr-3 mt-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-[var(--cobalt-600)] text-[var(--paper-100)]">
                     <Bot size={18} />
                   </div>
                 )}
@@ -523,7 +525,7 @@ export default function AiFullPageChat() {
                 <div
                   className={`max-w-[82%] rounded-[24px] px-5 py-4 text-sm leading-relaxed shadow-sm ${
                     msg.role === "user"
-                      ? "rounded-br-md bg-[#00529F] text-[#ffffff]"
+                      ? "rounded-br-md bg-[var(--cobalt-600)] text-[var(--paper-100)]"
                       : "rounded-bl-md border border-gray-100 bg-white text-gray-800"
                   }`}
                 >
@@ -533,7 +535,7 @@ export default function AiFullPageChat() {
                       ul: ({ children }) => <ul className="space-y-2">{children}</ul>,
                       li: ({ children }) => (
                         <li className="flex gap-2">
-                          <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#00529F]" />
+                          <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--cobalt-600)]" />
                           <span>{children}</span>
                         </li>
                       ),
@@ -550,7 +552,7 @@ export default function AiFullPageChat() {
 
             {pendingAction && (
               <div className="flex justify-start">
-                <div className="mr-3 mt-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-amber-500 text-[#ffffff]">
+                <div className="mr-3 mt-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-amber-500 text-[var(--paper-100)]">
                   <AlertTriangle size={18} />
                 </div>
 
@@ -591,7 +593,7 @@ export default function AiFullPageChat() {
                         type="button"
                         onClick={() => resolveAction(true)}
                         disabled={executingAction}
-                        className="flex items-center gap-2 rounded-2xl bg-green-600 px-4 py-2.5 text-xs font-black text-[#ffffff] shadow-sm transition hover:bg-green-700 disabled:cursor-not-allowed disabled:opacity-50"
+                        className="flex items-center gap-2 rounded-2xl bg-green-600 px-4 py-2.5 text-xs font-black text-[var(--paper-100)] shadow-sm transition hover:bg-green-700 disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         {executingAction ? (
                           <Loader2 size={15} className="animate-spin" />
@@ -618,7 +620,7 @@ export default function AiFullPageChat() {
 
             {loading && (
               <div className="flex justify-start">
-                <div className="mr-3 mt-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-[#00529F] text-[#ffffff]">
+                <div className="mr-3 mt-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-[var(--cobalt-600)] text-[var(--paper-100)]">
                   <Bot size={18} />
                 </div>
 
@@ -636,7 +638,7 @@ export default function AiFullPageChat() {
         <footer className="border-t border-gray-100 bg-white p-5">
           <div className="mx-auto flex max-w-4xl items-end gap-3">
             <textarea
-              className="max-h-32 min-h-[52px] flex-1 resize-none rounded-2xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm font-medium text-gray-900 outline-none transition placeholder:text-gray-400 focus:border-[#00529F] focus:bg-white focus:ring-2 focus:ring-[#00529F]/15"
+              className="max-h-32 min-h-[52px] flex-1 resize-none rounded-2xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm font-medium text-gray-900 outline-none transition placeholder:text-gray-400 focus:border-[var(--ui-link)] focus:bg-white focus:ring-2 focus:ring-[var(--ui-link)]/15"
               placeholder="Scrivi una domanda..."
               value={input}
               disabled={loading}
@@ -654,7 +656,7 @@ export default function AiFullPageChat() {
               type="button"
               onClick={sendMessage}
               disabled={loading || !input.trim()}
-              className="flex h-[52px] items-center gap-2 rounded-2xl bg-[#00529F] px-6 text-sm font-black text-[#ffffff] shadow-sm transition hover:bg-[#003F7A] disabled:cursor-not-allowed disabled:opacity-50"
+              className="flex h-[52px] items-center gap-2 rounded-2xl bg-[var(--cobalt-600)] px-6 text-sm font-black text-[var(--paper-100)] shadow-sm transition hover:bg-[var(--cobalt-600)] disabled:cursor-not-allowed disabled:opacity-50"
             >
               <Send size={17} />
               Invia

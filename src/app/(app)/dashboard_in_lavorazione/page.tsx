@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState, useCallback } from "react";
+import React, { useEffect, useMemo, useState, useCallback, useRef } from "react";
 import { createClient } from "@/lib/supabase";
 import Link from "next/link";
 import {
@@ -10,14 +10,36 @@ import {
   ChevronUp,
   Repeat2,
   ClipboardList,
+  FolderKanban,
   Zap,
 } from "lucide-react";
 import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
 import AppPage from "@/components/ui/AppPage";
 import AppCard from "@/components/ui/AppCard";
-import AppButton from "@/components/ui/AppButton";
 import { useRealtimeTable } from "@/hooks/useRealtimeTable";
 import { sendTicketChangeNotification } from "@/lib/ticket-notifications";
+import {
+  campiCambiati,
+  flashElement,
+  flashFields,
+} from "@/lib/field-flash";
+
+/** Campi delle schede che, se cambiano da un'altra parte, lampeggiano. */
+const CAMPI_SCHEDA = [
+  "titolo",
+  "stato",
+  "n_tag",
+  "clienti",
+  "ricorsivo",
+  "progetto_separato",
+  "applicativo",
+  "percentuale_avanzamento",
+  "note_importanti",
+  "assignee",
+  "in_lavorazione_ora",
+  "numero_priorita",
+  "sprint",
+];
 
 type Profile = {
   id: string;
@@ -37,6 +59,7 @@ type Ticket = {
   percentuale_avanzamento?: number | null;
   n_tag?: string | null;
   ricorsivo?: boolean | null;
+  progetto_separato?: boolean | null;
   clienti?: { nome?: string | null } | null;
   profili?: { nome_completo?: string | null } | null;
   /** Da quale tabella arriva la scheda: attività (ticket) o incident. */
@@ -50,6 +73,13 @@ type SectionKey = "work" | "sprint" | "recurring";
 const UNASSIGNED_KEY = "unassigned";
 const RECURRING_POOL_ID = "recurring-pool";
 
+/** Stato che, insieme al flag "in lavorazione ora", porta il ticket nella sezione in alto. */
+const STATO_IN_LAVORAZIONE = "In lavorazione";
+
+const isInLavorazioneOra = (t: { in_lavorazione_ora?: boolean | null; stato?: string | null }) =>
+  Boolean(t.in_lavorazione_ora) &&
+  String(t.stato ?? "").trim().toLowerCase() === STATO_IN_LAVORAZIONE.toLowerCase();
+
 const WORK_ID = (assigneeKey: string) => `work:${assigneeKey}`;
 const SPRINT_ID = (assigneeKey: string) => `sprint:${assigneeKey}`;
 
@@ -61,12 +91,6 @@ const parseDroppable = (droppableId: string) => {
   const [section, key] = droppableId.split(":");
   return { section: section as "work" | "sprint", key: key || UNASSIGNED_KEY };
 };
-
-const BRAND = "#0150a0";
-const BRAND_BG = "#eaf2fb";
-const BRAND_SOFT_TEXT = "#0150a0CC";
-const BRAND_BORDER = "#0150a033";
-const BRAND_RING = "rgba(1,80,160,0.18)";
 
 export default function TicketsDashboardByAssignee() {
   const supabase = useMemo(() => createClient(), []);
@@ -100,6 +124,15 @@ export default function TicketsDashboardByAssignee() {
     return Array.from(new Set(nomi)).sort((a, b) => a.localeCompare(b));
   }, [tickets]);
 
+  // Per riconoscere cosa è cambiato tra una ricarica e l'altra.
+  const ticketsRef = useRef<Ticket[]>([]);
+  const sprintCaricatoRef = useRef<string | null>(null);
+  // Allineato anche alle modifiche fatte qui (trascinamenti), così la
+  // ricarica successiva non le scambia per modifiche arrivate da fuori.
+  useEffect(() => {
+    ticketsRef.current = tickets;
+  }, [tickets]);
+
   const refreshTicketsOnly = useCallback(async () => {
     const selezione = `
           id,
@@ -113,6 +146,7 @@ export default function TicketsDashboardByAssignee() {
           numero_priorita,
           note_importanti,
           ricorsivo,
+          progetto_separato,
           percentuale_avanzamento,
           clienti:cliente_id ( nome ),
           profili:assignee ( nome_completo )
@@ -158,7 +192,47 @@ export default function TicketsDashboardByAssignee() {
       (a, b) => (a.numero_priorita ?? 0) - (b.numero_priorita ?? 0),
     );
 
+    const precedenti = ticketsRef.current;
+    const stessoElenco =
+      sprintCaricatoRef.current === filterSprint && precedenti.length > 0;
+
+    ticketsRef.current = tutti as Ticket[];
+    sprintCaricatoRef.current = filterSprint;
     setTickets(tutti as Ticket[]);
+
+    // Flash verde sulle parti delle schede cambiate da un'altra parte.
+    // Le modifiche fatte qui (trascinamenti) sono già nello stato: nessun flash.
+    if (!stessoElenco || typeof window === "undefined") return;
+
+    const perId = new Map(precedenti.map((t) => [t.id, t]));
+    const daEvidenziare: { id: string; campi: string[]; nuovo: boolean }[] = [];
+
+    for (const t of tutti) {
+      const prima = perId.get(t.id);
+      if (!prima) {
+        daEvidenziare.push({ id: t.id, campi: [], nuovo: true });
+        continue;
+      }
+      const campi = campiCambiati(prima, t, CAMPI_SCHEDA);
+      if (campi.length) daEvidenziare.push({ id: t.id, campi, nuovo: false });
+    }
+
+    if (!daEvidenziare.length) return;
+
+    window.requestAnimationFrame(() =>
+      window.requestAnimationFrame(() => {
+        for (const { id, campi, nuovo } of daEvidenziare) {
+          const scheda = document.querySelector(
+            `[data-flash-ticket="${CSS.escape(id)}"]`,
+          );
+          if (!scheda) continue;
+          // Scheda nuova o spostata (assegnatario, sezione, ordine) o campo
+          // senza un elemento proprio: lampeggia tutta la scheda.
+          const mancanti = nuovo ? ["scheda"] : flashFields(campi, scheda);
+          if (mancanti.length) flashElement(scheda);
+        }
+      }),
+    );
   }, [supabase, filterSprint]);
 
   const fetchAll = useCallback(async () => {
@@ -181,20 +255,45 @@ export default function TicketsDashboardByAssignee() {
     fetchAll();
   }, [fetchAll]);
 
+  // Aggiornamenti in tempo reale. Più modifiche ravvicinate (es. il
+  // riordino di una colonna aggiorna molti ticket) producono una sola
+  // ricarica; durante un trascinamento la ricarica aspetta il rilascio,
+  // così la scheda non salta sotto il mouse.
+  const dragInCorsoRef = useRef(false);
+  const ricaricaInSospesoRef = useRef(false);
+  const timerRicaricaRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const pianificaRicarica = useCallback(() => {
+    if (dragInCorsoRef.current) {
+      ricaricaInSospesoRef.current = true;
+      return;
+    }
+    if (timerRicaricaRef.current) clearTimeout(timerRicaricaRef.current);
+    timerRicaricaRef.current = setTimeout(() => {
+      timerRicaricaRef.current = null;
+      void refreshTicketsOnly();
+    }, 300);
+  }, [refreshTicketsOnly]);
+
+  useEffect(
+    () => () => {
+      if (timerRicaricaRef.current) clearTimeout(timerRicaricaRef.current);
+    },
+    [],
+  );
+
   useRealtimeTable({
     supabase,
     table: "ticket",
-    onChange: () => {
-      void refreshTicketsOnly();
-    },
+    onChange: pianificaRicarica,
+    onReconnect: pianificaRicarica,
   });
 
   useRealtimeTable({
     supabase,
     table: "incident",
-    onChange: () => {
-      void refreshTicketsOnly();
-    },
+    onChange: pianificaRicarica,
+    onReconnect: pianificaRicarica,
   });
 
   const filteredTickets = useMemo(() => {
@@ -275,7 +374,7 @@ export default function TicketsDashboardByAssignee() {
       return sameAssignee;
     });
 
-    const isWorking = (t: Ticket) => Boolean(t.in_lavorazione_ora);
+    const isWorking = (t: Ticket) => isInLavorazioneOra(t);
     const list =
       section === "work"
         ? base.filter(isWorking)
@@ -301,7 +400,7 @@ export default function TicketsDashboardByAssignee() {
     const sameAssignee = assigneeId
       ? ticket.assignee === assigneeId
       : !ticket.assignee;
-    const isWorking = Boolean(ticket.in_lavorazione_ora);
+    const isWorking = isInLavorazioneOra(ticket);
 
     if (section === "recurring") {
       return sameAssignee && !!ticket.ricorsivo;
@@ -340,7 +439,17 @@ export default function TicketsDashboardByAssignee() {
     });
   };
 
+  const onDragStart = () => {
+    dragInCorsoRef.current = true;
+  };
+
   const onDragEnd = async (result: any) => {
+    dragInCorsoRef.current = false;
+    if (ricaricaInSospesoRef.current) {
+      ricaricaInSospesoRef.current = false;
+      pianificaRicarica();
+    }
+
     const { destination, source, draggableId } = result;
 
     if (!destination) return;
@@ -371,6 +480,11 @@ export default function TicketsDashboardByAssignee() {
       in_lavorazione_ora: dst.section === "recurring" ? false : dstInWork,
       sprint: filterSprint,
       ricorsivo: dst.section === "recurring" ? true : !!moved.ricorsivo,
+      // Portato in "In lavorazione ora": serve anche lo stato "In lavorazione".
+      stato:
+        dst.section === "work" && !isInLavorazioneOra({ ...moved, in_lavorazione_ora: true })
+          ? STATO_IN_LAVORAZIONE
+          : moved.stato,
     };
 
     const dstWithout = dstList.filter((t) => t.id !== draggableId);
@@ -425,6 +539,9 @@ export default function TicketsDashboardByAssignee() {
             sprint: t.sprint ?? null,
             ricorsivo: t.ricorsivo ?? false,
             numero_priorita: t.numero_priorita ?? null,
+            ...(t.id === moved.id && t.stato !== moved.stato
+              ? { stato: t.stato ?? null }
+              : {}),
           })
           .eq("id", t.id),
       );
@@ -440,7 +557,7 @@ export default function TicketsDashboardByAssignee() {
         // (moved = stato pre-modifica, per riconoscere il vecchio assegnatario)
         const changedPatch: Record<string, any> = {};
 
-        (["assignee", "in_lavorazione_ora", "sprint", "ricorsivo"] as const).forEach(
+        (["assignee", "in_lavorazione_ora", "sprint", "ricorsivo", "stato"] as const).forEach(
           (key) => {
             if (moved[key] !== movedUpdated[key]) {
               changedPatch[key] = movedUpdated[key];
@@ -459,17 +576,24 @@ export default function TicketsDashboardByAssignee() {
   };
   const hasRecurring = recurringUnassignedTickets.length > 0;
 
+  const STATO_OPTIONS = Array.from(
+    new Set(tickets.map((t) => t.stato).filter((s): s is string => !!s)),
+  ).sort((a, b) => a.localeCompare(b));
+
+  const filtriAttivi =
+    searchTerm.trim() !== "" || filterCliente !== "" || filterStato !== "";
+
   if (loading) {
     return (
       <AppPage
-        title="Attività in corso"
-        subtitle="Caricamento dashboard ticket"
+        title="Attività in lavorazione"
+        subtitle="Caricamento delle attività…"
         icon={<AppWindow className="h-5 w-5" />}
       >
-        <AppCard className="flex h-[300px] items-center justify-center p-8">
-          <div className="text-sm font-bold text-slate-400">
-            Caricamento dashboard...
-          </div>
+        <AppCard className="flex h-[300px] items-center justify-center">
+          <p className="ui-meta m-0 text-[var(--ui-fg-2)]">
+            Caricamento della bacheca…
+          </p>
         </AppCard>
       </AppPage>
     );
@@ -477,303 +601,288 @@ export default function TicketsDashboardByAssignee() {
 
   return (
     <AppPage
-      title="Attività in corso"
-      subtitle={`Tutti i ticket con sprint = "${filterSprint}" — drag: work TRUE / sprint FALSE`}
+      title="Attività in lavorazione"
+      subtitle={`Ticket dello sprint “${filterSprint}”, per assegnatario`}
       icon={<AppWindow className="h-5 w-5" />}
       maxWidth="full"
-      actions={
-        <div className="flex flex-wrap items-center gap-2">
-          <AppCard padded={false} className="flex border border-gray-100 bg-white p-1 shadow-sm">
-            {(["Sprint", "Opex"] as const).map((type) => (
-              <AppButton
-                key={type}
-                type="button"
-                variant={filterSprint === type ? "primary" : "ghost"}
-                onClick={() => setFilterSprint(type)}
-                className="px-6 py-1.5 text-[10px] font-black uppercase"
-              >
-                {type}
-              </AppButton>
-            ))}
-          </AppCard>
+    >
+      <div className="ui-toolbar mb-5" role="toolbar" aria-label="Sprint e filtri">
+        <div className="ui-seg" role="group" aria-label="Sprint">
+          {(["Sprint", "Opex"] as const).map((type) => (
+            <button
+              key={type}
+              type="button"
+              aria-pressed={filterSprint === type}
+              onClick={() => setFilterSprint(type)}
+            >
+              {type}
+            </button>
+          ))}
+        </div>
 
+        <label className="ui-pill-field">
+          <span>Cerca</span>
           <input
+            type="search"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder="Cerca cliente / titolo / app..."
-            className="w-72 rounded-l border border-gray-100 bg-white px-4 py-2 text-[12px] font-bold outline-none"
-            style={{
-              boxShadow: "0 1px 0 rgba(0,0,0,0.02)",
-            }}
+            placeholder="Cliente, titolo, app, TAG"
           />
+        </label>
 
+        <label className="ui-pill-field">
+          <span>Cliente</span>
           <select
             value={filterCliente}
             onChange={(e) => setFilterCliente(e.target.value)}
-            className="min-w-[160px] rounded-l border border-gray-100 bg-white px-4 py-2 text-[12px] font-bold outline-none"
           >
-            <option value="">Tutti i Clienti</option>
+            <option value="">Tutti</option>
             {CLIENT_OPTIONS.map((c) => (
               <option key={c} value={c}>
                 {c}
               </option>
             ))}
           </select>
-        </div>
-      }
-    >
-      <div className="flex flex-col gap-8 pb-10">
+        </label>
 
-        <DragDropContext onDragEnd={onDragEnd}>
-          <div className="mb-8">
-            <div
-              className="flex items-center justify-between px-5 py-1 rounded-[10px] shadow-sm mb-3 cursor-pointer transition-all"
-              style={{
-                background: hasRecurring ? "#fef9c3" : "#ecfdf5", // giallo / verde
-                color: hasRecurring ? "#ca8a04" : "#059669", // giallo scuro / verde scuro
-                border: hasRecurring
-                  ? "1px solid rgba(202,138,4,0.25)"
-                  : "1px solid rgba(5,150,105,0.25)",
-              }}
-              onClick={() => setShowRecurringSection((prev) => !prev)}
-            >
-              <div className="flex items-center gap-3">
-                <AppButton
-                  type="button"
-                  variant="secondary"
-                  className="rounded-full px-3 py-1.5 text-[10px] font-black uppercase"
-                  aria-label={
-                    showRecurringSection
-                      ? "Chiudi attività ricorsive"
-                      : "Apri attività ricorsive"
-                  }
-                >
-                  {showRecurringSection ? (
-                    <ChevronUp size={14} />
-                  ) : (
-                    <ChevronDown size={14} />
-                  )}
-                </AppButton>
+        <label className="ui-pill-field">
+          <span>Stato</span>
+          <select
+            value={filterStato}
+            onChange={(e) => setFilterStato(e.target.value)}
+          >
+            <option value="">Tutti</option>
+            {STATO_OPTIONS.map((s) => (
+              <option key={s} value={s}>
+                {s}
+              </option>
+            ))}
+          </select>
+        </label>
 
-                <div className="flex items-center gap-2">
-                  <Repeat2
-                    size={15}
-                    className={
-                      hasRecurring ? "text-yellow-600" : "text-green-600"
-                    }
-                  />
-                  <div>
-                    <div className="text-[10px] font-black uppercase tracking-[0.25em]">
-                      Attività Ricorsive
-                    </div>
-                    <div className="text-[12px] font-bold opacity-70">
-                      Ticket ricorsivi senza assegnatario
-                    </div>
-                  </div>
-                </div>
-              </div>
+        {filtriAttivi && (
+          <button
+            type="button"
+            className="ui-link-arrow"
+            onClick={() => {
+              setSearchTerm("");
+              setFilterCliente("");
+              setFilterStato("");
+            }}
+          >
+            Azzera filtri
+          </button>
+        )}
+      </div>
 
-              <span className="text-xs font-black bg-white/70 px-3 py-1 rounded-lg">
-                {recurringUnassignedTickets.length}
+      <DragDropContext onDragStart={onDragStart} onDragEnd={onDragEnd}>
+        <section className="mb-6" aria-label="Attività ricorsive">
+          <button
+            type="button"
+            className="ui-wk-rec"
+            aria-expanded={showRecurringSection}
+            onClick={() => setShowRecurringSection((prev) => !prev)}
+          >
+            <span
+              className="ui-dot"
+              data-tone={hasRecurring ? "warn" : "ok"}
+              aria-hidden="true"
+            />
+            <Repeat2 size={16} className="text-[var(--ui-fg-2)]" aria-hidden="true" />
+            <span className="flex flex-col">
+              <span className="ttl">Attività ricorsive</span>
+              <span className="sub">
+                {hasRecurring
+                  ? "Ticket ricorsivi senza assegnatario: trascinali su una persona"
+                  : "Tutte le attività ricorsive hanno un assegnatario"}
               </span>
-            </div>
-
-            {showRecurringSection && (
-              <Droppable droppableId={RECURRING_POOL_ID} direction="horizontal">
-                {(provided, snapshot) => (
-                  <div
-                    ref={provided.innerRef}
-                    {...provided.droppableProps}
-                    className="rounded-[18px] border border-dashed p-4 min-h-[170px] flex gap-4 overflow-x-auto bg-white/70 transition-all"
-                    style={{
-                      borderColor: snapshot.isDraggingOver
-                        ? BRAND_BORDER
-                        : "#e5e7eb",
-                      background: snapshot.isDraggingOver
-                        ? BRAND_BG
-                        : "rgba(255,255,255,0.72)",
-                      boxShadow: snapshot.isDraggingOver
-                        ? `0 0 0 4px ${BRAND_RING}`
-                        : undefined,
-                    }}
-                  >
-                    {recurringUnassignedTickets.map((t, index) => (
-                      <Draggable key={t.id} draggableId={t.id} index={index}>
-                        {(p, s) => (
-                          <div
-                            ref={p.innerRef}
-                            {...p.draggableProps}
-                            {...p.dragHandleProps}
-                            className="w-[340px] flex-shrink-0"
-                          >
-                            <TicketCard ticket={t} isDragging={s.isDragging} />
-                          </div>
-                        )}
-                      </Draggable>
-                    ))}
-
-                    {provided.placeholder}
-
-                    {recurringUnassignedTickets.length === 0 && (
-                      <div className="flex items-center justify-center w-full text-sm font-bold text-slate-400">
-                        Nessuna attività ricorsiva senza assegnatario
-                      </div>
-                    )}
-                  </div>
-                )}
-              </Droppable>
+            </span>
+            <span className="c">{recurringUnassignedTickets.length}</span>
+            {showRecurringSection ? (
+              <ChevronUp size={16} aria-hidden="true" />
+            ) : (
+              <ChevronDown size={16} aria-hidden="true" />
             )}
-          </div>
+          </button>
 
-          <div className="flex gap-4 overflow-x-auto pb-10 scrollbar-hide  items-start">
-            {assigneeColumns.map((col) => {
-              const workTickets = getSortedList(col.key, "work");
-              const sprintTickets = getSortedList(col.key, "sprint");
-
-              return (
-                <AppCard
-                  key={col.key}
-                  padded={false}
-                  className="flex w-96 flex-shrink-0 flex-col gap-4 border-gray-200 bg-[#0150a0]/30 p-3"
+          {showRecurringSection && (
+            <Droppable droppableId={RECURRING_POOL_ID} direction="horizontal">
+              {(provided, snapshot) => (
+                <div
+                  ref={provided.innerRef}
+                  {...provided.droppableProps}
+                  className="ui-wk-drop row mt-3"
+                  data-over={snapshot.isDraggingOver}
                 >
-                  <div className="flex items-center justify-between px-5 py-4 rounded-l bg-white shadow-sm border border-gray-100">
-                    <div className="min-w-0">
-                      <div className="text-[16px] font-black text-black truncate">
-                        {col.name}
-                      </div>
-                    </div>
-                    <span className="text-xs font-black bg-gray-50 px-2 py-0.5 rounded-l text-gray-500">
-                      {workTickets.length + sprintTickets.length}
-                    </span>
-                  </div>
-
-                  <div className="flex flex-col flex-1">
-                    <div
-                      className="flex items-center justify-between px-5 py-4 rounded-l shadow-sm mb-4"
-                      style={{ background: BRAND_BG, color: BRAND }}
-                    >
-                      <span className="text-[10px] font-black uppercase tracking-widest">
-                        In lavorazione ora
-                      </span>
-                      <span className="text-xs font-black bg-white/50 px-2 py-0.5 rounded-l">
-                        {workTickets.length}
-                      </span>
-                    </div>
-
-                    <Droppable droppableId={WORK_ID(col.key)}>
-                      {(provided, snapshot) => (
+                  {recurringUnassignedTickets.map((t, index) => (
+                    <Draggable key={t.id} draggableId={t.id} index={index}>
+                      {(p, s) => (
                         <div
-                          {...provided.droppableProps}
-                          ref={provided.innerRef}
-                          className="space-y-4 rounded-[1rem] border border-dashed p-3 transition-all flex-1 min-h-[150px] bg-white/60"
-                          style={{
-                            borderColor: snapshot.isDraggingOver
-                              ? BRAND_BORDER
-                              : "#e5e7eb",
-                            background: snapshot.isDraggingOver
-                              ? BRAND_BG
-                              : "rgba(255,255,255,0.6)",
-                            boxShadow: snapshot.isDraggingOver
-                              ? `0 0 0 4px ${BRAND_RING}`
-                              : undefined,
-                          }}
+                          ref={p.innerRef}
+                          {...p.draggableProps}
+                          {...p.dragHandleProps}
                         >
-                          {workTickets.map((t, index) => (
-                            <Draggable
-                              key={t.id}
-                              draggableId={t.id}
-                              index={index}
-                            >
-                              {(p, s) => (
-                                <div
-                                  ref={p.innerRef}
-                                  {...p.draggableProps}
-                                  {...p.dragHandleProps}
-                                >
-                                  <TicketCard
-                                    ticket={t}
-                                    isDragging={s.isDragging}
-                                  />
-                                </div>
-                              )}
-                            </Draggable>
-                          ))}
-                          {provided.placeholder}
+                          <TicketCard ticket={t} isDragging={s.isDragging} />
                         </div>
                       )}
-                    </Droppable>
-                  </div>
+                    </Draggable>
+                  ))}
 
-                  <div className="flex flex-col flex-1">
+                  {provided.placeholder}
+
+                  {recurringUnassignedTickets.length === 0 && (
+                    <p className="ui-wk-empty w-full">
+                      Nessuna attività ricorsiva senza assegnatario
+                    </p>
+                  )}
+                </div>
+              )}
+            </Droppable>
+          )}
+        </section>
+
+        <p className="ui-board-hint mb-3">
+          Trascina le schede per cambiare assegnatario, priorità o passarle in
+          lavorazione. Scorri in orizzontale per le altre persone.
+        </p>
+
+        <div
+          className="ui-board items-start"
+          tabIndex={0}
+          aria-label="Colonne per assegnatario"
+        >
+          {assigneeColumns.map((col) => {
+            const workTickets = getSortedList(col.key, "work");
+            const sprintTickets = getSortedList(col.key, "sprint");
+            const sprintAperto = Boolean(collapsedSprint[col.key]);
+            const nome = nomeLeggibile(col.name);
+
+            return (
+              <section
+                key={col.key}
+                className="ui-col ui-wk-col"
+                aria-label={nome}
+              >
+                <div className="ui-col-h">
+                  <span className="ui-avatar ui-wk-avatar" aria-hidden="true">
+                    {iniziali(nome)}
+                  </span>
+                  <span className="name" title={nome}>
+                    {nome}
+                  </span>
+                  <span className="c" title="Ticket totali">
+                    {workTickets.length + sprintTickets.length}
+                  </span>
+                </div>
+
+                <div className="ui-wk-sec">
+                  <span className="ui-dot" data-tone="work" aria-hidden="true" />
+                  In lavorazione ora
+                  <span className="c">{workTickets.length}</span>
+                </div>
+
+                <Droppable droppableId={WORK_ID(col.key)}>
+                  {(provided, snapshot) => (
                     <div
-                      onClick={() => toggleSprintSection(col.key)}
-                      className="flex items-center justify-between px-5 py-4 rounded-l bg-gray-100 text-gray-600 shadow-sm mb-4 cursor-pointer hover:bg-gray-200 transition"
+                      {...provided.droppableProps}
+                      ref={provided.innerRef}
+                      className="ui-wk-drop"
+                      data-over={snapshot.isDraggingOver}
                     >
-                      {collapsedSprint[col.key] ? (
-                        <ChevronUp size={14} />
-                      ) : (
-                        <ChevronDown size={14} />
+                      {workTickets.map((t, index) => (
+                        <Draggable key={t.id} draggableId={t.id} index={index}>
+                          {(p, s) => (
+                            <div
+                              ref={p.innerRef}
+                              {...p.draggableProps}
+                              {...p.dragHandleProps}
+                            >
+                              <TicketCard ticket={t} isDragging={s.isDragging} />
+                            </div>
+                          )}
+                        </Draggable>
+                      ))}
+                      {provided.placeholder}
+                      {workTickets.length === 0 && !snapshot.isDraggingOver && (
+                        <p className="ui-wk-empty">
+                          Nessuna attività in corso
+                        </p>
                       )}
-
-                      <span className="text-[10px] font-black uppercase tracking-widest text-wrap">
-                        In {filterSprint}
-                      </span>
-
-                      <span className="text-xs font-black bg-white/60 px-2 py-0.5 rounded-lg">
-                        {sprintTickets.length}
-                      </span>
                     </div>
+                  )}
+                </Droppable>
 
-                    {collapsedSprint[col.key] && (
-                      <Droppable droppableId={SPRINT_ID(col.key)}>
-                        {(provided, snapshot) => (
-                          <div
-                            {...provided.droppableProps}
-                            ref={provided.innerRef}
-                            className="space-y-4 rounded-[1rem] border border-dashed p-3 transition-all flex-1 min-h-[150px] bg-white/60"
-                            style={{
-                              borderColor: snapshot.isDraggingOver
-                                ? "#d1d5db"
-                                : "#e5e7eb",
-                              background: snapshot.isDraggingOver
-                                ? "rgba(243,244,246,0.75)"
-                                : "rgba(255,255,255,0.6)",
-                            }}
-                          >
-                            {sprintTickets.map((t, index) => (
-                              <Draggable
-                                key={t.id}
-                                draggableId={t.id}
-                                index={index}
+                <button
+                  type="button"
+                  className="ui-wk-sec"
+                  aria-expanded={sprintAperto}
+                  onClick={() => toggleSprintSection(col.key)}
+                >
+                  {sprintAperto ? (
+                    <ChevronUp size={14} aria-hidden="true" />
+                  ) : (
+                    <ChevronDown size={14} aria-hidden="true" />
+                  )}
+                  In {filterSprint}
+                  <span className="c">{sprintTickets.length}</span>
+                </button>
+
+                {sprintAperto && (
+                  <Droppable droppableId={SPRINT_ID(col.key)}>
+                    {(provided, snapshot) => (
+                      <div
+                        {...provided.droppableProps}
+                        ref={provided.innerRef}
+                        className="ui-wk-drop"
+                        data-over={snapshot.isDraggingOver}
+                      >
+                        {sprintTickets.map((t, index) => (
+                          <Draggable key={t.id} draggableId={t.id} index={index}>
+                            {(p, s) => (
+                              <div
+                                ref={p.innerRef}
+                                {...p.draggableProps}
+                                {...p.dragHandleProps}
                               >
-                                {(p, s) => (
-                                  <div
-                                    ref={p.innerRef}
-                                    {...p.draggableProps}
-                                    {...p.dragHandleProps}
-                                  >
-                                    <TicketCard
-                                      ticket={t}
-                                      isDragging={s.isDragging}
-                                    />
-                                  </div>
-                                )}
-                              </Draggable>
-                            ))}
-                            {provided.placeholder}
-                          </div>
-                        )}
-                      </Droppable>
+                                <TicketCard ticket={t} isDragging={s.isDragging} />
+                              </div>
+                            )}
+                          </Draggable>
+                        ))}
+                        {provided.placeholder}
+                        {sprintTickets.length === 0 &&
+                          !snapshot.isDraggingOver && (
+                            <p className="ui-wk-empty">
+                              Nessun ticket in {filterSprint}
+                            </p>
+                          )}
+                      </div>
                     )}
-                  </div>
-                </AppCard>
-              );
-            })}
-          </div>
-        </DragDropContext>
-      </div>
+                  </Droppable>
+                )}
+              </section>
+            );
+          })}
+        </div>
+      </DragDropContext>
     </AppPage>
   );
+}
+
+/** "ANDREEA MARIA DOBRE" → "Andreea Maria Dobre"; gli altri nomi restano come sono. */
+function nomeLeggibile(nome: string) {
+  if (!nome || nome !== nome.toUpperCase()) return nome;
+  return nome
+    .toLowerCase()
+    .replace(/(^|[\s'’-])(\p{L})/gu, (_, sep: string, c: string) => sep + c.toUpperCase());
+}
+
+function iniziali(nome: string) {
+  const parti = nome.trim().split(/\s+/).filter(Boolean);
+  if (parti.length === 0) return "?";
+  const prima = parti[0][0] ?? "";
+  const ultima = parti.length > 1 ? parti[parti.length - 1][0] ?? "" : "";
+  return (prima + ultima).toUpperCase();
 }
 
 function TicketCard({
@@ -783,112 +892,114 @@ function TicketCard({
   ticket: Ticket;
   isDragging?: boolean;
 }) {
-  const card = (
-    <AppCard
-      padded={false}
-      className={`cursor-pointer border p-6 transition-all hover:shadow-xl ${
-        isDragging ? "pointer-events-none" : ""
-      }`}
-      style={{ borderColor: BRAND_BORDER }}
-    >
-      <div className="flex flex-wrap gap-2 items-center mb-3">
-        <span
-          className="text-[9px] font-black px-3 py-1 rounded-full uppercase"
-          style={{ color: BRAND, background: BRAND_BG }}
-        >
-          {ticket.clienti?.nome || "N/D"}
+  const app = Array.isArray(ticket.applicativo) ? ticket.applicativo : [];
+  const perc =
+    typeof ticket.percentuale_avanzamento === "number"
+      ? Math.max(0, Math.min(100, ticket.percentuale_avanzamento))
+      : null;
+  const notaImportante = (ticket.note_importanti || "").trim();
+  // Incident (tabella incident), progetto (ticket con "progetto separato")
+  // oppure attività.
+  const tipo: "incident" | "progetto" | "attivita" =
+    ticket._tipo === "incident"
+      ? "incident"
+      : ticket.progetto_separato
+        ? "progetto"
+        : "attivita";
+
+  const contenuto = (
+    <>
+      <span className="row">
+        <span className="meta rounded" data-flash="n_tag">
+          {ticket.n_tag || "Senza TAG"}
         </span>
-
-        {ticket.ricorsivo && (
-          <span className="text-[9px] font-black px-3 py-1 rounded-full uppercase bg-violet-50 text-violet-600">
-            Ricorsivo
+        {tipo === "incident" ? (
+          <span className="ui-chip" data-tone="danger" title="Incident" data-flash="progetto_separato">
+            <Zap size={11} aria-hidden="true" />
+            INC
           </span>
-        )}
-
-        <div className="ml-auto flex gap-1.5 items-center">
-          {ticket.percentuale_avanzamento !== undefined &&
-            ticket.percentuale_avanzamento !== null && (
-              <span
-                className="flex items-center justify-center min-w-[24px] h-5 px-1.5 text-[9px] font-black text-[#ffffff] bg-emerald-500 rounded-full shadow-sm"
-                title="Avanzamento"
-              >
-                {ticket.percentuale_avanzamento}%
-              </span>
-            )}
-
-          {ticket.numero_priorita !== undefined &&
-            ticket.numero_priorita !== null && (
-              <span
-                className="flex items-center justify-center w-5 h-5 text-[10px] font-bold text-[#ffffff] bg-red-500 rounded-full shadow-sm"
-                title="Priorità"
-              >
-                {ticket.numero_priorita}
-              </span>
-            )}
-        </div>
-      </div>
-
-      <div className="flex flex-wrap gap-2 items-center mb-3">
-        {ticket.applicativo &&
-        Array.isArray(ticket.applicativo) &&
-        ticket.applicativo.length > 0 ? (
-          <div className="flex flex-wrap gap-1">
-            {ticket.applicativo.map((app, idx) => (
-              <span
-                key={idx}
-                className="text-[9px] font-bold text-gray-400 bg-gray-50 px-2 py-1 rounded-md flex items-center gap-1"
-              >
-                <AppWindow size={10} />
-                {app}
-              </span>
-            ))}
-          </div>
-        ) : null}
-      </div>
-
-      <h3 className="text-[15px] font-bold text-gray-800 leading-tight">
-        {ticket.titolo || "—"}
-      </h3>
-
-      <div className="mt-1 flex items-center gap-1.5">
-        {/* Distingue a colpo d'occhio incident e attività */}
-        {ticket._tipo === "incident" ? (
-          <span
-            title="Incident"
-            className="flex items-center gap-1 rounded-md bg-red-50 px-1.5 py-0.5 text-[9px] font-black uppercase tracking-tight text-red-600"
-          >
-            <Zap size={10} className="stroke-[2.5]" />
-            Incident
+        ) : tipo === "progetto" ? (
+          <span className="ui-chip" data-tone="honey" title="Progetto" data-flash="progetto_separato">
+            <FolderKanban size={11} aria-hidden="true" />
+            Progetto
           </span>
         ) : (
-          <span
-            title="Attività"
-            className="flex items-center gap-1 rounded-md bg-blue-50 px-1.5 py-0.5 text-[9px] font-black uppercase tracking-tight text-[#0150a0]"
-          >
-            <ClipboardList size={10} className="stroke-[2.5]" />
+          <span className="ui-chip" title="Attività" data-flash="progetto_separato">
+            <ClipboardList size={11} aria-hidden="true" />
             Attività
           </span>
         )}
+      </span>
 
-        <h4 className="text-[11px] font-bold text-gray-800 leading-tight">
-          {ticket.n_tag || "—"}
-        </h4>
-      </div>
+      <span className="t rounded" data-flash="titolo">
+        {ticket.titolo || "Senza titolo"}
+      </span>
 
-      <div className="flex items-center gap-1 mt-1 text-gray-400">
-        <TriangleAlert size={10} className="text-yellow-500 stroke-[2.5]" />
-        <p className="text-[11px] font-bold uppercase outline-none border-none bg-transparent w-full">
-          {ticket.note_importanti || ""}
-        </p>
-      </div>
-    </AppCard>
+      <span className="row">
+        <span className="ui-chip" data-tone="link" data-flash="clienti">
+          {ticket.clienti?.nome || "Cliente N/D"}
+        </span>
+        {ticket.ricorsivo && (
+          <span className="ui-chip" data-flash="ricorsivo">
+            <Repeat2 size={11} aria-hidden="true" />
+            Ricorsivo
+          </span>
+        )}
+        {ticket.stato && (
+          <span className="ui-chip" data-flash="stato">
+            {ticket.stato}
+          </span>
+        )}
+      </span>
+
+      {app.length > 0 && (
+        <span className="row rounded" data-flash="applicativo">
+          {app.map((a, idx) => (
+            <span key={`${a}-${idx}`} className="ui-chip ui-chip-sm">
+              <AppWindow size={11} aria-hidden="true" />
+              {a}
+            </span>
+          ))}
+        </span>
+      )}
+
+      {perc !== null && (
+        <span
+          className="ui-progress rounded"
+          title="Avanzamento"
+          data-flash="percentuale_avanzamento"
+        >
+          <span className="bar">
+            <span style={{ width: `${perc}%` }} />
+          </span>
+          {perc}%
+        </span>
+      )}
+
+      {notaImportante && (
+        <span className="warn rounded" data-flash="note_importanti">
+          <TriangleAlert size={13} aria-hidden="true" className="mt-0.5 shrink-0" />
+          {notaImportante}
+        </span>
+      )}
+    </>
   );
 
-  if (isDragging) return card;
+  if (isDragging) {
+    return (
+      <div className="ui-bcard" data-dragging="true" data-flash-ticket={ticket.id}>
+        {contenuto}
+      </div>
+    );
+  }
 
   return (
-    <Link href={`/ticket/${ticket.id}`} className="block">
-      {card}
+    <Link
+      href={`/ticket/${ticket.id}`}
+      className="ui-bcard"
+      data-flash-ticket={ticket.id}
+    >
+      {contenuto}
     </Link>
   );
 }

@@ -1,120 +1,54 @@
 "use client";
 
 import React from "react";
-import { Activity, TriangleAlert } from "lucide-react";
+import { TriangleAlert } from "lucide-react";
 import type { Ticket } from "./TicketCard";
+import { formatDateShort, testoApplicativo, tonoPing } from "./TicketCard";
 
 type TicketDragPreviewProps = {
   ticket: Ticket;
   currentStyles: { padding: string; title: string };
 };
 
-function formatDateShort(date?: string | null) {
-  if (!date) return "Mai";
-  const d = new Date(date);
-  if (Number.isNaN(d.getTime())) return "N/D";
-  return d.toLocaleDateString("it-IT", {
-    day: "2-digit",
-    month: "2-digit",
-  });
-}
-
-function getDaysDiff(date?: string | null) {
-  if (!date) return 999;
-  const d = new Date(date);
-  if (Number.isNaN(d.getTime())) return 999;
-  const now = new Date();
-  return Math.floor((now.getTime() - d.getTime()) / (1000 * 60 * 60 * 24));
-}
-
-function getPingStyles(date?: string | null) {
-  const diff = getDaysDiff(date);
-
-  if (diff >= 10) {
-    return {
-      icon: "text-red-500 animate-pulse",
-      container: "text-red-600",
-    };
-  }
-
-  if (diff >= 5) {
-    return {
-      icon: "text-amber-500",
-      container: "text-amber-600",
-    };
-  }
-
-  return {
-    icon: "text-emerald-500",
-    container: "text-emerald-600",
-  };
-}
-
-export default function TicketDragPreview({
-  ticket,
-  currentStyles,
-}: TicketDragPreviewProps) {
-  const pingStyles = getPingStyles(ticket.ultimo_ping);
+/** Copia della scheda mostrata sotto il puntatore durante il trascinamento. */
+export default function TicketDragPreview({ ticket, currentStyles }: TicketDragPreviewProps) {
+  const perc = Math.max(0, Math.min(100, ticket.percentuale_avanzamento || 0));
+  const app = testoApplicativo(ticket.applicativo);
+  const nota = (ticket.note_importanti || "").trim();
 
   return (
     <div
-      className={`bg-white ${currentStyles.padding} rounded-2xl border border-gray-200 shadow-2xl relative overflow-hidden w-[320px] cursor-grabbing`}
+      className="ui-bcard ui-kcard w-[300px] cursor-grabbing"
+      data-dragging="true"
+      data-attivo={ticket.in_lavorazione_ora ? "true" : undefined}
     >
-      <div className="pr-7 pl-7 space-y-3">
-        <div className="flex items-center gap-2 flex-wrap">
-          <span className="text-[9px] font-black text-[#0150a0] bg-[#e6eef8] px-2 py-1 rounded-lg uppercase tracking-widest truncate max-w-[120px]">
-            {ticket.clienti?.nome || "N/D"}
-          </span>
-
-          <span className="text-[9px] font-black text-gray-700 bg-gray-100 px-2 py-1 rounded-lg uppercase">
-            {Array.isArray(ticket.applicativo)
-              ? ticket.applicativo.join(", ")
-              : ticket.applicativo || "APP"}
-          </span>
-
-          <div
-            className={`w-12 h-7 text-[10px] font-black text-center rounded-lg border flex items-center justify-center ${
-              (ticket.percentuale_avanzamento || 0) > 0
-                ? "border-emerald-500 bg-emerald-500 text-[#ffffff]"
-                : "border-gray-200 bg-gray-50 text-gray-400"
-            }`}
-          >
-            {ticket.percentuale_avanzamento || 0}%
-          </div>
-        </div>
-
-        <div className="space-y-1.5">
-          <p className={`${currentStyles.title} w-full font-black text-gray-900 leading-tight`}>
-            {ticket.titolo}
-          </p>
-
-          <p className="text-[10px] font-bold uppercase text-gray-500">
-            {ticket.n_tag || "TAG"}
-          </p>
-
-          <div className="flex items-start gap-1.5 text-gray-500">
-            <TriangleAlert size={10} className="text-amber-500 mt-[2px] shrink-0" />
-            <p className="text-[10px] font-bold uppercase text-gray-600">
-              {ticket.note_importanti || "Note importanti"}
-            </p>
-          </div>
-        </div>
-
-        <div className="pt-3 border-t border-gray-100 flex items-center justify-between">
-          <div className="flex items-center gap-1.5 min-w-0">
-            <Activity size={10} className={pingStyles.icon} />
-            <span className={`text-[10px] font-black uppercase truncate ${pingStyles.container}`}>
-              {formatDateShort(ticket.ultimo_ping)}
-            </span>
-          </div>
-        </div>
+      <div className="row">
+        <span className="ui-chip" data-tone="link">
+          {ticket.clienti?.nome || "Cliente N/D"}
+        </span>
+        {app && <span className="ui-chip ui-chip-sm">{app}</span>}
       </div>
 
-      <div className="absolute bottom-0 left-0 h-1 bg-gray-100 w-full">
-        <div
-          className="h-full bg-emerald-500 transition-all duration-500"
-          style={{ width: `${ticket.percentuale_avanzamento || 0}%` }}
-        />
+      <span className={`t ${currentStyles.title}`}>{ticket.titolo}</span>
+      <span className="meta">{ticket.n_tag || "Senza TAG"}</span>
+
+      {nota && (
+        <span className="ui-kc-note" data-piena="true">
+          <TriangleAlert size={13} aria-hidden="true" className="shrink-0" />
+          <span className="truncate">{nota}</span>
+        </span>
+      )}
+
+      <div className="ui-kc-foot">
+        <span className="ui-kc-ping">
+          <span className="ui-dot" data-tone={tonoPing(ticket.ultimo_ping)} aria-hidden="true" />
+          {ticket.ultimo_ping ? `Ping ${formatDateShort(ticket.ultimo_ping)}` : "Mai pingato"}
+        </span>
+        <span className="ml-auto">{perc}%</span>
+      </div>
+
+      <div className="ui-kc-bar" aria-hidden="true">
+        <span style={{ width: `${perc}%` }} />
       </div>
     </div>
   );

@@ -237,7 +237,7 @@ export default function NotaCard({ config }: { config: NotaCardConfig }) {
   return (
     <div className="flex h-full min-h-0 flex-col gap-2">
       <div className="flex shrink-0 items-center justify-between gap-2">
-        <span className="truncate text-[10px] font-bold text-slate-400">
+        <span className="truncate text-[11px] font-bold text-slate-400">
           {new Date(nota.updated_at).toLocaleString("it-IT", {
             day: "2-digit",
             month: "2-digit",
@@ -256,7 +256,7 @@ export default function NotaCard({ config }: { config: NotaCardConfig }) {
 
         <Link
           href="/note_board"
-          className="inline-flex shrink-0 items-center gap-1 text-[10px] font-black uppercase tracking-tight text-slate-400 transition hover:text-[#0150a0]"
+          className="inline-flex shrink-0 items-center gap-1 text-[11px] font-black uppercase tracking-tight text-slate-400 transition hover:text-[var(--ui-link)]"
           title="Apri il note board"
         >
           Note board
@@ -265,7 +265,7 @@ export default function NotaCard({ config }: { config: NotaCardConfig }) {
       </div>
 
       {errore && (
-        <p className="shrink-0 rounded-lg bg-red-50 px-2 py-1 text-[10px] font-bold text-red-600">
+        <p className="shrink-0 rounded-lg bg-red-50 px-2 py-1 text-[11px] font-bold text-red-600">
           {errore}
         </p>
       )}
@@ -276,7 +276,7 @@ export default function NotaCard({ config }: { config: NotaCardConfig }) {
             value={bozza}
             onChange={(event) => cambiaContenuto(event.target.value)}
             placeholder="Scrivi qui…"
-            className="min-h-0 flex-1 resize-none rounded-xl border border-slate-200 bg-white/80 p-3 text-[12px] leading-relaxed text-slate-700 outline-none focus:border-[#0150a0]"
+            className="min-h-0 flex-1 resize-none rounded-xl border border-slate-200 bg-white/80 p-3 text-[12px] leading-relaxed text-slate-700 outline-none focus:border-[var(--ui-link)]"
           />
         ) : (
           <div className="min-h-0 flex-1 overflow-y-auto whitespace-pre-wrap rounded-xl border border-slate-200 bg-white/80 p-3 text-[12px] leading-relaxed text-slate-700">
@@ -349,14 +349,14 @@ export default function NotaCard({ config }: { config: NotaCardConfig }) {
                   }
                 }}
                 placeholder="Aggiungi una voce…"
-                className="min-w-0 flex-1 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-[11px] outline-none focus:border-[#0150a0]"
+                className="min-w-0 flex-1 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-[11px] outline-none focus:border-[var(--ui-link)]"
               />
 
               <button
                 type="button"
                 onClick={() => void aggiungiTodo()}
                 disabled={!nuovoTodo.trim()}
-                className="shrink-0 rounded-lg bg-[#0150a0] p-1.5 text-[#ffffff] transition disabled:opacity-40"
+                className="shrink-0 rounded-lg bg-[var(--cobalt-500)] p-1.5 text-[var(--paper-100)] transition disabled:opacity-40"
                 aria-label="Aggiungi voce"
               >
                 <Plus size={13} />

@@ -5,7 +5,9 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase";
 import AppPage from '@/components/ui/AppPage';
 import AppCard from '@/components/ui/AppCard';
-import AppButton from '@/components/ui/AppButton';
+import { ExternalLink } from 'lucide-react';
+import { alertDialog, confirmDialog } from '@/lib/dialogs'
+import { toast } from '@/lib/toast'
 
 interface Change {
   id: string;
@@ -45,6 +47,13 @@ const APPLICATIVI_OPTIONS = [
   "GCW",
   "Parafarmacia",
 ];
+
+/** Apre la change in ServiceNow cercandola per numero (CHG…). */
+const SERVICENOW_BASE = "https://esselunga.service-now.com";
+function linkServiceNow(changeId: string) {
+  const query = encodeURIComponent(`number=${changeId.trim()}`);
+  return `${SERVICENOW_BASE}/change_request.do?sysparm_query=${query}`;
+}
 
 export default function ChangesDashboard() {
   const supabase = useMemo(() => createClient(), []);
@@ -151,7 +160,7 @@ export default function ChangesDashboard() {
     const selectedChanges = filteredChanges.filter((chg) => selectedIds.includes(chg.id));
 
     if (selectedChanges.length === 0) {
-      alert("Seleziona almeno una riga tramite checkbox.");
+      void alertDialog("Seleziona almeno una riga tramite checkbox.");
       return;
     }
 
@@ -248,409 +257,455 @@ export default function ChangesDashboard() {
 
   if (loading) {
     return (
-      <AppPage>
-        <div className="p-10 text-center font-bold text-slate-500 uppercase animate-pulse">
-          Caricamento...
-        </div>
+      <AppPage title="Change">
+        <p className="ui-meta" role="status">
+          Caricamento delle change…
+        </p>
       </AppPage>
     );
   }
 
+  const filtriAttivi =
+    searchTerm !== "" ||
+    filterApp !== "" ||
+    filterTipoChange !== "" ||
+    filterStato !== "" ||
+    filterAnalisi !== null ||
+    filterTest !== null ||
+    filterRilascio !== null;
+
+  const azzeraFiltri = () => {
+    setSearchTerm("");
+    setFilterApp("");
+    setFilterTipoChange("");
+    setFilterStato("");
+    setFilterAnalisi(null);
+    setFilterTest(null);
+    setFilterRilascio(null);
+  };
+
+  const STATI_RAPIDI: { chiave: keyof typeof stats; stato: string; etichetta: string; tono: string }[] = [
+    { chiave: "attesa", stato: "In Attesa", etichetta: "In attesa", tono: "idle" },
+    { chiave: "collaudo", stato: "In Collaudo", etichetta: "In collaudo", tono: "warn" },
+    { chiave: "produzione", stato: "In Produzione", etichetta: "In produzione", tono: "ok" },
+    { chiave: "regressione", stato: "In Produzione + Regressione", etichetta: "Regressione", tono: "danger" },
+  ];
+
+  const ETICHETTE_COLONNE: Record<keyof typeof visibleCols, string> = {
+    idApp: "ID e applicativi",
+    tipoChange: "Tipo change",
+    descrizione: "Descrizione",
+    info: "Info",
+    stato: "Stato",
+    collaudo: "Rilascio collaudo",
+    produzione: "Rilascio produzione",
+    ticket: "Ticket",
+  };
+
   return (
-    <AppPage>
-      <div className="flex flex-col gap-6 pb-24 text-slate-900">
-        <div className="flex flex-col gap-6">
-          <div className="flex items-end justify-between gap-4">
-            <div>
-              <h1 className="text-3xl font-black uppercase tracking-tight text-slate-900">
-                Gestione Change
-              </h1>
-              <p className="mt-1 text-[10px] font-bold uppercase tracking-widest text-slate-500">
-                Filtri attivi: {filteredChanges.length} / {changes.length}
-              </p>
-            </div>
+    <AppPage
+      title="Change"
+      subtitle={`${filteredChanges.length} ${filteredChanges.length === 1 ? "risultato" : "risultati"} su ${changes.length}`}
+      maxWidth="full"
+      actions={
+        <>
+          <div className="relative">
+            <button
+              type="button"
+              className={`ui-btn ui-btn-sm ${showColSettings ? "ui-btn-ink" : "ui-btn-ghost"}`}
+              aria-expanded={showColSettings}
+              onClick={() => setShowColSettings(!showColSettings)}
+            >
+              Colonne
+            </button>
 
-            <div className="relative flex gap-2">
-              <AppButton type="button" variant="secondary" onClick={() => setShowColSettings(!showColSettings)}>
-                ⚙️ Colonne
-              </AppButton>
-
-              {showColSettings && (
-                <AppCard className="absolute right-0 top-12 z-[110] flex w-52 flex-col gap-2 p-4 shadow-xl">
-                  <p className="mb-1 text-[9px] font-black uppercase text-slate-400">
-                    Visibilità Colonne
-                  </p>
-                  {Object.keys(visibleCols).map((col) => (
-                    <label
-                      key={col}
-                      className="flex cursor-pointer items-center gap-2 rounded-lg p-1 transition-colors hover:bg-slate-50"
-                    >
-                      <input
-                        type="checkbox"
-                        checked={visibleCols[col as keyof typeof visibleCols]}
-                        onChange={() =>
-                          setVisibleCols((prev) => ({
-                            ...prev,
-                            [col]: !prev[col as keyof typeof visibleCols],
-                          }))
-                        }
-                        className="h-3 w-3 accent-blue-600"
-                      />
-                      <span className="text-[10px] font-bold uppercase text-slate-600">{col}</span>
-                    </label>
-                  ))}
-                </AppCard>
-              )}
-
-              <AppButton type="button" onClick={generatePreview}>
-                Anteprima Email
-              </AppButton>
-            </div>
+            {showColSettings && (
+              <div className="ui-popover-menu absolute right-0 top-12 z-[110] w-60">
+                <p className="ui-meta m-0 mb-2 text-[11px] uppercase tracking-wider text-[var(--ui-fg-2)]">
+                  Colonne visibili
+                </p>
+                {(Object.keys(visibleCols) as (keyof typeof visibleCols)[]).map((col) => (
+                  <label key={col} className="ui-cell-check w-full py-1.5 !normal-case !text-[13px] !tracking-normal">
+                    <input
+                      type="checkbox"
+                      checked={visibleCols[col]}
+                      onChange={() =>
+                        setVisibleCols((prev) => ({
+                          ...prev,
+                          [col]: !prev[col],
+                        }))
+                      }
+                    />
+                    {ETICHETTE_COLONNE[col]}
+                  </label>
+                ))}
+              </div>
+            )}
           </div>
 
-          <AppCard className="flex flex-wrap items-center gap-4 p-4">
-            <input
-              type="text"
-              placeholder="Cerca ID o Descrizione..."
-              className="w-64 rounded-xl border border-slate-100 bg-slate-50 px-4 py-2 text-xs outline-none focus:ring-2 focus:ring-blue-500"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-            />
+          <button type="button" className="ui-btn ui-btn-sm ui-btn-primary" onClick={generatePreview}>
+            Anteprima email
+            {selectedIds.length > 0 ? ` (${selectedIds.length})` : ""}
+          </button>
+        </>
+      }
+    >
+      <div className="ui-toolbar mb-5" role="toolbar" aria-label="Filtri">
+        <label className="ui-pill-field">
+          <span>Cerca</span>
+          <input
+            type="search"
+            placeholder="ID o descrizione"
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+          />
+        </label>
 
-            <select
-              value={filterApp}
-              onChange={(e) => setFilterApp(e.target.value)}
-              className="cursor-pointer rounded-xl border border-slate-100 bg-slate-50 px-3 py-2 text-[10px] font-black uppercase outline-none"
+        <label className="ui-pill-field">
+          <span>App</span>
+          <select value={filterApp} onChange={(e) => setFilterApp(e.target.value)}>
+            <option value="">Tutte</option>
+            {APPLICATIVI_OPTIONS.map((app) => (
+              <option key={app} value={app}>
+                {app}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <label className="ui-pill-field">
+          <span>Tipo</span>
+          <select value={filterTipoChange} onChange={(e) => setFilterTipoChange(e.target.value)}>
+            <option value="">Tutti</option>
+            {TIPO_CHANGE_OPTIONS.map((t) => (
+              <option key={t} value={t}>
+                {t.replace("_", " ")}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <div className="ui-seg" role="group" aria-label="Ticket aperti">
+          {(
+            [
+              ["Analisi", filterAnalisi, setFilterAnalisi],
+              ["Test", filterTest, setFilterTest],
+              ["Rilascio", filterRilascio, setFilterRilascio],
+            ] as const
+          ).map(([etichetta, valore, imposta]) => (
+            <button
+              key={etichetta}
+              type="button"
+              aria-pressed={valore === true}
+              onClick={() => imposta(valore === true ? null : true)}
             >
-              <option value="">Tutte le App</option>
-              {APPLICATIVI_OPTIONS.map((app) => (
-                <option key={app} value={app}>
-                  {app}
-                </option>
-              ))}
-            </select>
-
-            <select
-              value={filterTipoChange}
-              onChange={(e) => setFilterTipoChange(e.target.value)}
-              className="min-w-[200px] cursor-pointer rounded-xl border border-slate-100 bg-slate-50 px-3 py-2 text-[10px] font-black uppercase outline-none"
-              title="Filtra per Tipo Change"
-            >
-              <option value="">Tutti i tipi</option>
-              {TIPO_CHANGE_OPTIONS.map((t) => (
-                <option key={t} value={t}>
-                  {t}
-                </option>
-              ))}
-            </select>
-
-            <div className="flex items-center gap-2 rounded-xl border border-slate-100 bg-slate-50 p-1">
-              <AppButton
-                type="button"
-                variant={filterAnalisi === true ? "primary" : "ghost"}
-                onClick={() => setFilterAnalisi(filterAnalisi === true ? null : true)}
-                className="px-3 py-1.5 text-[9px]"
-              >
-                Analisi
-              </AppButton>
-              <AppButton
-                type="button"
-                variant={filterTest === true ? "primary" : "ghost"}
-                onClick={() => setFilterTest(filterTest === true ? null : true)}
-                className="px-3 py-1.5 text-[9px]"
-              >
-                Test
-              </AppButton>
-              <AppButton
-                type="button"
-                variant={filterRilascio === true ? "primary" : "ghost"}
-                onClick={() => setFilterRilascio(filterRilascio === true ? null : true)}
-                className="px-3 py-1.5 text-[9px]"
-              >
-                Rilascio
-              </AppButton>
-            </div>
-
-            <div className="flex-1" />
-
-            <div className="flex flex-wrap gap-2">
-              {Object.entries(stats).map(([key, val]) => {
-                const active = filterStato.toLowerCase().includes(key);
-
-                return (
-                  <AppButton
-                    key={key}
-                    type="button"
-                    variant={active ? "primary" : "secondary"}
-                    onClick={() =>
-                      setFilterStato(
-                        active
-                          ? ""
-                          : key === "produzione"
-                            ? "In Produzione"
-                            : key === "collaudo"
-                              ? "In Collaudo"
-                              : key === "regressione"
-                                ? "In Produzione + Regressione"
-                                : "In Attesa"
-                      )
-                    }
-                    className="px-3 py-2 text-[9px]"
-                  >
-                    {key}: {val}
-                  </AppButton>
-                );
-              })}
-            </div>
-          </AppCard>
+              {etichetta}
+            </button>
+          ))}
         </div>
 
-        <AppCard className="overflow-hidden p-0">
-          <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-left">
-              <thead>
-                <tr className="border-b border-slate-200 bg-slate-50 text-[10px] font-black uppercase tracking-widest text-slate-400">
-                  <th className="w-10 px-4 py-5 text-center">#</th>
-                  {visibleCols.idApp && <th className="w-44 px-6 py-5">ID / Applicativi</th>}
-                  {visibleCols.tipoChange && <th className="w-56 px-6 py-5">Tipo Change</th>}
-                  {visibleCols.descrizione && <th className="px-6 py-5">Breve Descrizione</th>}
-                  {visibleCols.info && <th className="px-6 py-5">Info</th>}
-                  {visibleCols.stato && <th className="w-40 px-6 py-5">Stato</th>}
-                  {visibleCols.collaudo && (
-                    <th className="w-40 px-6 py-5 text-center">Rilascio in Collaudo</th>
-                  )}
-                  {visibleCols.produzione && (
-                    <th className="w-40 px-6 py-5 text-center">Rilascio in Produzione</th>
-                  )}
-                  {visibleCols.ticket && <th className="w-40 px-6 py-5 text-center">Ticket</th>}
-                  <th className="px-6 py-5 text-right">Azioni</th>
-                </tr>
-              </thead>
-
-              <tbody className="divide-y divide-slate-100">
-                {filteredChanges.map((chg) => (
-                  <tr key={chg.id} className="transition-all hover:bg-slate-50/50">
-                    <td className="px-4 py-4 text-center">
-                      <input
-                        type="checkbox"
-                        checked={selectedIds.includes(chg.id)}
-                        onChange={() =>
-                          setSelectedIds((prev) =>
-                            prev.includes(chg.id)
-                              ? prev.filter((i) => i !== chg.id)
-                              : [...prev, chg.id]
-                          )
-                        }
-                        className="cursor-pointer accent-blue-600"
-                      />
-                    </td>
-
-                    {visibleCols.idApp && (
-                      <td className="px-6 py-4">
-                        <div className="flex flex-col gap-1.5">
-                          <span className="font-mono text-xs font-bold tracking-tight text-blue-600">
-                            {chg.change_id}
-                          </span>
-                          <div className="flex flex-wrap gap-1">
-                            {chg.applicativo?.map((app) => (
-                              <button
-                                type="button"
-                                key={app}
-                                onClick={() => toggleApplicativo(chg, app)}
-                                className="rounded bg-slate-800 px-1.5 py-0.5 text-[7px] font-black uppercase text-[#ffffff] transition-colors hover:bg-red-500"
-                              >
-                                {app}
-                              </button>
-                            ))}
-                            <select
-                              value=""
-                              onChange={(e) => toggleApplicativo(chg, e.target.value)}
-                              className="h-4 w-4 cursor-pointer rounded-full bg-slate-200 text-center text-[8px] font-bold outline-none hover:bg-slate-300"
-                            >
-                              <option value="">+</option>
-                              {APPLICATIVI_OPTIONS.map((opt) => (
-                                <option key={opt} value={opt} disabled={chg.applicativo?.includes(opt)}>
-                                  {opt}
-                                </option>
-                              ))}
-                            </select>
-                          </div>
-                        </div>
-                      </td>
-                    )}
-
-                    {visibleCols.tipoChange && (
-                      <td className="px-6 py-4">
-                        <select
-                          value={chg.tipo_change || ""}
-                          onChange={(e) => updateField(chg.id, "tipo_change", e.target.value)}
-                          className="w-full cursor-pointer rounded-full border border-slate-200 bg-white px-3 py-1.5 text-[9px] font-black uppercase shadow-sm outline-none"
-                        >
-                          <option value="">—</option>
-                          {TIPO_CHANGE_OPTIONS.map((opt) => (
-                            <option key={opt} value={opt}>
-                              {opt}
-                            </option>
-                          ))}
-                        </select>
-                      </td>
-                    )}
-
-                    {visibleCols.descrizione && (
-                      <td className="px-6 py-4">
-                        <textarea
-                          rows={1}
-                          className="min-h-[32px] w-full resize-none rounded border-none bg-transparent p-1 text-xs text-slate-700 focus:ring-1 focus:ring-blue-100"
-                          value={chg.breve_descrizione || ""}
-                          onChange={(e) => updateField(chg.id, "breve_descrizione", e.target.value)}
-                        />
-                      </td>
-                    )}
-
-                    {visibleCols.info && (
-                      <td className="px-6 py-4">
-                        <input
-                          type="text"
-                          value={chg.note_hrm || ""}
-                          onChange={(e) => updateField(chg.id, "note_hrm", e.target.value)}
-                          placeholder="Note HRM..."
-                          className="min-h-[32px] w-full rounded border-none bg-transparent p-1 text-xs text-slate-700 focus:ring-1 focus:ring-blue-100"
-                        />
-                      </td>
-                    )}
-
-                    {visibleCols.stato && (
-                      <td className="px-6 py-4">
-                        <select
-                          value={chg.stato || ""}
-                          onChange={(e) => updateField(chg.id, "stato", e.target.value)}
-                          className="w-full cursor-pointer rounded-full border bg-white px-3 py-1.5 text-[9px] font-black uppercase shadow-sm outline-none"
-                        >
-                          <option value="In Attesa">In Attesa</option>
-                          <option value="In Collaudo">In Collaudo</option>
-                          <option value="In Produzione">In Produzione</option>
-                          <option value="In Produzione + Regressione">
-                            In Produzione + Regressione
-                          </option>
-                        </select>
-                      </td>
-                    )}
-
-                    {visibleCols.collaudo && (
-                      <td className="px-6 py-4 text-center">
-                        <input
-                          type="date"
-                          value={chg.rilascio_in_collaudo || ""}
-                          onChange={(e) => updateField(chg.id, "rilascio_in_collaudo", e.target.value)}
-                          className={`rounded border px-2 py-1 font-mono text-[10px] ${
-                            chg.rilascio_in_collaudo
-                              ? "border-amber-100 bg-amber-50 text-amber-700"
-                              : "border-gray-200 bg-white text-gray-600"
-                          }`}
-                        />
-                      </td>
-                    )}
-
-                    {visibleCols.produzione && (
-                      <td className="px-6 py-4 text-center">
-                        <input
-                          type="date"
-                          value={chg.rilascio_in_produzione || ""}
-                          onChange={(e) => updateField(chg.id, "rilascio_in_produzione", e.target.value)}
-                          className={`rounded border px-2 py-1 font-mono text-[10px] ${
-                            chg.rilascio_in_produzione
-                              ? "border-emerald-100 bg-emerald-50 text-emerald-700"
-                              : "border-gray-200 bg-white text-gray-600"
-                          }`}
-                        />
-                      </td>
-                    )}
-
-                    {visibleCols.ticket && (
-                      <td className="px-6 py-4 text-center">
-                        <div className="flex justify-center gap-1.5">
-                          {["Analisi", "Test", "Rilascio"].map((label) => {
-                            const field = `ticket_${label.toLowerCase()}`;
-                            const active = chg[field];
-                            const colors =
-                              label === "Analisi"
-                                ? "bg-green-500"
-                                : label === "Test"
-                                  ? "bg-blue-500"
-                                  : "bg-purple-500";
-
-                            return (
-                              <button
-                                type="button"
-                                key={label}
-                                title={label}
-                                onClick={() => updateField(chg.id, field, !active)}
-                                className={`flex h-6 w-6 items-center justify-center rounded-md border-2 transition-all ${
-                                  active
-                                    ? `${colors} border-transparent text-[#ffffff]`
-                                    : "border-slate-200 bg-transparent text-slate-300"
-                                }`}
-                              >
-                                <span className="text-[9px] font-black">
-                                  {label[0].toUpperCase()}
-                                </span>
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </td>
-                    )}
-
-                    <td className="px-6 py-4 text-right">
-                      <Link
-                        href={`/changes/${chg.id}`}
-                        className="inline-block rounded-full p-2 transition-colors hover:bg-slate-100"
-                      >
-                        <span className="font-bold text-slate-400 hover:text-blue-600">→</span>
-                      </Link>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </AppCard>
-
-        {isPreviewOpen && (
-          <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm">
-            <AppCard className="flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden rounded-[32px] p-0 shadow-2xl">
-              <div className="flex items-center justify-between border-b border-slate-100 bg-white p-6">
-                <h3 className="font-black uppercase tracking-tight text-slate-900">Anteprima Report</h3>
-                <AppButton type="button" variant="ghost" onClick={() => setIsPreviewOpen(false)}>
-                  ✕
-                </AppButton>
-              </div>
-
-              <div className="flex-1 overflow-y-auto bg-slate-50 p-6">
-                <pre className="whitespace-pre-wrap rounded-2xl border border-slate-200 bg-white p-5 font-mono text-[11px] text-slate-700 shadow-inner">
-                  {emailText}
-                </pre>
-              </div>
-
-              <div className="flex gap-3 border-t border-slate-100 bg-white p-6">
-                <AppButton
-                  type="button"
-                  className="flex-1"
-                  onClick={() => {
-                    navigator.clipboard.writeText(emailText);
-                    alert("Copiato!");
-                  }}
-                >
-                  Copia negli appunti
-                </AppButton>
-                <AppButton type="button" variant="secondary" onClick={() => setIsPreviewOpen(false)}>
-                  Chiudi
-                </AppButton>
-              </div>
-            </AppCard>
-          </div>
+        {filtriAttivi && (
+          <button type="button" className="ui-link-arrow" onClick={azzeraFiltri}>
+            Azzera filtri
+          </button>
         )}
       </div>
+
+      <div className="ui-chg-stati mb-5" role="group" aria-label="Filtra per stato">
+        {STATI_RAPIDI.map(({ chiave, stato, etichetta, tono }) => {
+          const attivo = filterStato === stato;
+          return (
+            <button
+              key={chiave}
+              type="button"
+              aria-pressed={attivo}
+              onClick={() => setFilterStato(attivo ? "" : stato)}
+              className="ui-chg-stato"
+            >
+              <span className="ui-dot" data-tone={tono} aria-hidden="true" />
+              <span>{etichetta}</span>
+              <span className="num">{stats[chiave]}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      <AppCard padded={false} className="overflow-hidden">
+        <div className="ui-table-wrap">
+          <table className="ui-table ui-table-edit">
+            <thead>
+              <tr>
+                <th className="w-10">
+                  <span className="sr-only">Seleziona per l&apos;email</span>
+                </th>
+                {visibleCols.idApp && <th className="min-w-[200px]">ID e applicativi</th>}
+                {visibleCols.tipoChange && <th className="min-w-[190px]">Tipo change</th>}
+                {visibleCols.descrizione && <th className="min-w-[320px]">Descrizione</th>}
+                {visibleCols.info && <th className="min-w-[200px]">Info</th>}
+                {visibleCols.stato && <th className="min-w-[200px]">Stato</th>}
+                {visibleCols.collaudo && <th>Rilascio collaudo</th>}
+                {visibleCols.produzione && <th>Rilascio produzione</th>}
+                {visibleCols.ticket && <th>Ticket</th>}
+              </tr>
+            </thead>
+
+            <tbody>
+              {filteredChanges.map((chg) => (
+                <tr key={chg.id}>
+                  <td>
+                    <input
+                      type="checkbox"
+                      aria-label={`Includi ${chg.change_id} nell'email`}
+                      checked={selectedIds.includes(chg.id)}
+                      onChange={() =>
+                        setSelectedIds((prev) =>
+                          prev.includes(chg.id)
+                            ? prev.filter((i) => i !== chg.id)
+                            : [...prev, chg.id]
+                        )
+                      }
+                      className="h-4 w-4 cursor-pointer accent-[var(--ui-link)]"
+                    />
+                  </td>
+
+                  {visibleCols.idApp && (
+                    <td>
+                      <div className="flex flex-col gap-1.5">
+                        <span className="ui-cell-tag">
+                          <Link
+                            href={`/changes/${chg.id}`}
+                            className="ui-cell-tag-link"
+                            title="Apri la change"
+                          >
+                            {chg.change_id || "Senza ID"}
+                          </Link>
+                          {chg.change_id && (
+                            <a
+                              href={linkServiceNow(chg.change_id)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="ui-cell-sn"
+                              title="Apri in ServiceNow"
+                              aria-label={`Apri ${chg.change_id} in ServiceNow (nuova scheda)`}
+                            >
+                              <ExternalLink size={13} aria-hidden="true" />
+                            </a>
+                          )}
+                        </span>
+                        <div className="flex flex-wrap items-center gap-1">
+                          {chg.applicativo?.map((app) => (
+                            <button
+                              type="button"
+                              key={app}
+                              onClick={() => toggleApplicativo(chg, app)}
+                              className="ui-chip-toggle"
+                              aria-pressed="true"
+                              title={`Togli ${app}`}
+                            >
+                              {app}
+                            </button>
+                          ))}
+                          <select
+                            value=""
+                            onChange={(e) => toggleApplicativo(chg, e.target.value)}
+                            className="ui-cell-select ui-chg-add"
+                            aria-label="Aggiungi applicativo"
+                            title="Aggiungi applicativo"
+                          >
+                            <option value="">+ App</option>
+                            {APPLICATIVI_OPTIONS.map((opt) => (
+                              <option key={opt} value={opt} disabled={chg.applicativo?.includes(opt)}>
+                                {opt}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      </div>
+                    </td>
+                  )}
+
+                  {visibleCols.tipoChange && (
+                    <td>
+                      <select
+                        value={chg.tipo_change || ""}
+                        onChange={(e) => updateField(chg.id, "tipo_change", e.target.value)}
+                        className="ui-cell-select ui-cell-pill"
+                        aria-label="Tipo change"
+                        data-tone={
+                          chg.tipo_change === "Regressione"
+                            ? "danger"
+                            : chg.tipo_change === "Impattante"
+                              ? "warn"
+                              : chg.tipo_change === "Richiesta dal Business"
+                                ? "work"
+                                : "idle"
+                        }
+                      >
+                        <option value="">—</option>
+                        {TIPO_CHANGE_OPTIONS.map((opt) => (
+                          <option key={opt} value={opt}>
+                            {opt.replace("_", " ")}
+                          </option>
+                        ))}
+                      </select>
+                    </td>
+                  )}
+
+                  {visibleCols.descrizione && (
+                    <td>
+                      <textarea
+                        rows={1}
+                        aria-label="Descrizione"
+                        className="ui-cell-input w-full resize-none"
+                        value={chg.breve_descrizione || ""}
+                        onChange={(e) => updateField(chg.id, "breve_descrizione", e.target.value)}
+                      />
+                    </td>
+                  )}
+
+                  {visibleCols.info && (
+                    <td>
+                      <input
+                        type="text"
+                        aria-label="Note HRM"
+                        value={chg.note_hrm || ""}
+                        onChange={(e) => updateField(chg.id, "note_hrm", e.target.value)}
+                        placeholder="Note HRM"
+                        className="ui-cell-input w-full"
+                      />
+                    </td>
+                  )}
+
+                  {visibleCols.stato && (
+                    <td>
+                      <select
+                        value={chg.stato || ""}
+                        onChange={(e) => updateField(chg.id, "stato", e.target.value)}
+                        className="ui-cell-select ui-cell-pill"
+                        aria-label="Stato"
+                        data-tone={
+                          chg.stato === "In Produzione"
+                            ? "ok"
+                            : chg.stato === "In Collaudo"
+                              ? "warn"
+                              : chg.stato === "In Produzione + Regressione"
+                                ? "danger"
+                                : "idle"
+                        }
+                      >
+                        {!chg.stato && <option value="">—</option>}
+                        {chg.stato &&
+                          !["In Attesa", "In Collaudo", "In Produzione", "In Produzione + Regressione"].includes(
+                            chg.stato
+                          ) && <option value={chg.stato}>{chg.stato}</option>}
+                        <option value="In Attesa">In Attesa</option>
+                        <option value="In Collaudo">In Collaudo</option>
+                        <option value="In Produzione">In Produzione</option>
+                        <option value="In Produzione + Regressione">In Produzione + Regressione</option>
+                      </select>
+                    </td>
+                  )}
+
+                  {visibleCols.collaudo && (
+                    <td>
+                      <input
+                        type="date"
+                        aria-label="Rilascio in collaudo"
+                        value={chg.rilascio_in_collaudo || ""}
+                        onChange={(e) => updateField(chg.id, "rilascio_in_collaudo", e.target.value)}
+                        className="ui-cell-input ui-cell-date"
+                      />
+                    </td>
+                  )}
+
+                  {visibleCols.produzione && (
+                    <td>
+                      <input
+                        type="date"
+                        aria-label="Rilascio in produzione"
+                        value={chg.rilascio_in_produzione || ""}
+                        onChange={(e) => updateField(chg.id, "rilascio_in_produzione", e.target.value)}
+                        className="ui-cell-input ui-cell-date"
+                        data-ok={chg.rilascio_in_produzione ? "true" : undefined}
+                      />
+                    </td>
+                  )}
+
+                  {visibleCols.ticket && (
+                    <td>
+                      <div className="flex gap-1">
+                        {["Analisi", "Test", "Rilascio"].map((label) => {
+                          const field = `ticket_${label.toLowerCase()}`;
+                          const active = Boolean(chg[field]);
+
+                          return (
+                            <button
+                              type="button"
+                              key={label}
+                              title={`Ticket di ${label.toLowerCase()}: ${active ? "aperto" : "non aperto"}`}
+                              aria-pressed={active}
+                              onClick={() => updateField(chg.id, field, !active)}
+                              className="ui-chip-toggle"
+                            >
+                              {label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </td>
+                  )}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+
+          {filteredChanges.length === 0 && (
+            <div className="ui-empty">Nessuna change trovata con i filtri selezionati.</div>
+          )}
+        </div>
+      </AppCard>
+
+      {isPreviewOpen && (
+        <div
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-[var(--ui-scrim)] p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="anteprima-email-titolo"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setIsPreviewOpen(false);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") setIsPreviewOpen(false);
+          }}
+        >
+          <div className="ui-modal max-h-[85vh] w-[min(720px,calc(100vw-32px))]">
+            <h2 id="anteprima-email-titolo">Anteprima email</h2>
+            <pre className="m-0 max-h-[55vh] overflow-y-auto whitespace-pre-wrap rounded-[var(--radius-md)] border border-[var(--ui-divider)] bg-[var(--ui-sunken)] p-4 font-mono text-[12px] leading-relaxed text-[var(--ui-fg)]">
+              {emailText}
+            </pre>
+            <div className="ui-modal-actions">
+              <button type="button" className="ui-btn ui-btn-sm ui-btn-ghost" onClick={() => setIsPreviewOpen(false)}>
+                Chiudi
+              </button>
+              <button
+                type="button"
+                className="ui-btn ui-btn-sm ui-btn-primary"
+                autoFocus
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(emailText);
+                    toast("Copiato negli appunti.");
+                  } catch {
+                    toast("Copia non riuscita.", "error");
+                  }
+                }}
+              >
+                Copia negli appunti
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </AppPage>
   );
 }

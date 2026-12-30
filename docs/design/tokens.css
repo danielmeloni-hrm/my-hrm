@@ -1,0 +1,260 @@
+/* HRM Group — generated from tokens.json */
+:root, [data-theme="light"] {
+  --paper-50: #faf6ee; /* Elevated surface (`bg-elevated`): default cards on paper. */
+  --paper-100: #f4efe6; /* Primary surface (`paper`, `bg`), about 62% of a layout: warm ivory page background; paper text on cobalt (7.4:1). */
+  --paper-200: #e8e0ce; /* Sunken surface (`paper-2`, `bg-sunken`): inset blocks, card media placeholders, inline code. */
+  --paper-300: #d6cbb2; /* Muted paper text on cobalt-900 in the dark theme; footer social text on cobalt. */
+  --paper-400: #b8a988; /* Deepest paper step; dividers on paper-200 only. */
+  --cobalt-50: #eaf0fb; /* Lightest cobalt tint; info backgrounds. */
+  --cobalt-100: #c9d6f4; /* Cobalt tint for selected rows and soft highlights. */
+  --cobalt-200: #8fb0ec; /* Cobalt tint; decorative only (fails as text on paper). */
+  --cobalt-300: #5681dc; /* Mid cobalt; charts and decorative facets. */
+  --cobalt-400: #2a57d2; /* Cobalt one step lighter than brand; hover on cobalt fills. */
+  --cobalt-500: #1a3dc2; /* Primary brand colour (`ink`), about 22% of a layout: titles and display type, brand moments, primary solid and ghost buttons, cobalt sections and chapter dividers, the 1px solid rule that opens a chapter. 7.4:1 on paper. */
+  --cobalt-600: #15309b; /* Pressed cobalt. */
+  --cobalt-700: #102474; /* Deep cobalt; text on cobalt-100. */
+  --cobalt-800: #0a184d; /* Elevated surface in the dark theme. */
+  --cobalt-900: #050c26; /* Third allowed logo ground; page background in the dark theme; the photo overlay behind text (cobalt-900 from 0% to 78%); text on honey in the dark theme. */
+  --cobalt-rule: #2049db; /* Slightly more saturated cobalt (`ink-2`) for ink-on-ink rules and borders inside cobalt sections; title hover on cards. */
+  --honey-50: #faf4e9; /* Lightest honey wash. */
+  --honey-100: #f1e5c9; /* Honey tint; press state of the accent in the dark theme. */
+  --honey-200: #e5d0a1; /* Honey tint; hover state of the accent in the dark theme. */
+  --honey-300: #d9b881; /* The single accent (`lime`, `accent`): primary pill CTA, tags, short rules, the italic word on cobalt and cobalt-900. About 6% of a layout; never the background of a page or a whole section. On cobalt-500 it measures 4.47:1 — text only at 24px and up (Brand Guidelines 4.4); on cobalt-900 10.2:1. Never text on paper (1.6:1). */
+  --honey-400: #c9a165; /* Mid honey. */
+  --honey-500: #b89860; /* Deep accent (`lime-deep`): the 2px eyebrow rule, nav underline, link and tertiary-button hover, card numbering, and the italic word in display headlines (48px+) on paper as the guidelines show it. 2.4:1 on paper (source value, kept): never for running or small text. */
+  --honey-600: #8e7448; /* Accent press state. */
+  --honey-700: #6a5635; /* Darkest honey; honey-toned text on paper (passes 4.5:1). */
+  --graphite-50: #f5f2ec; /* Lightest warm neutral. */
+  --graphite-100: #e8e1d2; /* Warm neutral fill. */
+  --graphite-200: #c5b8a0; /* Warm neutral; disabled borders. */
+  --graphite-300: #8a7e6e; /* Warm taupe (`ink-mute`, `fg-subtle`): eyebrow text, meta, captions, stat labels on paper (Brand Guidelines 5.2, 6.1). 3.5:1 on paper-100 — source value kept; only for 11–12px mono uppercase labels, never running text. */
+  --graphite-400: #6f6555; /* Warm neutral between soft body and meta. */
+  --graphite-500: #5a4f40; /* Soft body copy (`body-soft`, `fg-muted`) on paper-100 and paper-50. */
+  --graphite-600: #3d352b; /* Body text (`body`, `fg`), about 10% of a layout, on paper-100 (10.5:1), paper-50 and paper-200 — never pure black. */
+  --graphite-700: #2a241c; /* Dark warm neutral. */
+  --graphite-800: #1a1611; /* Near-black warm neutral. */
+  --graphite-900: #0e0b07; /* Deepest warm neutral; modal scrim base. */
+  --paper: var(--paper-100); /* Page ground on light sections; text on `ink` grounds. */
+  --paper-2: var(--paper-200); /* Soft section ground (`.block--soft`), card media placeholder. */
+  --ink: var(--cobalt-500); /* Cobalt as ink: headlines, CTAs, strong rules, footer and utility-bar ground. */
+  --ink-2: var(--cobalt-rule); /* Ink-on-ink borders and rules inside cobalt sections. */
+  --body: var(--graphite-600); /* Body copy on `paper`. */
+  --body-soft: var(--graphite-500); /* Secondary copy, excerpts on `paper`. */
+  --ink-soft: var(--graphite-600); /* Eyebrow text and soft body in About/Values blocks on `paper`. */
+  --ink-mute: var(--graphite-300); /* Eyebrow text, meta, captions, placeholders on `paper` (3.5:1 — mono labels only). */
+  --lime: var(--honey-300); /* Source alias of the honey accent — pill CTA fill, status dot, footer accents on `ink`. */
+  --lime-deep: var(--honey-500); /* Source alias of deep honey — nav underline, eyebrow rule. */
+  --rule: rgba(26, 61, 194, 0.16); /* Default 1px border: cobalt at 16% on paper. */
+  --rule-soft: rgba(61, 53, 43, 0.10); /* Soft 1px row divider: graphite at 10% on paper. */
+  --signal-success: #4f6a45; /* Success text/icon on paper (always with a word or icon). */
+  --signal-warning: #b07a1c; /* Warning icon/border on paper; 3.3:1 — not for small text. */
+  --signal-danger: #9a3a2c; /* Error text/icon on paper (always with a word or icon). */
+  --signal-info: var(--cobalt-500); /* Info text/icon on paper. */
+  --bg: var(--paper-100); /* Page background. */
+  --bg-elevated: var(--paper-50); /* Cards, popovers on `bg`. */
+  --bg-sunken: var(--paper-200); /* Inset blocks, code. */
+  --bg-inverse: var(--cobalt-500); /* Inverted sections (footer, process). */
+  --fg: var(--graphite-600); /* Body text on `bg`, `bg-elevated`, `bg-sunken`. */
+  --fg-muted: var(--graphite-500); /* Secondary text on `bg` and `bg-elevated`. */
+  --fg-subtle: var(--graphite-300); /* Meta and captions on `bg` — 3.5:1 light, 4.9:1 dark; small mono meta only. */
+  --fg-inverse: var(--paper-100); /* Text on `bg-inverse`. */
+  --fg-accent: var(--cobalt-500); /* Accent text (links, italic emphasis) on `bg`. */
+  --fg-display: var(--cobalt-500); /* H1/H2 and display type on `bg`. */
+  --border: rgba(26, 61, 194, 0.16); /* Default 1px solid border, tinted to the brand. */
+  --border-strong: var(--cobalt-500); /* Solid rule under section heads, top of lists and stat blocks. */
+  --border-soft: rgba(61, 53, 43, 0.10); /* Row dividers inside lists opened by a strong rule. */
+  --border-inverse: rgba(244, 239, 230, 0.16); /* Borders on `bg-inverse`. */
+  --accent: var(--honey-300); /* Accent fill (primary pill button, tags). */
+  --accent-fg: var(--cobalt-500); /* Text on `accent` fills. */
+  --accent-hover: var(--honey-500); /* Accent hover; link hover. */
+  --accent-press: var(--honey-600); /* Accent pressed. */
+  --accent-2: var(--cobalt-500); /* Secondary solid fill (ink pill button). */
+  --accent-2-fg: var(--paper-100); /* Text on `accent-2`. */
+  --shadow-xs: 0 1px 0 rgba(26, 61, 194, 0.04); /* Hairline lift. */
+  --shadow-sm: 0 2px 6px rgba(26, 61, 194, 0.06), 0 1px 2px rgba(26, 61, 194, 0.05); /* Resting cards. */
+  --shadow-md: 0 8px 24px rgba(26, 61, 194, 0.08), 0 2px 6px rgba(26, 61, 194, 0.05); /* Card hover. */
+  --shadow-lg: 0 24px 48px rgba(26, 61, 194, 0.12), 0 6px 14px rgba(26, 61, 194, 0.06); /* Menus, popovers. */
+  --shadow-xl: 0 40px 80px rgba(26, 61, 194, 0.18); /* Modal sheets. */
+  --shadow-inset: inset 0 1px 0 rgba(255, 255, 255, 0.6); /* Letterpress highlight on raised buttons on paper. */
+}
+[data-theme="dark"] {
+  --paper: var(--paper-100);
+  --paper-2: var(--paper-200);
+  --ink: var(--cobalt-500);
+  --ink-2: var(--cobalt-rule);
+  --body: var(--graphite-600);
+  --body-soft: var(--graphite-500);
+  --ink-soft: var(--graphite-600);
+  --ink-mute: var(--graphite-300);
+  --lime: var(--honey-300);
+  --lime-deep: var(--honey-500);
+  --signal-info: var(--cobalt-500);
+  --bg: var(--cobalt-900);
+  --bg-elevated: var(--cobalt-800);
+  --bg-sunken: #030716;
+  --bg-inverse: var(--paper-100);
+  --fg: var(--paper-100);
+  --fg-muted: var(--paper-300);
+  --fg-subtle: var(--graphite-300);
+  --fg-inverse: var(--graphite-600);
+  --fg-accent: var(--honey-300);
+  --fg-display: var(--paper-100);
+  --border: rgba(244, 239, 230, 0.10);
+  --border-strong: rgba(244, 239, 230, 0.30);
+  --border-soft: rgba(244, 239, 230, 0.06);
+  --border-inverse: rgba(26, 61, 194, 0.18);
+  --accent: var(--honey-300);
+  --accent-fg: var(--cobalt-900);
+  --accent-hover: var(--honey-200);
+  --accent-press: var(--honey-100);
+  --accent-2: var(--paper-100);
+  --accent-2-fg: var(--cobalt-900);
+  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.4);
+  --shadow-md: 0 8px 28px rgba(0, 0, 0, 0.5);
+  --shadow-lg: 0 24px 60px rgba(0, 0, 0, 0.6);
+}
+:root {
+  --space-0: 0; /* None. */
+  --space-1: 4px; /* Hairline gaps, icon-to-label. */
+  --space-2: 8px; /* Tight gaps inside controls. */
+  --space-3: 12px; /* Chip padding, small stacks. */
+  --space-4: 16px; /* Default stack gap. */
+  --space-5: 24px; /* Card padding (min). */
+  --space-6: 32px; /* Card padding (max), footer row padding. */
+  --space-7: 48px; /* Column gaps, footer top grid. */
+  --space-8: 64px; /* Block separations inside a section. */
+  --space-9: 96px; /* Section padding (min, desktop). */
+  --space-10: 128px; /* Section padding. */
+  --space-11: 192px; /* Climax section padding (max). */
+  --radius-none: 0; /* No rounding: sections, full-bleed photography, rules. */
+  --radius-md: 8px; /* Cards and images — the only rounded corner besides pill (Brand Guidelines 6.4). */
+  --radius-pill: 999px; /* Buttons, tags, 52px carousel arrows, avatars. */
+  --container-narrow: 720px; /* Long-form text column. */
+  --container: 1320px; /* Default content width (Studio v2). */
+  --container-wide: 1440px; /* Wide editorial spreads. */
+  --grid-columns: 12; /* Columns of the 1320px container. */
+  --gutter: clamp(20px, 4vw, 56px); /* Horizontal page padding. */
+  --pad-xl: clamp(112px, 12vw, 184px); /* Climax section padding. */
+  --pad-lg: clamp(96px, 10vw, 152px); /* Section vertical padding, 96–152px: lots of white space, one message per section. */
+  --pad-md: clamp(72px, 8vw, 112px); /* Lighter section padding. */
+  --gap-head-bottom: clamp(56px, 6vw, 88px); /* Space between a section head and its content. */
+  --gap-eyebrow-title: 18px; /* Space between an eyebrow and its title. */
+  --font-display: "Bricolage Grotesque", "Helvetica Neue", system-ui, sans-serif;
+  --font-sans: "Bricolage Grotesque", "Helvetica Neue", system-ui, sans-serif;
+  --font-serif: "Newsreader", "Times New Roman", Georgia, serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --text-t-display: 600 120px/0.95 var(--font-display); /* Hero display line, 88–120px, in `fg-display`. One per page. */
+  --text-t-h1: 600 64px/0.98 var(--font-display); /* H1 in cobalt (`fg-display`), sentence case, text-wrap balance. */
+  --text-t-h2: 600 48px/0.98 var(--font-display); /* Section titles in cobalt. */
+  --text-t-h3: 600 36px/1.18 var(--font-display); /* Sub-section titles, 28–36px. */
+  --text-t-h4: 500 28px/1.18 var(--font-display); /* Card titles and the low end of the H3 range. */
+  --text-ital: italic 400 64px/0.98 var(--font-serif); /* The italic voice: at most one segment per title, usually its close; Newsreader italic 400, never bold, never oblique Bricolage. On paper `cobalt-500` or (display sizes only) `honey-500`; on cobalt `honey-300`. Never whole paragraphs. */
+  --text-t-quote: italic 400 36px/1.18 var(--font-serif); /* Pull-quotes in `fg`. */
+  --text-t-lede: 400 22px/1.35 var(--font-sans); /* Lead paragraph under a headline, in `fg`. */
+  --text-t-body-lg: 400 18px/1.65 var(--font-sans); /* Long-form body on editorial pages. */
+  --text-t-body: 400 16px/1.65 var(--font-sans); /* Body copy, 16–18px, in `fg` (graphite), ss01 + ss02 on. */
+  --text-t-body-sm: 400 14px/1.5 var(--font-sans); /* Secondary copy in `fg-muted`. */
+  --text-t-eyebrow: 400 11px/1.5 var(--font-mono); /* Eyebrows: 1–3 words, UPPERCASE, in `ink-mute`, after a 28px 2px `honey-500` rule; on dark grounds the text is `honey-300`. Always precedes a section title; two parts are joined by “·”. */
+  --text-t-label: 400 12px/1.5 var(--font-mono); /* Nav links, buttons, tags: UPPERCASE. */
+  --text-t-meta: 400 12px/1.5 var(--font-mono); /* Meta lines, captions, data, in `fg-subtle`. */
+}
+.t-display {
+  font-family: var(--font-display);
+  font-size: 120px;
+  line-height: 0.95;
+  font-weight: 600;
+  letter-spacing: -0.035em;
+}
+.t-h1 {
+  font-family: var(--font-display);
+  font-size: 64px;
+  line-height: 0.98;
+  font-weight: 600;
+  letter-spacing: -0.035em;
+}
+.t-h2 {
+  font-family: var(--font-display);
+  font-size: 48px;
+  line-height: 0.98;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+}
+.t-h3 {
+  font-family: var(--font-display);
+  font-size: 36px;
+  line-height: 1.18;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+}
+.t-h4 {
+  font-family: var(--font-display);
+  font-size: 28px;
+  line-height: 1.18;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+.ital {
+  font-family: var(--font-serif);
+  font-size: 64px;
+  line-height: 0.98;
+  font-weight: 400;
+  letter-spacing: -0.02em;
+  font-style: italic;
+}
+.t-quote {
+  font-family: var(--font-serif);
+  font-size: 36px;
+  line-height: 1.18;
+  font-weight: 400;
+  letter-spacing: -0.01em;
+  font-style: italic;
+}
+.t-lede {
+  font-family: var(--font-sans);
+  font-size: 22px;
+  line-height: 1.35;
+  font-weight: 400;
+  letter-spacing: -0.005em;
+}
+.t-body-lg {
+  font-family: var(--font-sans);
+  font-size: 18px;
+  line-height: 1.65;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.t-body {
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.65;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.t-body-sm {
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.5;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.t-eyebrow {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.5;
+  font-weight: 400;
+  letter-spacing: 0.18em;
+}
+.t-label {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.5;
+  font-weight: 400;
+  letter-spacing: 0.12em;
+}
+.t-meta {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.5;
+  font-weight: 400;
+  letter-spacing: 0.02em;
+}

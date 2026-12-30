@@ -244,7 +244,7 @@ export default function CustomCardEditor({
 
                       <div className="rounded-xl border border-gray-200 bg-gray-50/60 p-3">
                         <div className="mb-2 flex items-center justify-between gap-2">
-                          <span className="text-[10px] font-black uppercase tracking-widest text-gray-400">
+                          <span className="text-[11px] font-black uppercase tracking-widest text-gray-400">
                             Gruppo {indiceGruppo + 1}
                           </span>
 
@@ -389,7 +389,7 @@ export default function CustomCardEditor({
               )}
 
               {riassunto && (
-                <p className="mt-3 rounded-lg bg-blue-50/70 px-3 py-2 text-[11px] font-medium leading-relaxed text-[#0150a0]">
+                <p className="mt-3 rounded-lg bg-blue-50/70 px-3 py-2 text-[11px] font-medium leading-relaxed text-[var(--ui-link)]">
                   Mostra i ticket dove {riassunto}
                 </p>
               )}
@@ -466,7 +466,7 @@ export default function CustomCardEditor({
                         }
                         className={`rounded-lg px-2.5 py-1.5 text-[11px] font-bold transition ${
                           attivo
-                            ? "bg-[#0150a0] text-[#ffffff]"
+                            ? "bg-[var(--cobalt-500)] text-[var(--paper-100)]"
                             : "bg-gray-100 text-gray-500 hover:bg-gray-200"
                         }`}
                       >
@@ -488,7 +488,7 @@ export default function CustomCardEditor({
             </button>
             <button
               onClick={() => onSave(bozza)}
-              className="flex items-center gap-2 rounded-xl bg-[#0150a0] px-4 py-2 text-sm font-semibold text-[#ffffff] hover:bg-[#014080]"
+              className="flex items-center gap-2 rounded-xl bg-[var(--cobalt-500)] px-4 py-2 text-sm font-semibold text-[var(--paper-100)] hover:bg-[var(--cobalt-600)]"
             >
               <Save className="h-4 w-4" />
               Salva card
@@ -532,9 +532,9 @@ function ValoreCondizione({
               onClick={() =>
                 onChange({ valori: toggle(condizione.valori, opzione) })
               }
-              className={`rounded-md px-2 py-1 text-[10px] font-bold transition ${
+              className={`rounded-md px-2 py-1 text-[11px] font-bold transition ${
                 attivo
-                  ? "bg-slate-900 text-[#ffffff]"
+                  ? "bg-slate-900 text-[var(--paper-100)]"
                   : "bg-gray-100 text-gray-500 hover:bg-gray-200"
               }`}
             >
@@ -627,13 +627,13 @@ function ValoreCondizione({
 /* ------------------------------------------------------------------ */
 
 const inputClass =
-  "w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm outline-none focus:border-[#0150a0]";
+  "w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm outline-none focus:border-[var(--ui-link)]";
 
 const inputPiccolo =
-  "rounded-lg border border-gray-200 bg-white px-2 py-1 text-[11px] outline-none focus:border-[#0150a0]";
+  "rounded-lg border border-gray-200 bg-white px-2 py-1 text-[11px] outline-none focus:border-[var(--ui-link)]";
 
 const selectPiccolo =
-  "rounded-lg border border-gray-200 bg-white px-2 py-1 text-[11px] font-bold text-gray-700 outline-none focus:border-[#0150a0]";
+  "rounded-lg border border-gray-200 bg-white px-2 py-1 text-[11px] font-bold text-gray-700 outline-none focus:border-[var(--ui-link)]";
 
 function SelettoreLogica({
   valore,
@@ -649,7 +649,7 @@ function SelettoreLogica({
   return (
     <div
       className={`inline-flex overflow-hidden rounded-lg border border-gray-200 bg-white ${
-        compatto ? "text-[9px]" : "text-[10px]"
+        compatto ? "text-[11px]" : "text-[11px]"
       }`}
     >
       {(["and", "or"] as LogicaFiltro[]).map((logica, indice) => (
@@ -659,7 +659,7 @@ function SelettoreLogica({
           onClick={() => onChange(logica)}
           className={`px-2 py-0.5 font-black uppercase tracking-widest transition ${
             valore === logica
-              ? "bg-slate-900 text-[#ffffff]"
+              ? "bg-slate-900 text-[var(--paper-100)]"
               : "text-gray-400 hover:bg-gray-50"
           }`}
         >
@@ -702,7 +702,7 @@ function Toggle({
       onClick={onClick}
       className={`rounded-xl px-3 py-2 text-xs font-black transition ${
         attivo
-          ? "bg-[#0150a0] text-[#ffffff]"
+          ? "bg-[var(--cobalt-500)] text-[var(--paper-100)]"
           : "bg-gray-100 text-gray-500 hover:bg-gray-200"
       }`}
     >

@@ -80,20 +80,20 @@ export default function ResetPasswordPage() {
             value={newPassword}
             onChange={(e) => setNewPassword(e.target.value)}
             placeholder="Nuova password (min 8 caratteri)"
-            className="w-full px-4 py-3 border rounded-xl outline-none focus:ring-2 focus:ring-[#0150a0] text-black"
+            className="w-full px-4 py-3 border rounded-xl outline-none focus:ring-2 focus:ring-[var(--focus-ring)] text-black"
           />
 
           <button
             type="submit"
             disabled={loading}
-            className="w-full bg-[#0150a0] text-[#ffffff] py-3 rounded-xl font-black hover:bg-[#013d7a] disabled:opacity-60"
+            className="w-full bg-[var(--cobalt-500)] text-[var(--paper-100)] py-3 rounded-xl font-black hover:bg-[var(--cobalt-600)] disabled:opacity-60"
           >
             {loading ? 'Aggiornamento...' : 'Aggiorna password'}
           </button>
         </form>
 
         <div className="mt-6 text-center text-sm text-gray-500">
-          <Link href="/login" className="text-[#0150a0] font-black hover:underline">
+          <Link href="/login" className="text-[var(--ui-link)] font-black hover:underline">
             Torna al login
           </Link>
         </div>

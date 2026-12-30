@@ -3,6 +3,10 @@
     {
       "path": "/api/sync-timesheet",
       "schedule": "0 3 * * *"
+    },
+    {
+      "path": "/api/knowledge/sync",
+      "schedule": "30 1 * * *"
     }
   ]
 }

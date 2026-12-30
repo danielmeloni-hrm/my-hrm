@@ -8,25 +8,15 @@ import {
   useMemo,
   useState,
 } from "react";
+import { THEME_STORAGE_KEY } from "@/lib/theme-script";
+
+export { THEME_INIT_SCRIPT, THEME_STORAGE_KEY } from "@/lib/theme-script";
 
 export type ThemeMode = "light" | "dark" | "system";
-
-export const THEME_STORAGE_KEY = "myhrm-theme";
 
 export function isThemeMode(value: unknown): value is ThemeMode {
   return value === "light" || value === "dark" || value === "system";
 }
-
-/**
- * Script eseguito prima del primo paint: evita il lampeggio chiaro
- * quando l'utente ha scelto il tema scuro.
- */
-export const THEME_INIT_SCRIPT = `(function(){try{
-var m=localStorage.getItem('${THEME_STORAGE_KEY}')||'system';
-var d=m==='dark'||(m==='system'&&window.matchMedia('(prefers-color-scheme: dark)').matches);
-document.documentElement.classList.toggle('dark',d);
-document.documentElement.dataset.theme=m;
-}catch(e){}})();`;
 
 type ThemeContextValue = {
   /** Preferenza scelta dall'utente. */
@@ -56,8 +46,10 @@ function applyTheme(mode: ThemeMode) {
 
   const dark = mode === "dark" || (mode === "system" && systemPrefersDark());
 
-  document.documentElement.classList.toggle("dark", dark);
-  document.documentElement.dataset.theme = mode;
+  const root = document.documentElement;
+  root.classList.toggle("dark", dark);
+  root.dataset.theme = dark ? "dark" : "light";
+  root.dataset.themeMode = mode;
 
   return dark ? ("dark" as const) : ("light" as const);
 }

@@ -67,17 +67,17 @@ export default function MultiSelectCreatable({
 
   return (
     <div className="relative">
-      <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-2 py-2 focus-within:border-[#0150a0]">
+      <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-2 py-2 focus-within:border-[var(--ui-link)]">
         {value.map((v) => (
           <span
             key={v}
-            className="flex items-center gap-1 rounded-lg bg-blue-50 px-2 py-1 text-xs font-bold text-[#0150a0]"
+            className="flex items-center gap-1 rounded-lg bg-blue-50 px-2 py-1 text-xs font-bold text-[var(--ui-link)]"
           >
             {v}
             <button
               type="button"
               onClick={() => rimuovi(v)}
-              className="text-[#0150a0]/60 hover:text-[#0150a0]"
+              className="text-[var(--ui-link)]/60 hover:text-[var(--ui-link)]"
               aria-label={`Rimuovi ${v}`}
             >
               <X size={12} />
@@ -135,7 +135,7 @@ export default function MultiSelectCreatable({
               type="button"
               onMouseDown={(e) => e.preventDefault()}
               onClick={creaNuovo}
-              className="flex w-full items-center gap-2 border-t border-gray-100 px-3 py-2 text-left text-sm font-semibold text-[#0150a0] hover:bg-blue-50"
+              className="flex w-full items-center gap-2 border-t border-gray-100 px-3 py-2 text-left text-sm font-semibold text-[var(--ui-link)] hover:bg-blue-50"
             >
               <Plus size={13} />
               Crea &ldquo;{testo}&rdquo;
