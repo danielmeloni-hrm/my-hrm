@@ -195,7 +195,7 @@ export default function JobMonitorWidget({ compatto = false }: { compatto?: bool
           <RefreshCw size={14} aria-hidden="true" />
         </button>
         {compatto ? (
-          <Link href="/widget" className="ui-kc-icon" title="Apri il monitoraggio completo" aria-label="Apri il monitoraggio completo">
+          <Link href="/settings/widget" className="ui-kc-icon" title="Apri il monitoraggio completo" aria-label="Apri il monitoraggio completo">
             <Settings2 size={14} aria-hidden="true" />
           </Link>
         ) : (
@@ -218,7 +218,7 @@ export default function JobMonitorWidget({ compatto = false }: { compatto?: bool
           {compatto && (
             <>
               {' '}
-              <Link href="/widget" className="ui-link-arrow">
+              <Link href="/settings/widget" className="ui-link-arrow">
                 Vai al monitoraggio
               </Link>
             </>

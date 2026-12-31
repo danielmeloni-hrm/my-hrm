@@ -57,7 +57,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { name: 'Attività in lavorazione', path: '/dashboard_in_lavorazione', Icon: ListChecks },
       { name: 'Note', path: '/note_board', Icon: StickyNote },
       { name: 'Overview progetti', path: '/overview_progetti', Icon: LayoutDashboard },
-      { name: 'Widget', path: '/widget', Icon: LayoutGrid },
+      { name: 'Dashboard', path: '/dashboard_widget', Icon: LayoutGrid },
     ],
   },
   {
@@ -137,13 +137,14 @@ export const NEW_DEFAULT_VISIBLE_PATHS = [
   '/ferie',
   '/knowledge',
   '/overview_progetti',
-  '/widget',
+  '/dashboard_widget',
 ]
 
 /** Pagine fuori dal menu, con il gruppo da mostrare nell'eyebrow. */
 const EXTRA_GROUPS: { prefix: string; group: string; name: string }[] = [
   // Home non è nel menu: si apre dal logo.
   { prefix: '/home', group: 'Lavoro', name: 'Home' },
+  { prefix: '/settings/widget', group: 'Impostazioni', name: 'Widget' },
   { prefix: '/settings', group: 'Account', name: 'Impostazioni' },
   { prefix: '/ticket/', group: 'Ticket', name: 'Dettaglio attività' },
   { prefix: '/changes/', group: 'Ticket', name: 'Dettaglio change' },

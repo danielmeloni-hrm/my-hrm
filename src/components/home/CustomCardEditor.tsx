@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import ModalPortal from "@/components/ui/ModalPortal";
-import { Filter, Plus, Save, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Filter, Plus, Save, Trash2, X } from "lucide-react";
 import {
   CAMPI_TICKET_CARD,
   MODI_VISUALIZZAZIONE,
@@ -35,9 +35,19 @@ type Props = {
   assegnatari?: string[];
   onSave: (config: CustomCardConfig) => void;
   onClose: () => void;
+  /** Card Contatore: solo titolo e filtri, niente opzioni di elenco. */
+  soloConteggio?: boolean;
 };
 
 /** Aggiunge o rimuove un valore da un array (toggle). */
+function sposta(list: string[], da: number, a: number): string[] {
+  if (a < 0 || a >= list.length) return list;
+  const copia = [...list];
+  const [voce] = copia.splice(da, 1);
+  copia.splice(a, 0, voce);
+  return copia;
+}
+
 function toggle(list: string[], value: string): string[] {
   return list.includes(value)
     ? list.filter((v) => v !== value)
@@ -50,6 +60,7 @@ export default function CustomCardEditor({
   assegnatari = [],
   onSave,
   onClose,
+  soloConteggio = false,
 }: Props) {
   const [bozza, setBozza] = useState<CustomCardConfig>(config);
 
@@ -154,15 +165,15 @@ export default function CustomCardEditor({
       >
         <div
           onClick={(e) => e.stopPropagation()}
-          className="mx-auto my-4 flex max-h-[calc(100vh-2rem)] w-full max-w-3xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl"
+          className="mx-auto my-4 flex max-h-[calc(100vh-2rem)] w-full max-w-3xl flex-col overflow-hidden rounded-[var(--radius-md)] bg-[var(--ui-card)] shadow-[var(--shadow-lg)]"
         >
-          <div className="flex shrink-0 items-center justify-between border-b border-gray-200 px-6 py-4">
-            <h2 className="text-lg font-bold text-gray-900">
-              Configura la card
+          <div className="flex shrink-0 items-center justify-between border-b border-[var(--ui-divider)] px-6 py-4">
+            <h2 className="text-lg font-semibold text-[var(--ui-fg)]">
+              {soloConteggio ? "Configura il contatore" : "Configura la card"}
             </h2>
             <button
               onClick={onClose}
-              className="rounded-xl p-2 text-gray-400 hover:bg-gray-100 hover:text-gray-700"
+              className="rounded-[var(--radius-md)] p-2 text-[var(--ui-fg-2)] hover:bg-[var(--ui-sunken)] hover:text-[var(--ui-fg)]"
               aria-label="Chiudi"
             >
               <X className="h-5 w-5" />
@@ -197,13 +208,13 @@ export default function CustomCardEditor({
             </div>
 
             {/* Costruttore di filtri */}
-            <div className="rounded-2xl border border-gray-200 p-4">
+            <div className="rounded-[var(--radius-md)] border border-[var(--ui-divider)] p-4">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2 text-[11px] font-black uppercase tracking-widest text-gray-400">
+                <div className="flex items-center gap-2 text-[12px] font-medium text-[var(--ui-fg-2)]">
                   <Filter className="h-3.5 w-3.5" />
                   Filtri
                   {totaleCondizioni === 0 && (
-                    <span className="font-semibold normal-case tracking-normal text-gray-300">
+                    <span className="font-semibold normal-case tracking-normal text-[color-mix(in_srgb,var(--ui-fg-2)_60%,transparent)]">
                       nessuno: la card mostra tutti i ticket
                     </span>
                   )}
@@ -214,7 +225,7 @@ export default function CustomCardEditor({
                   onClick={() =>
                     aggiornaGruppi([...bozza.filtri.gruppi, nuovoGruppo()])
                   }
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-gray-100 px-2.5 py-1.5 text-[11px] font-bold text-gray-600 transition hover:bg-gray-200"
+                  className="inline-flex items-center gap-1.5 rounded-[var(--radius-md)] bg-[var(--ui-sunken)] px-2.5 py-1.5 text-[12px] font-medium text-[var(--ui-fg)] transition hover:bg-[var(--ui-divider)]"
                 >
                   <Plus className="h-3.5 w-3.5" />
                   Aggiungi gruppo
@@ -222,7 +233,7 @@ export default function CustomCardEditor({
               </div>
 
               {bozza.filtri.gruppi.length === 0 ? (
-                <p className="text-xs font-medium text-gray-400">
+                <p className="text-xs font-medium text-[var(--ui-fg-2)]">
                   Aggiungi un gruppo per iniziare a filtrare. Dentro un gruppo
                   le condizioni si combinano fra loro, e i gruppi fra loro.
                 </p>
@@ -242,9 +253,9 @@ export default function CustomCardEditor({
                         </div>
                       )}
 
-                      <div className="rounded-xl border border-gray-200 bg-gray-50/60 p-3">
+                      <div className="rounded-[var(--radius-md)] border border-[var(--ui-divider)] bg-[var(--ui-sunken)] p-3">
                         <div className="mb-2 flex items-center justify-between gap-2">
-                          <span className="text-[11px] font-black uppercase tracking-widest text-gray-400">
+                          <span className="text-[12px] font-medium text-[var(--ui-fg-2)]">
                             Gruppo {indiceGruppo + 1}
                           </span>
 
@@ -257,7 +268,7 @@ export default function CustomCardEditor({
                                 )
                               )
                             }
-                            className="rounded-lg p-1 text-gray-300 transition hover:bg-red-50 hover:text-red-500"
+                            className="rounded-[var(--radius-md)] p-1 text-[color-mix(in_srgb,var(--ui-fg-2)_60%,transparent)] transition hover:bg-[color-mix(in_srgb,var(--st-danger)_10%,transparent)] hover:text-[var(--st-danger)]"
                             aria-label="Elimina gruppo"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
@@ -288,7 +299,7 @@ export default function CustomCardEditor({
                                   </div>
                                 )}
 
-                                <div className="rounded-lg border border-gray-200 bg-white p-2.5">
+                                <div className="rounded-[var(--radius-md)] border border-[var(--ui-divider)] bg-[var(--ui-card)] p-2.5">
                                   <div className="flex flex-wrap items-center gap-2">
                                     <select
                                       value={condizione.campo}
@@ -355,7 +366,7 @@ export default function CustomCardEditor({
                                           condizione.id
                                         )
                                       }
-                                      className="ml-auto rounded-lg p-1.5 text-gray-300 transition hover:bg-red-50 hover:text-red-500"
+                                      className="ml-auto rounded-[var(--radius-md)] p-1.5 text-[color-mix(in_srgb,var(--ui-fg-2)_60%,transparent)] transition hover:bg-[color-mix(in_srgb,var(--st-danger)_10%,transparent)] hover:text-[var(--st-danger)]"
                                       aria-label="Elimina condizione"
                                     >
                                       <X className="h-3.5 w-3.5" />
@@ -377,7 +388,7 @@ export default function CustomCardEditor({
                               ],
                             })
                           }
-                          className="mt-2 inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-[11px] font-bold text-gray-500 transition hover:bg-gray-100"
+                          className="mt-2 inline-flex items-center gap-1.5 rounded-[var(--radius-md)] px-2 py-1 text-[12px] font-medium text-[var(--ui-fg-2)] transition hover:bg-[var(--ui-sunken)]"
                         >
                           <Plus className="h-3.5 w-3.5" />
                           Aggiungi condizione
@@ -389,13 +400,14 @@ export default function CustomCardEditor({
               )}
 
               {riassunto && (
-                <p className="mt-3 rounded-lg bg-blue-50/70 px-3 py-2 text-[11px] font-medium leading-relaxed text-[var(--ui-link)]">
+                <p className="mt-3 rounded-[var(--radius-md)] bg-[color-mix(in_srgb,var(--ui-link)_8%,transparent)] px-3 py-2 text-[12px] font-medium leading-relaxed text-[var(--ui-link)]">
                   Mostra i ticket dove {riassunto}
                 </p>
               )}
             </div>
 
-            {/* Visualizzazione */}
+            {/* Visualizzazione (non per il Contatore: mostra solo il numero) */}
+            {!soloConteggio && (
             <div className="grid gap-4 sm:grid-cols-3">
               <Campo label="Come vederli">
                 <select
@@ -448,47 +460,106 @@ export default function CustomCardEditor({
               </Campo>
             </div>
 
-            {/* Campi da mostrare */}
-            {bozza.modo !== "conteggio" && (
-              <div>
-                <p className="mb-2 text-[11px] font-black uppercase tracking-widest text-gray-400">
-                  Parametri da mostrare
-                </p>
-                <div className="flex flex-wrap gap-1.5">
-                  {CAMPI_TICKET_CARD.map((campo) => {
-                    const attivo = bozza.campi.includes(campo);
-                    return (
-                      <button
-                        key={campo}
-                        type="button"
-                        onClick={() =>
-                          patch({ campi: toggle(bozza.campi, campo) })
-                        }
-                        className={`rounded-lg px-2.5 py-1.5 text-[11px] font-bold transition ${
-                          attivo
-                            ? "bg-[var(--cobalt-500)] text-[var(--paper-100)]"
-                            : "bg-gray-100 text-gray-500 hover:bg-gray-200"
-                        }`}
-                      >
-                        {etichettaCampoCard(campo)}
-                      </button>
-                    );
-                  })}
+            )}
+
+            {/* Informazioni da mostrare, nell'ordine scelto */}
+            {!soloConteggio && bozza.modo !== "conteggio" && (
+              <div className="flex flex-col gap-3">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <p className="ui-label m-0">Informazioni da mostrare</p>
+                  <span className="text-[12px] text-[var(--ui-fg-2)]">
+                    {bozza.modo === "tabella"
+                      ? "Una colonna per informazione, in quest'ordine"
+                      : "TAG e titolo in testa, le altre sotto, in quest'ordine"}
+                  </span>
                 </div>
+
+                {bozza.campi.length === 0 ? (
+                  <p className="m-0 text-[13px] text-[var(--ui-fg-2)]">
+                    Nessuna informazione scelta: verranno mostrati TAG e titolo.
+                  </p>
+                ) : (
+                  <ol className="m-0 flex list-none flex-col gap-1.5 p-0">
+                    {bozza.campi.map((campo, i) => (
+                      <li
+                        key={campo}
+                        className="flex items-center gap-2 rounded-[var(--radius-md)] border border-[var(--ui-divider)] bg-[var(--ui-sunken)] px-3 py-1.5"
+                      >
+                        <span className="ui-meta w-5 text-[12px] text-[var(--ui-fg-2)]">{i + 1}</span>
+                        <span className="flex-1 text-[13px] text-[var(--ui-fg)]">{etichettaCampoCard(campo)}</span>
+                        <button
+                          type="button"
+                          className="ui-kc-icon"
+                          disabled={i === 0}
+                          onClick={() => patch({ campi: sposta(bozza.campi, i, i - 1) })}
+                          aria-label={`Sposta ${etichettaCampoCard(campo)} prima`}
+                        >
+                          <ArrowUp size={14} aria-hidden />
+                        </button>
+                        <button
+                          type="button"
+                          className="ui-kc-icon"
+                          disabled={i === bozza.campi.length - 1}
+                          onClick={() => patch({ campi: sposta(bozza.campi, i, i + 1) })}
+                          aria-label={`Sposta ${etichettaCampoCard(campo)} dopo`}
+                        >
+                          <ArrowDown size={14} aria-hidden />
+                        </button>
+                        <button
+                          type="button"
+                          className="ui-kc-icon ui-kc-icon-danger"
+                          onClick={() => patch({ campi: bozza.campi.filter((c) => c !== campo) })}
+                          aria-label={`Togli ${etichettaCampoCard(campo)}`}
+                        >
+                          <X size={14} aria-hidden />
+                        </button>
+                      </li>
+                    ))}
+                  </ol>
+                )}
+
+                {CAMPI_TICKET_CARD.some((c) => !bozza.campi.includes(c)) && (
+                  <div>
+                    <p className="m-0 mb-1.5 text-[12px] text-[var(--ui-fg-2)]">Aggiungi</p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {CAMPI_TICKET_CARD.filter((c) => !bozza.campi.includes(c)).map((campo) => (
+                        <button
+                          key={campo}
+                          type="button"
+                          className="ui-chip"
+                          onClick={() => patch({ campi: [...bozza.campi, campo] })}
+                        >
+                          <Plus size={12} aria-hidden /> {etichettaCampoCard(campo)}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {bozza.modo === "lista" && (
+                  <label className="flex items-center gap-2 text-[13px] text-[var(--ui-fg)]">
+                    <input
+                      type="checkbox"
+                      checked={bozza.mostraEtichette}
+                      onChange={(e) => patch({ mostraEtichette: e.target.checked })}
+                    />
+                    Mostra il nome dell&apos;informazione (es. &quot;Stato: In lavorazione&quot;)
+                  </label>
+                )}
               </div>
             )}
           </div>
 
-          <div className="flex shrink-0 justify-end gap-2 border-t border-gray-200 px-6 py-4">
+          <div className="flex shrink-0 justify-end gap-2 border-t border-[var(--ui-divider)] px-6 py-4">
             <button
               onClick={onClose}
-              className="rounded-xl border border-gray-200 px-4 py-2 text-sm font-semibold text-gray-600 hover:bg-gray-50"
+              className="rounded-[var(--radius-md)] border border-[var(--ui-divider)] px-4 py-2 text-sm font-semibold text-[var(--ui-fg)] hover:bg-[var(--ui-sunken)]"
             >
               Annulla
             </button>
             <button
-              onClick={() => onSave(bozza)}
-              className="flex items-center gap-2 rounded-xl bg-[var(--cobalt-500)] px-4 py-2 text-sm font-semibold text-[var(--paper-100)] hover:bg-[var(--cobalt-600)]"
+              onClick={() => onSave(soloConteggio ? { ...bozza, modo: "conteggio" } : bozza)}
+              className="flex items-center gap-2 rounded-[var(--radius-md)] bg-[var(--cobalt-500)] px-4 py-2 text-sm font-semibold text-[var(--ui-ink-fg)] hover:bg-[var(--cobalt-600)]"
             >
               <Save className="h-4 w-4" />
               Salva card
@@ -532,10 +603,10 @@ function ValoreCondizione({
               onClick={() =>
                 onChange({ valori: toggle(condizione.valori, opzione) })
               }
-              className={`rounded-md px-2 py-1 text-[11px] font-bold transition ${
+              className={`rounded-[var(--radius-md)] px-2 py-1 text-[12px] font-medium transition ${
                 attivo
-                  ? "bg-slate-900 text-[var(--paper-100)]"
-                  : "bg-gray-100 text-gray-500 hover:bg-gray-200"
+                  ? "bg-[var(--ui-ink-bg)] text-[var(--ui-ink-fg)]"
+                  : "bg-[var(--ui-sunken)] text-[var(--ui-fg-2)] hover:bg-[var(--ui-divider)]"
               }`}
             >
               {opzione}
@@ -544,7 +615,7 @@ function ValoreCondizione({
         })}
 
         {opzioni.length === 0 && (
-          <span className="text-[11px] text-gray-400">
+          <span className="text-[12px] text-[var(--ui-fg-2)]">
             Nessun valore disponibile
           </span>
         )}
@@ -585,7 +656,7 @@ function ValoreCondizione({
           placeholder="15"
           className={`${inputPiccolo} w-20`}
         />
-        <span className="text-[11px] font-bold text-gray-400">giorni</span>
+        <span className="text-[12px] font-medium text-[var(--ui-fg-2)]">giorni</span>
       </div>
     );
   }
@@ -627,13 +698,13 @@ function ValoreCondizione({
 /* ------------------------------------------------------------------ */
 
 const inputClass =
-  "w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm outline-none focus:border-[var(--ui-link)]";
+  "w-full rounded-[var(--radius-md)] border border-[var(--ui-divider)] bg-[var(--ui-card)] px-3 py-2 text-sm outline-none focus:border-[var(--ui-link)]";
 
 const inputPiccolo =
-  "rounded-lg border border-gray-200 bg-white px-2 py-1 text-[11px] outline-none focus:border-[var(--ui-link)]";
+  "rounded-[var(--radius-md)] border border-[var(--ui-divider)] bg-[var(--ui-card)] px-2 py-1 text-[12px] outline-none focus:border-[var(--ui-link)]";
 
 const selectPiccolo =
-  "rounded-lg border border-gray-200 bg-white px-2 py-1 text-[11px] font-bold text-gray-700 outline-none focus:border-[var(--ui-link)]";
+  "rounded-[var(--radius-md)] border border-[var(--ui-divider)] bg-[var(--ui-card)] px-2 py-1 text-[12px] font-medium text-[var(--ui-fg)] outline-none focus:border-[var(--ui-link)]";
 
 function SelettoreLogica({
   valore,
@@ -648,8 +719,8 @@ function SelettoreLogica({
 }) {
   return (
     <div
-      className={`inline-flex overflow-hidden rounded-lg border border-gray-200 bg-white ${
-        compatto ? "text-[11px]" : "text-[11px]"
+      className={`inline-flex overflow-hidden rounded-[var(--radius-md)] border border-[var(--ui-divider)] bg-[var(--ui-card)] ${
+        compatto ? "text-[12px]" : "text-[12px]"
       }`}
     >
       {(["and", "or"] as LogicaFiltro[]).map((logica, indice) => (
@@ -657,10 +728,10 @@ function SelettoreLogica({
           key={logica}
           type="button"
           onClick={() => onChange(logica)}
-          className={`px-2 py-0.5 font-black uppercase tracking-widest transition ${
+          className={`px-2 py-0.5 font-semibold transition ${
             valore === logica
-              ? "bg-slate-900 text-[var(--paper-100)]"
-              : "text-gray-400 hover:bg-gray-50"
+              ? "bg-[var(--ui-ink-bg)] text-[var(--ui-ink-fg)]"
+              : "text-[var(--ui-fg-2)] hover:bg-[var(--ui-sunken)]"
           }`}
         >
           {etichette[indice]}
@@ -679,7 +750,7 @@ function Campo({
 }) {
   return (
     <div>
-      <label className="mb-1 block text-[11px] font-black uppercase tracking-widest text-gray-400">
+      <label className="mb-1 block text-[12px] font-medium text-[var(--ui-fg-2)]">
         {label}
       </label>
       {children}
@@ -700,10 +771,10 @@ function Toggle({
     <button
       type="button"
       onClick={onClick}
-      className={`rounded-xl px-3 py-2 text-xs font-black transition ${
+      className={`rounded-[var(--radius-md)] px-3 py-2 text-xs font-semibold transition ${
         attivo
-          ? "bg-[var(--cobalt-500)] text-[var(--paper-100)]"
-          : "bg-gray-100 text-gray-500 hover:bg-gray-200"
+          ? "bg-[var(--cobalt-500)] text-[var(--ui-ink-fg)]"
+          : "bg-[var(--ui-sunken)] text-[var(--ui-fg-2)] hover:bg-[var(--ui-divider)]"
       }`}
     >
       {children}

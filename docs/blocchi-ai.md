@@ -1,33 +1,37 @@
-# Blocchi per MyHRM generati da un'altra AI
+# Widget generati da un'altra AI (blocchi)
 
-Istruzioni da dare all'AI che produce i blocchi (per esempio "Esito dei job per cliente"). MyHRM non calcola nulla: riceve ogni blocco già pronto e lo mostra come widget nella pagina **Widget** e, se l'utente lo sceglie, in **Home**.
+MyHRM non calcola nulla: un'**attività pianificata di Claude** legge i dati, prepara ogni widget come file HTML (un "blocco") e lo carica in MyHRM. I blocchi compaiono da soli in **Impostazioni › Widget**, da dove si mettono in **Home** o nella **Dashboard** personale.
 
-## Cos'è un blocco
+Il modo più semplice per prepararli è il pulsante **Aggiungi widget dall'AI** in Impostazioni › Widget: compili il modulo e ottieni il prompt completo.
 
-- **Un blocco = un widget = un file HTML completo**, che inizia con `<!DOCTYPE html>`.
-- Tutto dentro il file: dati, stile e script. Meglio senza librerie esterne.
-- Peso massimo 2 MB (meglio sotto i 300 KB).
-- Un nome per blocco, fisso nel tempo: minuscole, numeri e trattini, per esempio `esito-scarico-ga4`. Ricaricare con lo stesso nome sostituisce il blocco.
+## Un'attività per fonte di dati
 
-Per l'esito dei job, per esempio:
+- **Un blocco = un widget**, con un nome fisso (minuscole, numeri, trattini: `esito-dbt`).
+- **Un'attività per fonte di dati**: se più widget nascono dagli stessi dati (per esempio le email dei job), una sola attività li legge una volta e carica tutti i blocchi. Widget con dati diversi hanno attività diverse.
+- Se un blocco fallisce, l'attività carica comunque gli altri.
 
-| Nome | Titolo |
-| --- | --- |
-| `esito-scarico-ga4` | Scarico GA4 in BigQuery |
-| `esito-dbt` | dbt_bronze_to_gold |
-| `esito-errori-settimana` | Errori dei job per settimana |
-| `esito-task-falliti` | Dove si fermano i job |
-| `esito-elenco-run` | Elenco dei run |
+## Come si crea l'attività (una volta sola)
 
-## Come viene mostrato
+1. **Ambiente cloud** "MyHRM blocchi" (Impostazioni › Code › Ambienti cloud):
+   - Accesso alla rete: Limitato, con `my-hrm-tau.vercel.app` tra i domini consentiti;
+   - Segreti di rete: host `my-hrm-tau.vercel.app`, tipo Token, intestazione `Authorization`, prefisso `Bearer`, token = `BLOCCHI_UPLOAD_KEY` (lo stesso valore impostato su Vercel).
+2. **Nuova attività pianificata** su claude.ai:
+   - Istruzioni: il prompt copiato da MyHRM;
+   - Attivazione: Pianificazione, ogni ora;
+   - Ambiente cloud: **MyHRM blocchi** (se il campo non c'è, scegli prima un repository: l'attività diventa di Claude Code);
+   - Impostazioni avanzate › Connettori: quelli dei dati (per le email: Microsoft 365).
+3. **Crea** e falla partire una volta a mano. In Impostazioni › Widget compaiono i blocchi.
 
-- In un riquadro isolato (iframe con `sandbox`): gli script girano e i link possono aprire una nuova scheda (`target="_blank"`). Il blocco però **non vede** la sessione, i cookie né il `localStorage` di MyHRM: se lo usa, va messo in `try/catch`.
-- Il titolo lo scrive MyHRM sopra il blocco: **il blocco non deve ripeterlo**.
-- **Sfondo trasparente**, senza bordo né ombra esterna: la card la disegna MyHRM.
-- L'indirizzo del blocco riceve due parametri, da leggere con `new URLSearchParams(location.search)`:
-  - `tema` = `chiaro` oppure `scuro`: il blocco deve avere colori leggibili in entrambi. Usa la palette del prototipo MyHRM (cobalto, avorio, miele; verde, miele e rosso per ok, avviso ed errore).
-  - `compatto` = `1` quando il blocco è in Home: mostra il minimo (meno righe, niente filtri), il resto solo nella pagina Widget.
-- **Altezza**: il riquadro si adatta se il blocco comunica la sua altezza. Va messo in fondo al `<body>`:
+La chiave **non** va mai nel prompt o in chat: la aggiunge l'ambiente alle richieste verso MyHRM.
+
+## Regole di un blocco
+
+- File HTML completo che inizia con `<!DOCTYPE html>`, con dati, stile e script dentro. Massimo 2 MB (meglio sotto 300 KB).
+- Niente titolo dentro il blocco (lo scrive MyHRM), sfondo trasparente, nessun bordo o ombra esterna.
+- Gira in un iframe isolato: script sì, link con `target="_blank"`, niente `localStorage` né cookie (eventuale uso in `try/catch`).
+- Parametri in `location.search`: `tema` = `chiaro` | `scuro`; `compatto` = `1` in Home e nelle anteprime.
+- Larghezza da 320 a 1200 px.
+- Altezza: in fondo al `<body>`
 
 ```html
 <script>
@@ -42,52 +46,26 @@ Per l'esito dei job, per esempio:
 </script>
 ```
 
-- Larghezza: il blocco deve funzionare da circa 320 px (telefono, Home stretta) fino a 1200 px.
-- In fondo al blocco MyHRM mostra l'ora dell'ultimo aggiornamento. **Se il blocco non viene aggiornato da più di 2 ore**, la scritta diventa rossa ("Non aggiornato da N ore"): così si capisce subito se l'AI si è fermata.
+- Se un blocco non viene aggiornato da più di 2 ore, MyHRM lo segnala in rosso.
 
-## Come si carica (ogni ora)
+## Caricamento
 
 ```
 PUT https://my-hrm-tau.vercel.app/api/blocchi/<nome>
-Authorization: Bearer <BLOCCHI_UPLOAD_KEY>
-X-Titolo: <titolo, obbligatorio la prima volta>
-X-Descrizione: <una riga, facoltativa>
+X-Titolo: <titolo>            (obbligatorio la prima volta)
+X-Descrizione: <una riga>     (facoltativa)
+X-Tag: <tag1, tag2>           (facoltativi: servono a filtrare catalogo e dashboard)
 Content-Type: text/html; charset=utf-8
 
 <il file HTML>
 ```
 
-Titolo e descrizione con accenti vanno codificati con `encodeURIComponent`.
+Titolo, descrizione e tag con accenti vanno codificati con `encodeURIComponent`. L'intestazione `Authorization` la aggiunge l'ambiente "MyHRM blocchi"; da un PC, per una prova, si mette a mano: `Authorization: Bearer <BLOCCHI_UPLOAD_KEY>`.
 
-Esempio con curl:
-
-```
-curl -X PUT "https://my-hrm-tau.vercel.app/api/blocchi/esito-dbt" \
-  -H "Authorization: Bearer $BLOCCHI_UPLOAD_KEY" \
-  -H "X-Titolo: dbt_bronze_to_gold" \
-  -H "X-Descrizione: Esito%20giornaliero%20in%20produzione%2C%20ultimi%2014%20giorni" \
-  -H "Content-Type: text/html; charset=utf-8" \
-  --data-binary @esito-dbt.html
-```
-
-Esempio in PowerShell:
-
-```powershell
-$k = $env:BLOCCHI_UPLOAD_KEY
-Invoke-RestMethod -Method Put -Uri "https://my-hrm-tau.vercel.app/api/blocchi/esito-dbt" `
-  -Headers @{ Authorization = "Bearer $k"; "X-Titolo" = "dbt_bronze_to_gold" } `
-  -ContentType "text/html; charset=utf-8" -InFile ".\esito-dbt.html"
-```
-
-Le risposte possibili:
-- `{"ok":true,"nome":"esito-dbt","nuovo":false,…}`: caricato;
-- `401`: chiave sbagliata;
-- `400`: nome non valido, file che non inizia con `<!DOCTYPE html>`, oppure manca il titolo al primo caricamento;
-- `413`: file oltre 2 MB.
-
+Risposte: `{"ok":true,…}` caricato · `401` chiave mancante o sbagliata · `400` nome, titolo o file non validi · `413` oltre 2 MB.
 Per togliere un blocco: `DELETE https://my-hrm-tau.vercel.app/api/blocchi/<nome>` con la stessa chiave.
 
 ## Sicurezza
 
-- La chiave `BLOCCHI_UPLOAD_KEY` va solo nello strumento che carica i blocchi, come segreto. Mai in chat, per email o dentro un blocco.
+- La chiave sta solo su Vercel e nei segreti di rete dell'ambiente: mai in chat, nel prompt o in un blocco.
 - I blocchi possono contenere dati dei clienti: in MyHRM li vedono solo gli account HRM con email confermata.

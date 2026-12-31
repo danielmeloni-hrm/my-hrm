@@ -66,6 +66,11 @@ export function altezzaInPixel(altezza: number, gap = 20): number {
 /* ------------------------------------------------------------------ */
 
 export type HomeWidgetId =
+  | "kpi_riepilogo"
+  | "priorita_oggi"
+  | "todo_oggi"
+  | "prossimi_rilasci"
+  | "code_lavoro"
   | "attivita_assegnate"
   | "ticket_urgenti"
   | "sla_in_scadenza"
@@ -79,11 +84,13 @@ export type HomeWidgetId =
   | "grafico_stati"
   | "grafico_tempi"
   | "ticket_custom"
+  | "contatore"
   | "nota_singola"
   | "monitor_job"
   | "stato_sistema"
   | "link_rapidi"
-  | "blocco_esterno";
+  | "blocco_esterno"
+  | "sezione";
 
 export type HomeWidgetConfig = {
   id: HomeWidgetId;
@@ -93,7 +100,7 @@ export type HomeWidgetConfig = {
   larghezzaDefault: number;
   /** Righe occupate alla prima aggiunta. */
   altezzaDefault: number;
-  gruppo: "Operativo" | "Team" | "Analisi" | "Personalizzata" | "Monitoraggio";
+  gruppo: "Oggi" | "Operativo" | "Team" | "Analisi" | "Personalizzata" | "Monitoraggio";
   /**
    * Card che ammette più istanze sulla home, ognuna con la propria
    * configurazione. Le altre restano una sola e spariscono dal catalogo
@@ -105,6 +112,47 @@ export type HomeWidgetConfig = {
 };
 
 export const WIDGET_CATALOG: HomeWidgetConfig[] = [
+  // La parte "di oggi" della Home, diventata card (src/components/home/HomeOverview.tsx).
+  {
+    id: "kpi_riepilogo",
+    titolo: "Riepilogo",
+    descrizione: "Ticket attivi, attività, incident e rilasci in produzione.",
+    larghezzaDefault: 12,
+    altezzaDefault: 5,
+    gruppo: "Oggi",
+  },
+  {
+    id: "priorita_oggi",
+    titolo: "Priorità di oggi",
+    descrizione: "Le attività aperte più importanti, per priorità e ultimo ping.",
+    larghezzaDefault: 8,
+    altezzaDefault: 14,
+    gruppo: "Oggi",
+  },
+  {
+    id: "todo_oggi",
+    titolo: "To do di oggi",
+    descrizione: "La tua lista del giorno, salvata su questo dispositivo.",
+    larghezzaDefault: 4,
+    altezzaDefault: 7,
+    gruppo: "Oggi",
+  },
+  {
+    id: "prossimi_rilasci",
+    titolo: "Prossimi rilasci",
+    descrizione: "Collaudi e produzione delle prossime tre settimane.",
+    larghezzaDefault: 4,
+    altezzaDefault: 7,
+    gruppo: "Oggi",
+  },
+  {
+    id: "code_lavoro",
+    titolo: "Code di lavoro",
+    descrizione: "Da pingare, in attesa di risposta dev, in attesa di sviluppo.",
+    larghezzaDefault: 12,
+    altezzaDefault: 8,
+    gruppo: "Oggi",
+  },
   {
     id: "attivita_assegnate",
     titolo: "Attività assegnate a me",
@@ -206,6 +254,16 @@ export const WIDGET_CATALOG: HomeWidgetConfig[] = [
     gruppo: "Analisi",
   },
   {
+    // Solo il numero dei ticket che passano i filtri, in stile KPI.
+    id: "contatore",
+    titolo: "Contatore",
+    descrizione: "Solo il numero dei ticket che rispettano i filtri che scegli.",
+    larghezzaDefault: 3,
+    altezzaDefault: 5,
+    gruppo: "Personalizzata",
+    multiplo: true,
+  },
+  {
     id: "ticket_custom",
     titolo: "Card personalizzata",
     descrizione:
@@ -261,6 +319,18 @@ export const WIDGET_CATALOG: HomeWidgetConfig[] = [
     multiplo: true,
     soloDaWidget: true,
   },
+  {
+    // Blocco di card: un titolo a tutta larghezza che raggruppa le card che
+    // lo seguono, fino al blocco successivo. Si aggiunge con "Nuovo blocco".
+    id: "sezione",
+    titolo: "Blocco di card",
+    descrizione: "Titolo che raggruppa le card successive; si può chiudere.",
+    larghezzaDefault: 12,
+    altezzaDefault: 2,
+    gruppo: "Personalizzata",
+    multiplo: true,
+    soloDaWidget: true,
+  },
 ];
 
 /** Id delle card che possono comparire più volte sulla home. */
@@ -298,7 +368,18 @@ export const CAMPI_TICKET_CARD = [
   "ultimo_ping",
   "note_importanti",
   "creato_at",
+  "rilascio_in_collaudo",
+  "stato_collaudo",
+  "ultimo_controllo_collaudo",
+  "id_change",
+  "numero_storia",
+  "place",
+  "tool",
+  "in_lavorazione_ora",
+  "numero_priorita",
 ] as const;
+
+const CAMPI_NOTI = new Set<string>(CAMPI_TICKET_CARD);
 
 export type CampoTicketCard = (typeof CAMPI_TICKET_CARD)[number];
 
@@ -317,7 +398,15 @@ export type CustomCardConfig = {
   modo: ModoVisualizzazione;
   ordina: OrdinamentoCard;
   limite: number;
+  /** Informazioni da mostrare, nell'ordine scelto (TAG e titolo compresi). */
   campi: string[];
+  /** In modalità lista: mostra il nome del campo prima del valore. */
+  mostraEtichette: boolean;
+  /**
+   * 2 = TAG e titolo si scelgono come gli altri campi. Le card salvate prima
+   * li mostravano sempre: alla prima lettura vengono aggiunti in testa.
+   */
+  versioneCampi?: number;
 };
 
 export function defaultCustomConfig(): CustomCardConfig {
@@ -329,7 +418,9 @@ export function defaultCustomConfig(): CustomCardConfig {
     modo: "lista",
     ordina: "priorita",
     limite: 15,
-    campi: ["stato", "priorita", "cliente"],
+    campi: ["n_tag", "titolo", "stato", "priorita", "cliente"],
+    mostraEtichette: true,
+    versioneCampi: 2,
   };
 }
 
@@ -400,7 +491,42 @@ export type HomeWidgetLayoutItem = {
   notaConfig?: NotaCardConfig;
   /** Presente solo per i blocchi dall'AI: quale blocco mostrare. */
   bloccoConfig?: BloccoCardConfig;
+  /** Presente solo per i blocchi di card (id "sezione"). */
+  sezioneConfig?: SezioneConfig;
 };
+
+export type SezioneConfig = {
+  titolo: string;
+  /** Il blocco si apre e si chiude con un clic sul titolo (accordion). */
+  accordion: boolean;
+  /** Chiuso: le card del blocco sono nascoste finché non lo si riapre (solo con accordion). */
+  compresso: boolean;
+};
+
+/** Righe di un blocco di card: più basso del minimo delle card. */
+export const ALTEZZA_SEZIONE = 2;
+
+function normalizeSezioneConfig(value: unknown): SezioneConfig {
+  const v = (value && typeof value === "object" ? value : {}) as {
+    titolo?: unknown;
+    compresso?: unknown;
+    accordion?: unknown;
+  };
+  const titolo = typeof v.titolo === "string" ? v.titolo.replace(/\s+/g, " ").trim().slice(0, 60) : "";
+  const accordion = v.accordion !== false;
+  return { titolo: titolo || "Nuovo blocco", accordion, compresso: accordion && v.compresso === true };
+}
+
+/** Crea un nuovo blocco di card. */
+export function creaSezione(titolo = "Nuovo blocco"): HomeWidgetLayoutItem {
+  return {
+    key: nuovaChiave(),
+    id: "sezione",
+    larghezza: COLONNE_GRIGLIA,
+    altezza: ALTEZZA_SEZIONE,
+    sezioneConfig: { titolo, accordion: true, compresso: false },
+  };
+}
 
 export type BloccoCardConfig = {
   /** Nome del blocco (vedi /api/blocchi). */
@@ -586,19 +712,17 @@ export function variabiliColoreCard(item: {
   };
 }
 
-export const DEFAULT_HOME_LAYOUT: HomeWidgetLayoutItem[] = WIDGET_CATALOG.filter(
-  (widget) =>
-    [
-      "attivita_assegnate",
-      "sla_in_scadenza",
-      "ticket_urgenti",
-      "attivita_ferme",
-      "bloccati_business",
-      "ultimo_ping",
-      "note_importanti",
-      "carico_team",
-      "grafico_stati",
-    ].includes(widget.id)
+/** Le card "di oggi": la Home predefinita, e quelle aggiunte una volta a chi aveva già personalizzato. */
+export const ID_CARD_OGGI: HomeWidgetId[] = [
+  "kpi_riepilogo",
+  "priorita_oggi",
+  "todo_oggi",
+  "prossimi_rilasci",
+  "code_lavoro",
+];
+
+export const DEFAULT_HOME_LAYOUT: HomeWidgetLayoutItem[] = ID_CARD_OGGI.map(
+  (id) => WIDGET_BY_ID.get(id)!
 ).map((widget) => ({
   key: widget.id,
   id: widget.id,
@@ -649,7 +773,17 @@ function normalizeCustomConfig(value: unknown): CustomCardConfig {
       typeof c.limite === "number" && c.limite > 0 && c.limite <= 100
         ? Math.round(c.limite)
         : base.limite,
-    campi: arr(c.campi).length > 0 ? arr(c.campi) : base.campi,
+    campi: (() => {
+      const scelti = Array.from(new Set(arr(c.campi).filter((x) => CAMPI_NOTI.has(x))));
+      if (scelti.length === 0) return base.campi;
+      // Card salvate prima della versione 2: TAG e titolo erano sempre visibili.
+      if (c.versioneCampi !== 2) {
+        return ["n_tag", "titolo", ...scelti.filter((x) => x !== "n_tag" && x !== "titolo")];
+      }
+      return scelti;
+    })(),
+    mostraEtichette: c.mostraEtichette !== false,
+    versioneCampi: 2,
   };
 }
 
@@ -687,9 +821,10 @@ export function normalizeLayout(value: unknown): HomeWidgetLayoutItem[] {
     const widget = WIDGET_BY_ID.get(id as HomeWidgetId);
     if (!widget) continue;
 
-    const isCustom = id === "ticket_custom";
+    const isCustom = id === "ticket_custom" || id === "contatore";
     const isNota = id === "nota_singola";
     const isBlocco = id === "blocco_esterno";
+    const isSezione = id === "sezione";
     const isMultiplo = WIDGET_MULTIPLI.has(widget.id);
     const bloccoConfig = isBlocco
       ? normalizeBloccoConfig((item as { bloccoConfig?: unknown }).bloccoConfig)
@@ -723,6 +858,17 @@ export function normalizeLayout(value: unknown): HomeWidgetLayoutItem[] {
         ? (COLORI_LEGACY[color] ?? color)
         : DEFAULT_WIDGET_COLOR;
 
+    if (isSezione) {
+      layout.push({
+        key: chiave,
+        id: "sezione",
+        larghezza: COLONNE_GRIGLIA,
+        altezza: ALTEZZA_SEZIONE,
+        sezioneConfig: normalizeSezioneConfig((item as { sezioneConfig?: unknown }).sezioneConfig),
+      });
+      continue;
+    }
+
     layout.push({
       key: chiave,
       id: widget.id,
@@ -734,7 +880,14 @@ export function normalizeLayout(value: unknown): HomeWidgetLayoutItem[] {
       ...(normalizzaHex(colorHex)
         ? { colorHex: normalizzaHex(colorHex) as string }
         : {}),
-      ...(isCustom ? { config: normalizeCustomConfig(config) } : {}),
+      ...(isCustom
+        ? {
+            config:
+              id === "contatore"
+                ? { ...normalizeCustomConfig(config), modo: "conteggio" as const }
+                : normalizeCustomConfig(config),
+          }
+        : {}),
       ...(isNota
         ? {
             notaConfig: normalizeNotaConfig(
@@ -762,6 +915,19 @@ export function creaCardNota(
     altezza: widget.altezzaDefault,
     color: DEFAULT_WIDGET_COLOR,
     notaConfig: { ...defaultNotaConfig(), ...config },
+  };
+}
+
+/** Crea una nuova card Contatore: per partire, i ticket aperti. */
+export function creaCardContatore(): HomeWidgetLayoutItem {
+  const widget = WIDGET_BY_ID.get("contatore")!;
+  return {
+    key: nuovaChiave(),
+    id: "contatore",
+    larghezza: widget.larghezzaDefault,
+    altezza: widget.altezzaDefault,
+    color: DEFAULT_WIDGET_COLOR,
+    config: { ...defaultCustomConfig(), titolo: "Ticket aperti", modo: "conteggio" },
   };
 }
 
@@ -1190,7 +1356,9 @@ export function getTempiRisoluzione(
 export function filtraTicketCard(
   tickets: TicketLike[],
   config: CustomCardConfig,
-  userId: string | null
+  userId: string | null,
+  /** Per i conteggi: tutti i ticket che passano i filtri, senza il limite dell'elenco. */
+  opzioni: { senzaLimite?: boolean } = {}
 ): TicketLike[] {
   // Calcolato una volta sola: con "ultimi N giorni" ogni condizione
   // ricalcolerebbe l'ora corrente, e a cavallo della mezzanotte due
@@ -1229,7 +1397,7 @@ export function filtraTicketCard(
     }
   });
 
-  return ordinati.slice(0, config.limite || 15);
+  return opzioni.senzaLimite ? ordinati : ordinati.slice(0, config.limite || 15);
 }
 
 /** Valore leggibile di un campo per la card personalizzata. */

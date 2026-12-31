@@ -90,15 +90,15 @@ export default function NotaCardEditor({ config, onSave, onClose }: Props) {
       >
         <div
           onClick={(event) => event.stopPropagation()}
-          className="mx-auto my-4 flex max-h-[calc(100vh-2rem)] w-full max-w-xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl"
+          className="mx-auto my-4 flex max-h-[calc(100vh-2rem)] w-full max-w-xl flex-col overflow-hidden rounded-[var(--radius-md)] bg-[var(--ui-card)] shadow-[var(--shadow-lg)]"
         >
-          <div className="flex shrink-0 items-center justify-between border-b border-gray-200 px-6 py-4">
-            <h2 className="text-lg font-bold text-gray-900">
+          <div className="flex shrink-0 items-center justify-between border-b border-[var(--ui-divider)] px-6 py-4">
+            <h2 className="text-lg font-semibold text-[var(--ui-fg)]">
               Scegli la nota da mostrare
             </h2>
             <button
               onClick={onClose}
-              className="rounded-xl p-2 text-gray-400 hover:bg-gray-100 hover:text-gray-700"
+              className="rounded-[var(--radius-md)] p-2 text-[var(--ui-fg-2)] hover:bg-[var(--ui-sunken)] hover:text-[var(--ui-fg)]"
               aria-label="Chiudi"
             >
               <X className="h-5 w-5" />
@@ -107,7 +107,7 @@ export default function NotaCardEditor({ config, onSave, onClose }: Props) {
 
           <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-6">
             <div>
-              <label className="mb-1 block text-[11px] font-black uppercase tracking-widest text-gray-400">
+              <label className="mb-1 block text-[12px] font-medium text-[var(--ui-fg-2)]">
                 Titolo della card
               </label>
               <input
@@ -118,7 +118,7 @@ export default function NotaCardEditor({ config, onSave, onClose }: Props) {
                 placeholder={
                   notaScelta?.file_name || "Vuoto: si usa il nome della nota"
                 }
-                className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm outline-none focus:border-[var(--ui-link)]"
+                className="w-full rounded-[var(--radius-md)] border border-[var(--ui-divider)] bg-[var(--ui-card)] px-3 py-2 text-sm outline-none focus:border-[var(--ui-link)]"
               />
             </div>
 
@@ -130,10 +130,10 @@ export default function NotaCardEditor({ config, onSave, onClose }: Props) {
                   soloLettura: !prev.soloLettura,
                 }))
               }
-              className={`rounded-xl px-3 py-2 text-xs font-black transition ${
+              className={`rounded-[var(--radius-md)] px-3 py-2 text-xs font-semibold transition ${
                 bozza.soloLettura
-                  ? "bg-[var(--cobalt-500)] text-[var(--paper-100)]"
-                  : "bg-gray-100 text-gray-500 hover:bg-gray-200"
+                  ? "bg-[var(--cobalt-500)] text-[var(--ui-ink-fg)]"
+                  : "bg-[var(--ui-sunken)] text-[var(--ui-fg-2)] hover:bg-[var(--ui-divider)]"
               }`}
             >
               Sola lettura
@@ -141,35 +141,35 @@ export default function NotaCardEditor({ config, onSave, onClose }: Props) {
 
             <div>
               <div className="mb-2 flex items-center justify-between gap-3">
-                <span className="text-[11px] font-black uppercase tracking-widest text-gray-400">
+                <span className="text-[12px] font-medium text-[var(--ui-fg-2)]">
                   Nota collegata
                 </span>
 
                 <div className="relative">
                   <Search
                     size={13}
-                    className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-300"
+                    className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[color-mix(in_srgb,var(--ui-fg-2)_60%,transparent)]"
                   />
                   <input
                     value={ricerca}
                     onChange={(event) => setRicerca(event.target.value)}
                     placeholder="Cerca…"
-                    className="w-44 rounded-lg border border-gray-200 py-1.5 pl-7 pr-2 text-[11px] outline-none focus:border-[var(--ui-link)]"
+                    className="w-44 rounded-[var(--radius-md)] border border-[var(--ui-divider)] py-1.5 pl-7 pr-2 text-[12px] outline-none focus:border-[var(--ui-link)]"
                   />
                 </div>
               </div>
 
               {loading ? (
-                <div className="flex items-center justify-center gap-2 py-8 text-xs font-bold text-gray-400">
+                <div className="flex items-center justify-center gap-2 py-8 text-xs font-medium text-[var(--ui-fg-2)]">
                   <Loader2 size={14} className="animate-spin" />
                   Carico le note…
                 </div>
               ) : errore ? (
-                <p className="rounded-xl bg-red-50 px-3 py-2 text-xs font-bold text-red-600">
+                <p className="rounded-[var(--radius-md)] bg-[color-mix(in_srgb,var(--st-danger)_10%,transparent)] px-3 py-2 text-xs font-medium text-[var(--st-danger)]">
                   {errore}
                 </p>
               ) : noteFiltrate.length === 0 ? (
-                <p className="py-8 text-center text-xs font-bold text-gray-400">
+                <p className="py-8 text-center text-xs font-medium text-[var(--ui-fg-2)]">
                   {note.length === 0
                     ? "Non hai ancora nessuna nota: creane una dal note board."
                     : "Nessuna nota corrisponde alla ricerca."}
@@ -188,24 +188,24 @@ export default function NotaCardEditor({ config, onSave, onClose }: Props) {
                         onClick={() =>
                           setBozza((prev) => ({ ...prev, noteId: nota.id }))
                         }
-                        className={`flex w-full items-start gap-2.5 rounded-xl border p-3 text-left transition ${
+                        className={`flex w-full items-start gap-2.5 rounded-[var(--radius-md)] border p-3 text-left transition ${
                           scelta
-                            ? "border-[var(--ui-link)] bg-blue-50/60"
-                            : "border-gray-100 bg-gray-50/60 hover:border-gray-200 hover:bg-gray-100/60"
+                            ? "border-[var(--ui-link)] bg-[color-mix(in_srgb,var(--ui-link)_8%,transparent)]"
+                            : "border-[var(--ui-divider)] bg-[var(--ui-sunken)] hover:border-[var(--ui-divider)] hover:bg-[var(--ui-sunken)]"
                         }`}
                       >
                         <Icona
                           size={14}
                           className={`mt-0.5 shrink-0 ${
-                            scelta ? "text-[var(--ui-link)]" : "text-gray-400"
+                            scelta ? "text-[var(--ui-link)]" : "text-[var(--ui-fg-2)]"
                           }`}
                         />
 
                         <div className="min-w-0 flex-1">
-                          <p className="truncate text-[13px] font-bold text-gray-800">
+                          <p className="truncate text-[13px] font-medium text-[var(--ui-fg)]">
                             {nota.file_name}
                           </p>
-                          <p className="mt-0.5 truncate text-[11px] text-gray-500">
+                          <p className="mt-0.5 truncate text-[12px] text-[var(--ui-fg-2)]">
                             {ETICHETTA_TIPO_NOTA[nota.note_type] ??
                               nota.note_type}
                             {voci > 0 && ` · ${voci} voci`}
@@ -223,17 +223,17 @@ export default function NotaCardEditor({ config, onSave, onClose }: Props) {
             </div>
           </div>
 
-          <div className="flex shrink-0 justify-end gap-2 border-t border-gray-200 px-6 py-4">
+          <div className="flex shrink-0 justify-end gap-2 border-t border-[var(--ui-divider)] px-6 py-4">
             <button
               onClick={onClose}
-              className="rounded-xl border border-gray-200 px-4 py-2 text-sm font-semibold text-gray-600 hover:bg-gray-50"
+              className="rounded-[var(--radius-md)] border border-[var(--ui-divider)] px-4 py-2 text-sm font-semibold text-[var(--ui-fg)] hover:bg-[var(--ui-sunken)]"
             >
               Annulla
             </button>
             <button
               onClick={() => onSave(bozza)}
               disabled={!bozza.noteId}
-              className="flex items-center gap-2 rounded-xl bg-[var(--cobalt-500)] px-4 py-2 text-sm font-semibold text-[var(--paper-100)] transition hover:bg-[var(--cobalt-600)] disabled:opacity-40"
+              className="flex items-center gap-2 rounded-[var(--radius-md)] bg-[var(--cobalt-500)] px-4 py-2 text-sm font-semibold text-[var(--ui-ink-fg)] transition hover:bg-[var(--cobalt-600)] disabled:opacity-40"
             >
               <Save className="h-4 w-4" />
               Salva card

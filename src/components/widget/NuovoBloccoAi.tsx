@@ -1,19 +1,27 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { Copy, Download, Sparkles } from 'lucide-react'
+import { Copy, Download, Plus, Sparkles, Trash2 } from 'lucide-react'
 import Drawer from '@/components/ui/Drawer'
 import { toast } from '@/lib/toast'
-import { MAX_BYTE_BLOCCO, MESSAGGIO_ALTEZZA, NOME_BLOCCO, ORE_PRIMA_DI_AVVISARE, type InfoBlocco } from '@/lib/blocchi'
+import {
+  MAX_BYTE_BLOCCO,
+  MESSAGGIO_ALTEZZA,
+  NOME_BLOCCO,
+  ORE_PRIMA_DI_AVVISARE,
+  leggiTag,
+  type InfoBlocco,
+} from '@/lib/blocchi'
 
 /**
- * "Aggiungi widget dall'AI": compili cosa deve mostrare il widget e ottieni
- * il prompt completo da dare all'altra AI (regole del blocco, caricamento,
- * altezza) più l'elenco di quello che le serve. MyHRM non salva nulla qui:
- * il widget compare in /widget quando l'AI carica il blocco.
+ * "Aggiungi widget dall'AI": si descrive una fonte di dati e uno o più
+ * widget (blocchi) che ne derivano. MyHRM prepara il prompt per
+ * un'attività pianificata di Claude e i passi per crearla. Qui non si salva
+ * nulla: i widget compaiono nel catalogo al primo caricamento.
  */
 
 const FREQUENZE = ['ogni ora', 'ogni 15 minuti', 'ogni giorno alle 8:00', 'una volta, a mano'] as const
+const AMBIENTE = 'MyHRM blocchi'
 
 const slug = (t: string) =>
   t
@@ -24,98 +32,110 @@ const slug = (t: string) =>
     .replace(/^-+|-+$/g, '')
     .slice(0, 60)
 
-type Dati = {
+type Blocco = {
+  id: string
   titolo: string
   nome: string
+  nomeToccato: boolean
   descrizione: string
+  tag: string
   contenuto: string
-  fonti: string
-  frequenza: string
   compatto: string
 }
 
-function creaPrompt(d: Dati, origine: string) {
-  const url = `${origine}/api/blocchi/${d.nome}`
-  const titoloCod = encodeURIComponent(d.titolo)
-  const descrCod = encodeURIComponent(d.descrizione || '')
-  return `Devi creare un blocco (widget) per MyHRM, il gestionale ticket del team HRM, e caricarlo ${d.frequenza}.
+const bloccoVuoto = (): Blocco => ({
+  id: Math.random().toString(36).slice(2),
+  titolo: '',
+  nome: '',
+  nomeToccato: false,
+  descrizione: '',
+  tag: '',
+  contenuto: '',
+  compatto: '',
+})
 
-## Cosa deve mostrare
-Titolo: ${d.titolo}
-${d.descrizione ? `Descrizione breve: ${d.descrizione}\n` : ''}Contenuto:
-${d.contenuto || '(da definire)'}
+const codifica = (s: string) => encodeURIComponent(s)
 
-${d.fonti ? `Dati da usare: ${d.fonti}\n\n` : ''}In Home (versione compatta): ${d.compatto || 'mostra solo l\'essenziale: pochi numeri o poche righe, niente filtri'}.
+function creaPrompt(fonte: string, connettori: string, frequenza: string, blocchi: Blocco[], origine: string) {
+  const host = origine.replace(/^https?:\/\//, '')
+  const sezioni = blocchi
+    .map((b, i) => {
+      const tag = leggiTag(b.tag)
+      return `### Blocco ${i + 1}: ${b.titolo}
+- Nome (fisso, non cambiarlo): ${b.nome}
+- Intestazioni del caricamento: X-Titolo: ${codifica(b.titolo)}${b.descrizione ? ` · X-Descrizione: ${codifica(b.descrizione)}` : ''}${tag.length ? ` · X-Tag: ${codifica(tag.join(', '))}` : ''}
+- Cosa mostra:
+${b.contenuto.trim()}
+- In Home (compatto=1): ${b.compatto.trim() || 'solo l\'essenziale: pochi numeri o poche righe, niente filtri'}`
+    })
+    .join('\n\n')
 
-## Regole del blocco
+  return `Sei un'attività pianificata che aggiorna ${blocchi.length === 1 ? 'un widget' : `${blocchi.length} widget`} di MyHRM, il gestionale ticket del team HRM. Giri ${frequenza}, da sola: non chiedere conferme e non aspettare risposte.
+
+## Dati
+${fonte.trim() || '(fonte da indicare)'}
+${connettori.trim() ? `Connettori da usare: ${connettori.trim()}.\n` : ''}Leggi i dati UNA volta e usali per tutti i blocchi qui sotto. Non inventare valori: se mancano o sono parziali, scrivilo chiaramente nel blocco.
+
+## Blocchi da produrre
+${sezioni}
+
+## Regole di ogni blocco
 - Un file HTML completo che inizia con <!DOCTYPE html>, con dati, stile e script dentro il file. Niente librerie esterne se non indispensabili. Massimo ${Math.round(MAX_BYTE_BLOCCO / 1_000_000)} MB (meglio sotto 300 KB).
-- NON scrivere il titolo nel blocco: lo mostra MyHRM sopra il riquadro.
-- Sfondo trasparente, nessun bordo o ombra esterna: la card la disegna MyHRM.
-- Il blocco gira in un iframe isolato (sandbox): gli script funzionano, i link devono avere target="_blank", localStorage e cookie NON sono disponibili (se li usi, in try/catch).
-- Leggi i parametri con new URLSearchParams(location.search):
-  - tema = "chiaro" oppure "scuro": colori leggibili in entrambi. Palette del prototipo MyHRM: cobalto, avorio, miele; verde/miele/rosso per ok/avviso/errore. Etichette e numeri piccoli in carattere monospaziato.
-  - compatto = "1" quando il blocco è in Home: mostra la versione ridotta descritta sopra.
-- Deve funzionare da 320 px (telefono) a 1200 px di larghezza.
-- Se i dati non ci sono o sono parziali, dillo chiaramente nel blocco: non inventare valori.
-- In fondo al <body> metti questo script, che comunica l'altezza a MyHRM:
+- NON scrivere il titolo nel blocco: lo mostra MyHRM. Sfondo trasparente, nessun bordo o ombra esterna.
+- Gira in un iframe isolato: gli script funzionano, i link devono avere target="_blank", localStorage e cookie NON ci sono (se li usi, in try/catch).
+- Parametri da new URLSearchParams(location.search): tema = "chiaro" | "scuro" (colori leggibili in entrambi; palette del prototipo MyHRM: cobalto, avorio, miele; verde/miele/rosso per ok/avviso/errore; etichette e numeri piccoli in monospaziato) e compatto = "1" in Home.
+- Deve funzionare da 320 px a 1200 px di larghezza.
+- In fondo al <body>, questo script comunica l'altezza a MyHRM:
 <script>
   (function () {
-    var invia = function () {
-      parent.postMessage({ tipo: '${MESSAGGIO_ALTEZZA}', altezza: document.documentElement.scrollHeight }, '*')
-    }
+    var invia = function () { parent.postMessage({ tipo: '${MESSAGGIO_ALTEZZA}', altezza: document.documentElement.scrollHeight }, '*') }
     new ResizeObserver(invia).observe(document.documentElement)
     window.addEventListener('load', invia)
     invia()
   })()
 </script>
 
-## Come caricarlo (${d.frequenza})
-La chiave di MyHRM è salvata come segreto di rete nell'ambiente cloud "MyHRM blocchi" per il dominio ${origine.replace(/^https?:\/\//, '')}: l'ambiente aggiunge da solo l'intestazione Authorization alle richieste verso MyHRM. Tu NON devi conoscerla né scriverla (se ti serve una chiave, fermati e chiedimelo: non chiederla in chat). L'attività pianificata deve girare in quell'ambiente.
+## Caricamento
+Per ogni blocco: PUT ${origine}/api/blocchi/<nome> con le intestazioni indicate nella sua sezione, più Content-Type: text/html; charset=utf-8, e il file HTML come corpo. Per esempio:
+curl -sS -X PUT "${origine}/api/blocchi/${blocchi[0]?.nome ?? '<nome>'}" -H "X-Titolo: ${codifica(blocchi[0]?.titolo ?? '')}" -H "Content-Type: text/html; charset=utf-8" --data-binary @${blocchi[0]?.nome ?? 'blocco'}.html
+La chiave di MyHRM NON la conosci e NON devi scriverla: è un segreto di rete dell'ambiente cloud "${AMBIENTE}" e viene aggiunta da sola alle richieste verso ${host}. Non chiederla e non cercarla.
+Risposte: {"ok":true,...} caricato; 401 chiave mancante (l'attività non gira nell'ambiente "${AMBIENTE}"); 400 nome, titolo o file non validi; 413 file troppo grande.
+Se un blocco fallisce, carica comunque gli altri. Se non viene aggiornato da più di ${ORE_PRIMA_DI_AVVISARE} ore, MyHRM lo segnala in rosso.
 
-PUT ${url}
-Intestazioni:
-  X-Titolo: ${titoloCod}
-${d.descrizione ? `  X-Descrizione: ${descrCod}\n` : ''}  Content-Type: text/html; charset=utf-8
-Corpo: il file HTML.
-
-Esempio con curl:
-curl -X PUT "${url}" \\
-  -H "X-Titolo: ${titoloCod}" \\
-${d.descrizione ? `  -H "X-Descrizione: ${descrCod}" \\\n` : ''}  -H "Content-Type: text/html; charset=utf-8" \\
-  --data-binary @${d.nome}.html
-
-Risposte: {"ok":true,...} = caricato; 401 = chiave mancante o sbagliata (l'attività non gira nell'ambiente "MyHRM blocchi" o il segreto di rete non è impostato); 400 = nome o file non validi (deve iniziare con <!DOCTYPE html>); 413 = file troppo grande.
-Usa sempre il nome "${d.nome}": ricaricare con lo stesso nome sostituisce il blocco. Se non viene aggiornato da più di ${ORE_PRIMA_DI_AVVISARE} ore, MyHRM lo segnala in rosso.
-
-Quando hai finito, mostrami un'anteprima del blocco in tema chiaro e scuro, normale e compatto.`
+## Alla fine
+Scrivi solo una riga per blocco: nome e risposta di MyHRM (ok o codice d'errore). Non modificare repository o altri file.`
 }
 
 export default function NuovoBloccoAi({ esistenti }: { esistenti: InfoBlocco[] }) {
   const [aperto, setAperto] = useState(false)
-  const [dati, setDati] = useState<Dati>({
-    titolo: '',
-    nome: '',
-    descrizione: '',
-    contenuto: '',
-    fonti: '',
-    frequenza: FREQUENZE[0],
-    compatto: '',
-  })
-  const [nomeToccato, setNomeToccato] = useState(false)
+  const [fonte, setFonte] = useState('')
+  const [connettori, setConnettori] = useState('')
+  const [frequenza, setFrequenza] = useState<string>(FREQUENZE[0])
+  const [blocchi, setBlocchi] = useState<Blocco[]>([bloccoVuoto()])
 
-  const nomeValido = NOME_BLOCCO.test(dati.nome)
-  const giaUsato = esistenti.find((b) => b.nome === dati.nome)
-  const pronto = dati.titolo.trim().length > 0 && nomeValido && dati.contenuto.trim().length > 0
+  const cambia = (id: string, patch: Partial<Blocco>) => setBlocchi((bb) => bb.map((b) => (b.id === id ? { ...b, ...patch } : b)))
+
+  const nomiDoppi = useMemo(() => {
+    const visti = new Map<string, number>()
+    for (const b of blocchi) visti.set(b.nome, (visti.get(b.nome) ?? 0) + 1)
+    return new Set([...visti].filter(([n, c]) => n && c > 1).map(([n]) => n))
+  }, [blocchi])
+
+  const pronto =
+    fonte.trim().length > 0 &&
+    blocchi.length > 0 &&
+    nomiDoppi.size === 0 &&
+    blocchi.every((b) => b.titolo.trim() && NOME_BLOCCO.test(b.nome) && b.contenuto.trim())
 
   const prompt = useMemo(
-    () => (pronto ? creaPrompt({ ...dati, titolo: dati.titolo.trim() }, typeof window !== 'undefined' ? window.location.origin : '') : ''),
-    [dati, pronto]
+    () => (pronto ? creaPrompt(fonte, connettori, frequenza, blocchi, typeof window !== 'undefined' ? window.location.origin : '') : ''),
+    [pronto, fonte, connettori, frequenza, blocchi]
   )
 
   const copia = async () => {
     try {
       await navigator.clipboard.writeText(prompt)
-      toast('Prompt copiato: incollalo all\'altra AI.')
+      toast('Prompt copiato: incollalo nelle istruzioni dell\'attività pianificata.')
     } catch {
       toast('Copia non riuscita.', 'error')
     }
@@ -125,12 +145,10 @@ export default function NuovoBloccoAi({ esistenti }: { esistenti: InfoBlocco[] }
     const blob = new Blob([prompt], { type: 'text/markdown;charset=utf-8' })
     const a = document.createElement('a')
     a.href = URL.createObjectURL(blob)
-    a.download = `prompt-blocco-${dati.nome}.md`
+    a.download = `prompt-widget-${blocchi[0]?.nome || 'ai'}.md`
     a.click()
     URL.revokeObjectURL(a.href)
   }
-
-  const set = (patch: Partial<Dati>) => setDati((d) => ({ ...d, ...patch }))
 
   return (
     <>
@@ -139,74 +157,48 @@ export default function NuovoBloccoAi({ esistenti }: { esistenti: InfoBlocco[] }
         Aggiungi widget dall&apos;AI
       </button>
 
-      <Drawer open={aperto} onClose={() => setAperto(false)} eyebrow="Blocchi dall'AI" title="Nuovo widget dall'AI" width={680}>
-        <p className="m-0 text-sm text-[var(--ui-fg-2)]">
-          Descrivi il widget: MyHRM prepara il prompt completo da dare all&apos;altra AI. Il widget comparirà qui da solo al primo
-          caricamento.
-        </p>
+      <Drawer open={aperto} onClose={() => setAperto(false)} eyebrow="Widget dall'AI" title="Nuovi widget dall'AI" width={720}>
+        <ol className="ui-nb-passi">
+          <li>
+            <b>Descrivi qui</b> la fonte dei dati e i widget che ne vuoi ricavare (uno o più: un&apos;attività sola li aggiorna
+            tutti, leggendo i dati una volta).
+          </li>
+          <li>
+            <b>Copia il prompt</b> e su claude.ai crea una <b>nuova attività pianificata</b> {frequenza}: incollalo nelle
+            istruzioni.
+          </li>
+          <li>
+            In <b>Ambiente cloud</b> scegli <b>{AMBIENTE}</b> (Impostazioni › Code: dominio di MyHRM consentito e chiave come
+            segreto di rete). Se il campo non compare, scegli prima un repository.
+          </li>
+          <li>
+            In <b>Impostazioni avanzate › Connettori</b> attiva quelli dei dati (per le email: Microsoft 365).
+          </li>
+          <li>
+            <b>Crea</b> e falla partire una volta a mano: i widget compaiono qui nel catalogo, pronti per Home e dashboard.
+          </li>
+        </ol>
 
         <form className="ui-jm-form" onSubmit={(e) => e.preventDefault()}>
-          <label>
-            Titolo
-            <input
-              className="ui-input"
-              value={dati.titolo}
-              maxLength={80}
-              autoFocus
-              placeholder="Esito di dbt_bronze_to_gold"
-              onChange={(e) => set({ titolo: e.target.value, ...(nomeToccato ? {} : { nome: slug(e.target.value) }) })}
-            />
-          </label>
-          <label>
-            Nome del blocco
-            <input
-              className="ui-input font-mono"
-              value={dati.nome}
-              maxLength={60}
-              aria-invalid={dati.nome !== '' && !nomeValido}
-              onChange={(e) => {
-                setNomeToccato(true)
-                set({ nome: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '') })
-              }}
-            />
-          </label>
-          {giaUsato && (
-            <p className="ui-jm-wide m-0 text-[12px] text-[var(--ui-meta-honey)]">
-              Esiste già il blocco &quot;{giaUsato.titolo}&quot; con questo nome: caricandolo verrà sostituito.
-            </p>
-          )}
+          <h3 className="ui-label m-0">Dati</h3>
           <label className="ui-jm-wide">
-            Descrizione breve (facoltativa)
-            <input
-              className="ui-input"
-              value={dati.descrizione}
-              maxLength={300}
-              placeholder="Esito giornaliero in produzione, ultimi 14 giorni"
-              onChange={(e) => set({ descrizione: e.target.value })}
-            />
-          </label>
-          <label className="ui-jm-wide">
-            Cosa deve mostrare
+            Da dove prendere i dati
             <textarea
               className="ui-input"
-              rows={4}
-              value={dati.contenuto}
-              placeholder="Un cerchio per ciascuno degli ultimi 14 giorni: verde se il run è riuscito, rosso se è fallito… Cliccando un giorno, il dettaglio sotto."
-              onChange={(e) => set({ contenuto: e.target.value })}
+              rows={2}
+              value={fonte}
+              autoFocus
+              placeholder="Email in Outlook, cartelle AM Manutenzione › Databricks Jobs e AM Manutenzione, ultimi 90 giorni"
+              onChange={(e) => setFonte(e.target.value)}
             />
           </label>
-          <label className="ui-jm-wide">
-            Da dove prendere i dati (facoltativo)
-            <input
-              className="ui-input"
-              value={dati.fonti}
-              placeholder="Email in Outlook nella cartella AM Manutenzione › Databricks Jobs"
-              onChange={(e) => set({ fonti: e.target.value })}
-            />
+          <label>
+            Connettori
+            <input className="ui-input" value={connettori} placeholder="Microsoft 365" onChange={(e) => setConnettori(e.target.value)} />
           </label>
           <label>
             Aggiornamento
-            <select className="ui-input" value={dati.frequenza} onChange={(e) => set({ frequenza: e.target.value })}>
+            <select className="ui-input" value={frequenza} onChange={(e) => setFrequenza(e.target.value)}>
               {FREQUENZE.map((f) => (
                 <option key={f} value={f}>
                   {f}
@@ -214,32 +206,81 @@ export default function NuovoBloccoAi({ esistenti }: { esistenti: InfoBlocco[] }
               ))}
             </select>
           </label>
-          <label>
-            In Home mostra (facoltativo)
-            <input
-              className="ui-input"
-              value={dati.compatto}
-              placeholder="Solo i cerchi, senza dettaglio"
-              onChange={(e) => set({ compatto: e.target.value })}
-            />
-          </label>
         </form>
 
-        <section className="ui-jm-conn" aria-label="Cosa serve all'altra AI">
-          <h3 className="ui-label m-0">Cosa serve all&apos;altra AI</h3>
-          <ul className="m-0 flex flex-col gap-1 pl-5 text-[13px]">
-            <li>Il prompt qui sotto.</li>
-            <li>
-              L&apos;ambiente cloud <b>MyHRM blocchi</b> (Impostazioni › Code): dominio <code>my-hrm-tau.vercel.app</code> tra i
-              consentiti e la chiave <code>BLOCCHI_UPLOAD_KEY</code> come <b>segreto di rete</b> (<code>Authorization: Bearer …</code>).
-              Mai la chiave in chat o nel prompt.
-            </li>
-            <li>
-              Un&apos;attività pianificata {dati.frequenza} che gira in quell&apos;ambiente, con accesso ai dati da usare (per
-              esempio Outlook).
-            </li>
-          </ul>
-        </section>
+        {blocchi.map((b, i) => {
+          const giaUsato = esistenti.find((x) => x.nome === b.nome)
+          return (
+            <form key={b.id} className="ui-jm-form" onSubmit={(e) => e.preventDefault()} aria-label={`Widget ${i + 1}`}>
+              <div className="ui-jm-wide flex items-center gap-2">
+                <h3 className="ui-label m-0 flex-1">Widget {i + 1}</h3>
+                {blocchi.length > 1 && (
+                  <button
+                    type="button"
+                    className="ui-kc-icon ui-kc-icon-danger"
+                    onClick={() => setBlocchi((bb) => bb.filter((x) => x.id !== b.id))}
+                    aria-label={`Togli il widget ${i + 1}`}
+                  >
+                    <Trash2 size={15} aria-hidden="true" />
+                  </button>
+                )}
+              </div>
+              <label>
+                Titolo
+                <input
+                  className="ui-input"
+                  value={b.titolo}
+                  maxLength={80}
+                  placeholder="dbt_bronze_to_gold"
+                  onChange={(e) => cambia(b.id, { titolo: e.target.value, ...(b.nomeToccato ? {} : { nome: slug(e.target.value) }) })}
+                />
+              </label>
+              <label>
+                Nome del blocco
+                <input
+                  className="ui-input font-mono"
+                  value={b.nome}
+                  maxLength={60}
+                  aria-invalid={(b.nome !== '' && !NOME_BLOCCO.test(b.nome)) || nomiDoppi.has(b.nome)}
+                  onChange={(e) => cambia(b.id, { nomeToccato: true, nome: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '') })}
+                />
+              </label>
+              {nomiDoppi.has(b.nome) && <p className="ui-jm-wide m-0 text-[12px] text-[var(--st-danger)]">Due widget hanno lo stesso nome.</p>}
+              {giaUsato && (
+                <p className="ui-jm-wide m-0 text-[12px] text-[var(--ui-meta-honey)]">
+                  Esiste già il blocco &quot;{giaUsato.titolo}&quot;: verrà sostituito.
+                </p>
+              )}
+              <label>
+                Descrizione breve
+                <input className="ui-input" value={b.descrizione} maxLength={300} onChange={(e) => cambia(b.id, { descrizione: e.target.value })} />
+              </label>
+              <label>
+                Tag (separati da virgola)
+                <input className="ui-input" value={b.tag} placeholder="Esselunga, Job, Databricks" onChange={(e) => cambia(b.id, { tag: e.target.value })} />
+              </label>
+              <label className="ui-jm-wide">
+                Cosa deve mostrare
+                <textarea
+                  className="ui-input"
+                  rows={3}
+                  value={b.contenuto}
+                  placeholder="Un cerchio per ciascuno degli ultimi 14 giorni: verde riuscito, rosso fallito… Cliccando un giorno, il dettaglio sotto."
+                  onChange={(e) => cambia(b.id, { contenuto: e.target.value })}
+                />
+              </label>
+              <label className="ui-jm-wide">
+                In Home mostra (facoltativo)
+                <input className="ui-input" value={b.compatto} placeholder="Solo i cerchi, senza dettaglio" onChange={(e) => cambia(b.id, { compatto: e.target.value })} />
+              </label>
+            </form>
+          )
+        })}
+
+        <button type="button" className="ui-btn ui-btn-sm ui-btn-ghost self-start" onClick={() => setBlocchi((bb) => [...bb, bloccoVuoto()])}>
+          <Plus size={14} aria-hidden="true" />
+          Altro widget dagli stessi dati
+        </button>
 
         {pronto ? (
           <>
@@ -256,7 +297,7 @@ export default function NuovoBloccoAi({ esistenti }: { esistenti: InfoBlocco[] }
             </div>
           </>
         ) : (
-          <p className="ui-empty !p-5">Compila titolo, nome e cosa deve mostrare: il prompt compare qui.</p>
+          <p className="ui-empty !p-5">Compila la fonte dei dati e, per ogni widget, titolo, nome e cosa mostrare: il prompt compare qui.</p>
         )}
       </Drawer>
     </>

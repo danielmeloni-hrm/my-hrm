@@ -4,7 +4,8 @@ Questa guida serve a chi costruisce un widget nuovo, anche facendolo scrivere a 
 
 ## Dove compaiono i widget
 
-- **Pagina `/widget`** (menu Lavoro › Widget): tutti i widget operativi a dimensione piena. Il pulsante **Metti in Home** di ogni widget lo aggiunge alla Home.
+- **Impostazioni › Widget** (`/settings/widget`): il catalogo, una card per widget con anteprima al passaggio del mouse, **Metti in Home** e aggiunta alla dashboard.
+- **Dashboard** (menu Lavoro, `/dashboard_widget`): la dashboard personale con schede, aree e filtro per tag.
 - **Home**: ogni widget è anche una card del catalogo della Home, nel gruppo "Monitoraggio". Si aggiunge, sposta e ridimensiona come le altre card. Il layout di ogni utente sta in `user_preferences.home_widgets`.
 
 ## I pezzi
@@ -14,7 +15,8 @@ Questa guida serve a chi costruisce un widget nuovo, anche facendolo scrivere a 
 | Catalogo delle card (id, titolo, descrizione, dimensioni, gruppo) | `src/lib/home-widgets.ts`, `WIDGET_CATALOG` e il tipo `HomeWidgetId` |
 | Componente mostrato in Home | `src/components/home/widgets.tsx`, `WIDGET_COMPONENTS` |
 | Componenti dei widget operativi | `src/components/widget/*.tsx` |
-| Pagina dei widget | `src/app/(app)/widget/page.tsx` |
+| Catalogo (widget di MyHRM e blocchi AI) | `src/components/widget/catalogo.tsx` (`WIDGET_MYHRM`, `RenderWidget`) |
+| Pagine | `src/app/(app)/settings/widget/page.tsx`, `src/app/(app)/dashboard_widget/page.tsx` |
 | Stili | `src/app/hrm-ui.css`, sezione "Widget e monitoraggio" (classi `ui-wg-*`, `ui-jm-*`, `ui-lr-*`) |
 
 ## Aggiungere un widget: i passi
@@ -22,8 +24,10 @@ Questa guida serve a chi costruisce un widget nuovo, anche facendolo scrivere a 
 1. **Componente** in `src/components/widget/NomeWidget.tsx`, client (`'use client'`). Deve leggere da solo i propri dati e accettare `compatto?: boolean` (true in Home: meno righe, niente pannelli di gestione).
 2. **Catalogo**: aggiungi l'id al tipo `HomeWidgetId` e una voce in `WIDGET_CATALOG` con `gruppo: "Monitoraggio"`, `larghezzaDefault` (colonne su 12) e `altezzaDefault`.
 3. **Home**: in `WIDGET_COMPONENTS` collega l'id, per esempio `mio_widget: () => <MioWidget compatto />`.
-4. **Pagina**: in `src/app/(app)/widget/page.tsx` aggiungi una `<Scheda id="mio_widget" …>` con il componente.
-5. Esegui `bash tc.sh` (tipi) e prova sia in `/widget` sia in Home.
+4. **Catalogo**: aggiungi la voce in `WIDGET_MYHRM` e il caso in `RenderWidget` (`src/components/widget/catalogo.tsx`), e l'id nell'elenco `ID_WIDGET` di `src/lib/widget-dashboard.ts`.
+5. Esegui `bash tc.sh` (tipi) e prova in Impostazioni › Widget, in Home e nella Dashboard.
+
+Per i widget generati da un'altra AI, senza codice: `docs/blocchi-ai.md`.
 
 ## Regole da rispettare (valgono anche per l'AI)
 
@@ -37,7 +41,7 @@ Questa guida serve a chi costruisce un widget nuovo, anche facendolo scrivere a 
 
 Un job (script su PC, flusso n8n o Power Automate, GitHub Actions, cron) **avvisa MyHRM** a ogni esecuzione: MyHRM non va a interrogare i sistemi esterni.
 
-1. In `/widget` › **Gestisci job** › **Nuovo job**: nome, dove gira, frequenza attesa e tolleranza.
+1. In Impostazioni › Widget › Job di manutenzione › **Apri** › **Gestisci job** › **Nuovo job**: nome, dove gira, frequenza attesa e tolleranza.
 2. Copia la **chiave del job** (una per job) e uno degli esempi pronti (PowerShell, curl, n8n, Power Automate, GitHub Actions).
 3. Lo script, a fine lavoro, chiama:
 
@@ -53,7 +57,7 @@ Content-Type: application/json
 - Se non arriva nessuna chiamata entro **frequenza + tolleranza**, il job risulta **Non eseguito** (rosso).
 - Chi **segue** un job (stella) riceve un avviso in MyHRM quando fallisce o non gira.
 - Lo storico resta 90 giorni.
-- **Job interni di MyHRM**: per farli comparire basta creare un job con il codice giusto. Per esempio il codice `knowledge-sync` riceve l'esito della sincronizzazione notturna della Knowledge (`registraJobInterno` in `src/lib/job-monitor-server.ts`).
+- **Job interni di MyHRM**: per farli comparire basta creare un job con il codice giusto (Gestisci job). Per esempio il codice `knowledge-sync` riceve l'esito della sincronizzazione notturna della Knowledge (`registraJobInterno` in `src/lib/job-monitor-server.ts`).
 
 ## Idee di widget futuri
 

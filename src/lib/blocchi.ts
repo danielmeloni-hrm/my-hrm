@@ -26,6 +26,25 @@ export type InfoBlocco = {
   descrizione: string | null
   aggiornato_il: string
   byte: number
+  /** Tag del blocco (intestazione X-Tag); vuoto se la colonna non c'è ancora. */
+  tag?: string[]
+}
+
+export const MAX_TAG = 8
+export const MAX_LUNGHEZZA_TAG = 30
+
+/** "Esselunga, GA4 ,job" -> ["Esselunga", "GA4", "job"]: senza doppioni, al massimo 8. */
+export function leggiTag(testo: string | null | undefined): string[] {
+  const visti = new Set<string>()
+  const tag: string[] = []
+  for (const parte of String(testo ?? '').split(',')) {
+    const t = parte.replace(/\s+/g, ' ').trim().slice(0, MAX_LUNGHEZZA_TAG)
+    if (!t || visti.has(t.toLowerCase())) continue
+    visti.add(t.toLowerCase())
+    tag.push(t)
+    if (tag.length >= MAX_TAG) break
+  }
+  return tag
 }
 
 export function isNomeBlocco(v: unknown): v is string {

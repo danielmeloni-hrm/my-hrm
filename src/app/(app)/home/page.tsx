@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { createClient } from '@/lib/supabase'
 import AppPage from '@/components/ui/AppPage'
 import HomeDashboard from '@/components/home/HomeDashboard'
-import HomeOverview, { type Ambito } from '@/components/home/HomeOverview'
+import { clientiAttivi, nomeCliente, type Ambito } from '@/components/home/HomeOverview'
 import type { HomeData } from '@/components/home/widgets'
 import { useRealtimeTable } from '@/hooks/useRealtimeTable'
 
@@ -162,7 +162,7 @@ export default function HomePage() {
     onChange: fetchTickets,
   })
 
-  const ticketVisibili = useMemo(
+  const ticketDellAmbito = useMemo(
     () =>
       ambito === 'miei' && userId
         ? tickets.filter((t) => String(t.assignee ?? '') === userId)
@@ -170,9 +170,50 @@ export default function HomePage() {
     [tickets, ambito, userId]
   )
 
+  /** Filtro Cliente: vale per tutte le card sui ticket. Resta salvato nel browser. */
+  const [cliente, setClienteState] = useState('')
+  useEffect(() => {
+    try {
+      setClienteState(window.localStorage.getItem('myhrm-home-cliente') ?? '')
+    } catch {
+      /* archivio del browser non disponibile */
+    }
+  }, [])
+  const setCliente = (valore: string) => {
+    setClienteState(valore)
+    try {
+      window.localStorage.setItem('myhrm-home-cliente', valore)
+    } catch {
+      /* archivio del browser non disponibile */
+    }
+  }
+  const clienti = useMemo(() => clientiAttivi(ticketDellAmbito), [ticketDellAmbito])
+  // Un cliente salvato che non ha più ticket attivi non deve svuotare la Home.
+  const clienteAttivo = cliente && clienti.includes(cliente) ? cliente : ''
+
+  /** Filtro Tipologia (solo per questa visita). */
+  const [tipologia, setTipologia] = useState('')
+  const tipologie = useMemo(
+    () =>
+      Array.from(new Set(ticketDellAmbito.map((t) => String(t.tipologia_ticket ?? '')).filter(Boolean))).sort((a, b) =>
+        a.localeCompare(b, 'it')
+      ),
+    [ticketDellAmbito]
+  )
+
+  const ticketVisibili = useMemo(
+    () =>
+      ticketDellAmbito.filter(
+        (t) =>
+          (!clienteAttivo || nomeCliente(t) === clienteAttivo) &&
+          (!tipologia || String(t.tipologia_ticket ?? '') === tipologia)
+      ),
+    [ticketDellAmbito, clienteAttivo, tipologia]
+  )
+
   const data: HomeData = useMemo(
-    () => ({ tickets: ticketVisibili, profili, userId }),
-    [ticketVisibili, profili, userId]
+    () => ({ tickets: ticketVisibili, profili, userId, ambito }),
+    [ticketVisibili, profili, userId, ambito]
   )
 
   const saluto = useSaluto()
@@ -188,6 +229,30 @@ export default function HomePage() {
           Tutto il team
         </button>
       </div>
+      <label className="ui-pill-field">
+        <span>Cliente</span>
+        <select value={clienteAttivo} onChange={(e) => setCliente(e.target.value)}>
+          <option value="">Tutti</option>
+          {clienti.map((c) => (
+            <option key={c} value={c}>
+              {c}
+            </option>
+          ))}
+        </select>
+      </label>
+      {tipologie.length > 0 && (
+        <label className="ui-pill-field">
+          <span>Tipologia</span>
+          <select value={tipologia} onChange={(e) => setTipologia(e.target.value)}>
+            <option value="">Tutte</option>
+            {tipologie.map((t) => (
+              <option key={t} value={t}>
+                {t}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
     <Link href="/new_ticket" className="ui-btn ui-btn-primary">
       Crea attività
       <span className="arr" aria-hidden="true">
@@ -220,17 +285,7 @@ export default function HomePage() {
         </p>
       )}
 
-      <HomeOverview tickets={ticketVisibili} userId={userId} ambito={ambito} />
-
-      <section id="le-tue-card" className="mt-12 flex flex-col gap-6 scroll-mt-6" aria-labelledby="h-card">
-        <div className="ui-section-head">
-          <p className="ui-eyebrow">Personalizza vista</p>
-          <h2 className="ui-h2" id="h-card">
-            Le tue card
-          </h2>
-        </div>
-        <HomeDashboard data={data} />
-      </section>
+      <HomeDashboard data={data} />
     </AppPage>
   )
 }

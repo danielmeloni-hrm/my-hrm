@@ -12,10 +12,13 @@ export async function GET() {
     return Response.json({ ok: false, message: stato === 401 ? 'Accesso richiesto' : 'Non autorizzato' }, { status: stato })
   }
 
-  const { data, error } = await supabaseAdmin
-    .from('widget_blocchi')
-    .select('nome, titolo, descrizione, aggiornato_il, byte')
-    .order('titolo', { ascending: true })
+  const leggi = (colonne: string) =>
+    supabaseAdmin.from('widget_blocchi').select(colonne).order('titolo', { ascending: true })
+  let { data, error } = await leggi('nome, titolo, descrizione, aggiornato_il, byte, tag')
+  // Colonna "tag" non ancora creata (widget_dashboard.sql): elenco senza tag.
+  if (error && /tag/.test(error.message) && /column|schema cache/i.test(error.message)) {
+    ;({ data, error } = await leggi('nome, titolo, descrizione, aggiornato_il, byte'))
+  }
 
   if (error) {
     const manca = error.code === '42P01' || error.code === 'PGRST205'
@@ -27,7 +30,7 @@ export async function GET() {
   }
 
   return Response.json(
-    { ok: true, blocchi: (data ?? []) as InfoBlocco[] },
+    { ok: true, blocchi: (data ?? []) as unknown as InfoBlocco[] },
     { headers: { 'Cache-Control': 'private, no-store' } }
   )
 }

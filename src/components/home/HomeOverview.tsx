@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useEffect, useMemo, useState } from 'react'
 import { Plus } from 'lucide-react'
 import StatusPill, { EnvPill, PriorityTag } from '@/components/ui/StatusPill'
+import RigaTicket from '@/components/home/RigaTicket'
 import {
   getPingInfo,
   getProssimeScadenze,
@@ -14,15 +15,17 @@ import { PRIORITA_NUMBER_MAP } from '@/components/parametri_ticket/attivita'
 import { rilasciDaTicket } from '@/lib/rilasci'
 
 /**
- * Riepilogo della home nello stile HRM Group. Usa solo i dati che la home
- * carica già (ticket e profili): nessuna query nuova.
+ * Le card "di oggi" della Home (gruppo "Oggi" del catalogo): riepilogo,
+ * priorità, to do, prossimi rilasci e code di lavoro. Ricevono i ticket già
+ * filtrati dalla pagina (I miei / Tutto il team e Cliente): nessuna query.
+ * Il titolo lo mostra la card della Home: qui c'è solo il contenuto.
  */
 
 type Props = {
   tickets: TicketLike[]
+  userId: string | null
   /** Ticket mostrati: solo i propri (default) o di tutto il team. */
   ambito?: Ambito
-  userId: string | null
 }
 
 export type Ambito = 'miei' | 'tutti'
@@ -72,7 +75,7 @@ function Arrow() {
 
 type Todo = { testo: string; fatto: boolean }
 
-function TodoCard({ userId }: { userId: string | null }) {
+export function TodoOggi({ userId }: { userId: string | null }) {
   const chiave = `myhrm-todo:${userId ?? 'anonimo'}`
   const [voci, setVoci] = useState<Todo[]>([])
   const [nuova, setNuova] = useState('')
@@ -98,15 +101,10 @@ function TodoCard({ userId }: { userId: string | null }) {
   const fatte = voci.filter((v) => v.fatto).length
 
   return (
-    <section className="ui-card" aria-labelledby="h-todo">
-      <div className="ui-card-head">
-        <h2 id="h-todo" className="ui-card-title">
-          To do di oggi
-        </h2>
-        <span className="ui-meta">
-          {fatte} / {voci.length} fatte
-        </span>
-      </div>
+    <div className="ui-oggi">
+      <p className="ui-meta m-0 mb-2">
+        {fatte} / {voci.length} fatte
+      </p>
 
       <div className="ui-todo">
         {voci.length === 0 && (
@@ -162,24 +160,20 @@ function TodoCard({ userId }: { userId: string | null }) {
           </button>
         </form>
       </div>
-    </section>
+    </div>
   )
 }
 
-/* ---------------- Riepilogo ---------------- */
+/* ---------------- Calcoli condivisi ---------------- */
 
-export default function HomeOverview({ tickets, userId, ambito = 'miei' }: Props) {
-  const [cliente, setCliente] = useState('')
+function useAttivi(tickets: TicketLike[]) {
+  return useMemo(() => tickets.filter(isAttivo), [tickets])
+}
 
-  const attivi = useMemo(() => tickets.filter(isAttivo), [tickets])
+/* ---------------- Riepilogo (KPI) ---------------- */
 
-  const clienti = useMemo(
-    () =>
-      Array.from(new Set(attivi.map(nomeCliente).filter(Boolean))).sort((a, b) =>
-        a.localeCompare(b, 'it')
-      ),
-    [attivi]
-  )
+export function KpiRiepilogo({ tickets, userId, ambito = 'miei' }: Props) {
+  const attivi = useAttivi(tickets)
 
   const kpi = useMemo(() => {
     // Rilasci in produzione dai campi del ticket e dalle note con tag
@@ -206,234 +200,191 @@ export default function HomeOverview({ tickets, userId, ambito = 'miei' }: Props
     }
   }, [tickets, attivi, userId])
 
-  const filtrati = useMemo(
-    () =>
-      attivi
-        .filter((t) => !cliente || nomeCliente(t) === cliente),
-    [attivi, cliente]
+  return (
+    <div className="ui-kpis ui-kpis-card" role="group" aria-label="Riepilogo">
+      <Link href="/tutti-i-ticket" className="ui-kpi">
+        <span className="ui-label">{ambito === 'miei' ? 'I miei ticket attivi' : 'Ticket attivi'}</span>
+        <span className="num">{kpi.attivi}</span>
+        <span className="ui-meta">{ambito === 'miei' ? 'Assegnati a te' : 'Tutto il team'}</span>
+      </Link>
+      <Link href="/i-miei-ticket" className="ui-kpi">
+        <span className="ui-label">Le mie attività</span>
+        <span className="num">{kpi.mieAttivita}</span>
+        <span className="ui-meta">Assegnate a te</span>
+      </Link>
+      <Link href="/tutti-gli-incident" className="ui-kpi">
+        <span className="ui-label">I miei incident</span>
+        <span className="num">{kpi.mieiIncident}</span>
+        <span className="ui-meta">Incident assegnati a te</span>
+      </Link>
+      <Link href="/calendario" className="ui-kpi is-hero">
+        <span className="ui-label">Rilasci in produzione</span>
+        <span className="num">{kpi.rilasciProd}</span>
+        <span className="ui-meta">
+          Ultimi 30 giorni · {kpi.rilasciSettimana} questa settimana
+        </span>
+      </Link>
+    </div>
   )
+}
 
+/* ---------------- Priorità di oggi ---------------- */
+
+export function PrioritaOggi({ tickets }: Props) {
+  const attivi = useAttivi(tickets)
   const priorita = useMemo(
     () =>
-      [...filtrati]
+      [...attivi]
         .sort(
           (a, b) =>
             pesoPriorita(b) - pesoPriorita(a) ||
             (a.numero_priorita ?? 99) - (b.numero_priorita ?? 99) ||
-            (getPingInfo(a).ultimoPing?.getTime() ?? 0) -
-              (getPingInfo(b).ultimoPing?.getTime() ?? 0)
+            (getPingInfo(a).ultimoPing?.getTime() ?? 0) - (getPingInfo(b).ultimoPing?.getTime() ?? 0)
         )
         .slice(0, MAX_PRIORITA),
-    [filtrati]
+    [attivi]
   )
 
-  const rilasci = useMemo(() => getProssimeScadenze(filtrati, 21).slice(0, 3), [filtrati])
+  return (
+    <div className="ui-oggi">
+      <div className="ui-table-wrap" data-no-top-scroll>
+        <table className="ui-table">
+          <thead>
+            <tr>
+              <th scope="col">Tag</th>
+              <th scope="col">Attività</th>
+              <th scope="col">Stato</th>
+              <th scope="col">Priorità</th>
+            </tr>
+          </thead>
+          <tbody>
+            {priorita.length > 0 ? (
+              priorita.map((t) => (
+                <tr key={t.id}>
+                  <td className="tag">{t.n_tag || '–'}</td>
+                  <td>
+                    <Link href={`/ticket/${t.id}`} className="ui-row-link">
+                      {t.titolo || 'Senza titolo'}
+                    </Link>
+                    <span className="ui-row-meta">{[nomeCliente(t), pingLabel(t)].filter(Boolean).join(' · ')}</span>
+                  </td>
+                  <td className="nowrap">
+                    <StatusPill stato={t.stato} />
+                  </td>
+                  <td className="nowrap">
+                    <PriorityTag priorita={t.priorita} />
+                  </td>
+                </tr>
+              ))
+            ) : (
+              <tr className="empty-row">
+                <td colSpan={4}>Nessuna attività aperta con questi filtri. Prova “Tutto il team” o un altro cliente.</td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+      <p className="ui-meta mt-3 mb-0 flex flex-wrap items-center justify-between gap-2">
+        <span>{attivi.length > priorita.length ? `Mostrate ${priorita.length} su ${attivi.length}, per priorità.` : `${attivi.length} attività aperte.`}</span>
+        <Link className="ui-link-arrow !min-h-0" href="/i-miei-ticket">
+          Vedi tutte <Arrow />
+        </Link>
+      </p>
+    </div>
+  )
+}
 
+/* ---------------- Prossimi rilasci ---------------- */
+
+export function ProssimiRilasci({ tickets }: Props) {
+  const attivi = useAttivi(tickets)
+  const rilasci = useMemo(() => getProssimeScadenze(attivi, 21).slice(0, 5), [attivi])
+
+  return (
+    <div className="ui-oggi">
+      {rilasci.length === 0 ? (
+        <p className="ui-meta m-0">Nessun rilascio nelle prossime tre settimane.</p>
+      ) : (
+        rilasci.map((r) => (
+          <div className="ui-rel" key={`${r.ticket.id}-${r.tipo}`}>
+            <div className="ui-rel-date" aria-hidden="true">
+              <span className="dw">{GIORNI3[r.data.getDay()]}</span>
+              <span className="dn">{r.data.getDate()}</span>
+            </div>
+            <div className="ui-rel-body">
+              <Link href={`/ticket/${r.ticket.id}`} className="ui-row-link">
+                {r.ticket.titolo || r.ticket.n_tag || 'Ticket'}
+              </Link>
+              <span className="ui-meta">
+                <span className="sr-only">Data: </span>
+                {r.data.toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' })}
+                {r.ticket.n_tag ? ` · ${r.ticket.n_tag}` : ''}
+              </span>
+              <EnvPill ambiente={r.tipo === 'Produzione' ? 'Produzione' : 'Collaudo'} />
+            </div>
+          </div>
+        ))
+      )}
+      <Link className="ui-link-arrow mt-2" href="/calendario">
+        Calendario <Arrow />
+      </Link>
+    </div>
+  )
+}
+
+/* ---------------- Code di lavoro ---------------- */
+
+export function CodeLavoro({ tickets }: Props) {
+  const attivi = useAttivi(tickets)
   const code = useMemo(
     () => [
-      {
-        n: '01',
-        nome: 'Da pingare',
-        items: filtrati.filter((t) => getPingInfo(t).scaduto),
-        href: '/tutti-i-ticket',
-      },
+      { n: '01', nome: 'Da pingare', items: attivi.filter((t) => getPingInfo(t).scaduto), href: '/tutti-i-ticket' },
       {
         n: '02',
         nome: 'In attesa di risposta dev',
-        items: filtrati.filter((t) => t.stato === 'In attesa risposta Sviluppatore'),
+        items: attivi.filter((t) => t.stato === 'In attesa risposta Sviluppatore'),
         href: `/tutti-i-ticket?stato=${encodeURIComponent('In attesa risposta Sviluppatore')}`,
       },
       {
         n: '03',
         nome: 'In attesa di sviluppo',
-        items: filtrati.filter((t) => t.stato === 'In attesa Sviluppo'),
+        items: attivi.filter((t) => t.stato === 'In attesa Sviluppo'),
         href: `/tutti-i-ticket?stato=${encodeURIComponent('In attesa Sviluppo')}`,
       },
     ],
-    [filtrati]
+    [attivi]
   )
 
   return (
-    <div className="flex flex-col gap-8">
-      <section className="ui-kpis" aria-label="Riepilogo">
-        <Link href="/tutti-i-ticket" className="ui-card ui-kpi">
-          <span className="ui-label">
-            {ambito === 'miei' ? 'I miei ticket attivi' : 'Ticket attivi'}
-          </span>
-          <span className="num">{kpi.attivi}</span>
-          <span className="ui-meta">
-            {ambito === 'miei' ? 'Assegnati a te, tutti i clienti' : 'Tutto il team, tutti i clienti'}
-          </span>
-        </Link>
-        <Link href="/i-miei-ticket" className="ui-card ui-kpi">
-          <span className="ui-label">Le mie attività</span>
-          <span className="num">{kpi.mieAttivita}</span>
-          <span className="ui-meta">Assegnate a te</span>
-        </Link>
-        <Link href="/tutti-gli-incident" className="ui-card ui-kpi">
-          <span className="ui-label">I miei incident</span>
-          <span className="num">{kpi.mieiIncident}</span>
-          <span className="ui-meta">Ticket di tipo Incident assegnati a te</span>
-        </Link>
-        <Link href="/calendario" className="ui-card ui-kpi is-hero">
-          <span className="ui-label">Rilasci in produzione</span>
-          <span className="num">{kpi.rilasciProd}</span>
-          <span className="ui-meta">
-            {ambito === 'miei' ? 'Tuoi, ultimi' : 'Ultimi'} 30 giorni · {kpi.rilasciSettimana} questa settimana
-          </span>
-        </Link>
-      </section>
-
-      <div className="ui-toolbar" role="toolbar" aria-label="Filtri della home">
-        <label className="ui-pill-field">
-          <span>Cliente</span>
-          <select value={cliente} onChange={(e) => setCliente(e.target.value)}>
-            <option value="">Tutti</option>
-            {clienti.map((c) => (
-              <option key={c} value={c}>
-                {c}
-              </option>
-            ))}
-          </select>
-        </label>
-        <a href="#le-tue-card" className="ui-btn ui-btn-ghost ml-auto">
-          Personalizza vista
-        </a>
-      </div>
-
-      <div className="ui-grid-main">
-        <section className="ui-card" aria-labelledby="h-prio">
-          <div className="ui-card-head">
-            <h2 id="h-prio" className="ui-card-title">
-              Priorità di oggi
-            </h2>
-            <Link className="ui-link-arrow" href="/i-miei-ticket">
-              Vedi tutte <Arrow />
-            </Link>
+    <div className="ui-lanes ui-lanes-card">
+      {code.map((c) => (
+        <div className="ui-lane" key={c.n}>
+          <div className="ui-lane-h">
+            <span className="n" aria-hidden="true">
+              {c.n}
+            </span>
+            <h3>{c.nome}</h3>
+            <span className="c">
+              {c.items.length}
+              <span className="sr-only"> ticket</span>
+            </span>
           </div>
-          <div className="ui-table-wrap">
-            <table className="ui-table">
-              <thead>
-                <tr>
-                  <th scope="col">Tag</th>
-                  <th scope="col">Attività</th>
-                  <th scope="col">Stato</th>
-                  <th scope="col">Priorità</th>
-                </tr>
-              </thead>
-              <tbody>
-                {priorita.length > 0 ? (
-                  priorita.map((t) => (
-                    <tr key={t.id}>
-                      <td className="tag">{t.n_tag || '–'}</td>
-                      <td>
-                        <Link href={`/ticket/${t.id}`} className="ui-row-link">
-                          {t.titolo || 'Senza titolo'}
-                        </Link>
-                        <span className="ui-row-meta">
-                          {[nomeCliente(t), pingLabel(t)].filter(Boolean).join(' · ')}
-                        </span>
-                      </td>
-                      <td className="nowrap">
-                        <StatusPill stato={t.stato} />
-                      </td>
-                      <td className="nowrap">
-                        <PriorityTag priorita={t.priorita} />
-                      </td>
-                    </tr>
-                  ))
-                ) : (
-                  <tr className="empty-row">
-                    <td colSpan={4}>
-                      Nessuna attività aperta con questi filtri. Prova “Tutti” o un altro cliente.
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-          {filtrati.length > priorita.length && (
-            <p className="ui-meta mt-4 mb-0">
-              Mostrate {priorita.length} su {filtrati.length}, ordinate per priorità.
-            </p>
-          )}
-        </section>
-
-        <div className="ui-stack">
-          <TodoCard userId={userId} />
-
-          <section className="ui-card" aria-labelledby="h-rel">
-            <div className="ui-card-head">
-              <h2 id="h-rel" className="ui-card-title">
-                Prossimi rilasci
-              </h2>
-              <Link className="ui-link-arrow" href="/calendario">
-                Calendario <Arrow />
-              </Link>
-            </div>
-            {rilasci.length === 0 ? (
-              <p className="ui-meta m-0">Nessun rilascio nelle prossime tre settimane.</p>
-            ) : (
-              rilasci.map((r) => (
-                <div className="ui-rel" key={`${r.ticket.id}-${r.tipo}`}>
-                  <div className="ui-rel-date" aria-hidden="true">
-                    <span className="dw">{GIORNI3[r.data.getDay()]}</span>
-                    <span className="dn">{r.data.getDate()}</span>
-                  </div>
-                  <div className="ui-rel-body">
-                    <Link href={`/ticket/${r.ticket.id}`} className="ui-row-link">
-                      {r.ticket.titolo || r.ticket.n_tag || 'Ticket'}
-                    </Link>
-                    <span className="ui-meta">
-                      <span className="sr-only">Data: </span>
-                      {r.data.toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' })}
-                      {r.ticket.n_tag ? ` · ${r.ticket.n_tag}` : ''}
-                    </span>
-                    <EnvPill ambiente={r.tipo === 'Produzione' ? 'Produzione' : 'Collaudo'} />
-                  </div>
-                </div>
-              ))
-            )}
-          </section>
-        </div>
-      </div>
-
-      <section className="flex flex-col gap-6" aria-labelledby="h-code">
-        <div className="ui-section-head">
-          <p className="ui-eyebrow">Da sbloccare</p>
-          <h2 className="ui-h2" id="h-code">
-            Code di lavoro
-          </h2>
-        </div>
-        <div className="ui-lanes">
-          {code.map((c) => (
-            <div className="ui-card ui-lane" key={c.n}>
-              <div className="ui-lane-h">
-                <span className="n" aria-hidden="true">
-                  {c.n}
-                </span>
-                <h3>{c.nome}</h3>
-                <span className="c">
-                  {c.items.length}
-                  <span className="sr-only"> ticket</span>
-                </span>
-              </div>
-              {c.items.length === 0 && <p className="ui-meta m-0">Coda vuota.</p>}
-              {c.items.slice(0, 3).map((t) => (
-                <Link key={t.id} href={`/ticket/${t.id}`} className="ui-lane-item">
-                  <span className="t">{t.titolo || 'Senza titolo'}</span>
-                  <span className="ui-meta">
-                    {[t.n_tag, nomeCliente(t), pingLabel(t)].filter(Boolean).join(' · ')}
-                  </span>
-                </Link>
-              ))}
-              <Link className="ui-link-arrow mt-auto" href={c.href}>
-                Apri la coda <Arrow />
-              </Link>
-            </div>
+          {c.items.length === 0 && <p className="ui-meta m-0">Coda vuota.</p>}
+          {c.items.slice(0, 3).map((t) => (
+            <RigaTicket key={t.id} ticket={t} stato meta={[nomeCliente(t), pingLabel(t)]} />
           ))}
+          <Link className="ui-link-arrow mt-auto" href={c.href}>
+            Apri la coda <Arrow />
+          </Link>
         </div>
-      </section>
+      ))}
     </div>
   )
 }
+
+/** Nomi dei clienti dei ticket attivi, per il filtro in alto della Home. */
+export function clientiAttivi(tickets: TicketLike[]) {
+  return Array.from(new Set(tickets.filter(isAttivo).map(nomeCliente).filter(Boolean))).sort((a, b) => a.localeCompare(b, 'it'))
+}
+
+export { nomeCliente }

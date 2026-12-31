@@ -1,7 +1,8 @@
 "use client";
 
 import { useMemo, useEffect, useRef, useState } from "react";
-import BloccoEsterno from "@/components/widget/BloccoEsterno";
+import BloccoEsterno, { AggiornamentoBlocco } from "@/components/widget/BloccoEsterno";
+import type { InfoBlocco } from "@/lib/blocchi";
 import {
   DndContext,
   DragOverlay,
@@ -25,14 +26,15 @@ import {
 import { CSS } from "@dnd-kit/utilities";
 import {
   Check,
+  ChevronDown,
   GripVertical,
   LayoutGrid,
   Palette,
   Pencil,
   Plus,
   RotateCcw,
+  Rows3,
   Settings2,
-  SlidersHorizontal,
   X,
 } from "lucide-react";
 import {
@@ -40,13 +42,17 @@ import {
   COLONNE_GRIGLIA,
   DEFAULT_HOME_LAYOUT,
   DEFAULT_WIDGET_COLOR,
+  ID_CARD_OGGI,
   WIDGET_BY_ID,
   WIDGET_CATALOG,
   WIDGET_COLORS,
   WIDGET_MULTIPLI,
   coloriDellaCard,
   creaCardNota,
+  creaCardContatore,
+  filtraTicketCard,
   creaCardPersonalizzata,
+  creaSezione,
   limitaAltezza,
   limitaLarghezza,
   normalizeLayout,
@@ -90,6 +96,7 @@ function WidgetCard({
   onResizeStart,
   onResizeMove,
   onResizeEnd,
+  sezione,
 }: {
   item: HomeWidgetLayoutItem;
   data: HomeData;
@@ -100,9 +107,22 @@ function WidgetCard({
   onResizeStart: (key: string, event: React.PointerEvent) => void;
   onResizeMove: (event: React.PointerEvent) => void;
   onResizeEnd: (event: React.PointerEvent) => void;
+  /** Solo per i blocchi di card: azioni e numero di card del blocco. */
+  sezione?: {
+    conteggio: number;
+    onToggle: (key: string) => void;
+    onRinomina: (key: string, titolo: string) => void;
+    onAccordion: (key: string, attivo: boolean) => void;
+  };
 }) {
   const widget = WIDGET_BY_ID.get(item.id);
+  const [titoloSezione, setTitoloSezione] = useState(item.sezioneConfig?.titolo ?? "");
+  useEffect(() => {
+    setTitoloSezione(item.sezioneConfig?.titolo ?? "");
+  }, [item.sezioneConfig?.titolo]);
   const [pannelloColori, setPannelloColori] = useState(false);
+  // Blocchi dall'AI: l'ora di aggiornamento sta in alto a destra della card.
+  const [infoBlocco, setInfoBlocco] = useState<InfoBlocco | null>(null);
   const {
     attributes,
     listeners,
@@ -115,13 +135,116 @@ function WidgetCard({
 
   if (!widget) return null;
 
-  const isCustom = item.id === "ticket_custom";
+  // Blocco di card: un titolo a tutta larghezza, chiudibile.
+  if (item.id === "sezione" && item.sezioneConfig && sezione) {
+    const { accordion } = item.sezioneConfig;
+    const compresso = accordion && item.sezioneConfig.compresso;
+    const rinomina = () => {
+      const t = titoloSezione.replace(/\s+/g, " ").trim();
+      if (t && t !== item.sezioneConfig?.titolo) sezione.onRinomina(item.key, t);
+      else setTitoloSezione(item.sezioneConfig?.titolo ?? "");
+    };
+    return (
+      <div
+        ref={setNodeRef}
+        style={{
+          transform: CSS.Translate.toString(transform),
+          transition,
+          zIndex: isDragging ? 50 : undefined,
+          "--card-col-sm": 2,
+          "--card-col-lg": COLONNE_GRIGLIA,
+          "--card-row-lg": item.altezza,
+        } as React.CSSProperties}
+        className={`home-card ui-hsez ${isDragging ? "opacity-40" : ""}`}
+        data-compresso={compresso || undefined}
+        data-modifica={editing || undefined}
+      >
+        {editing && (
+          <button
+            type="button"
+            ref={setActivatorNodeRef}
+            className="ui-db-grip"
+            aria-label={`Trascina il blocco ${item.sezioneConfig.titolo}`}
+            {...attributes}
+            {...listeners}
+          >
+            <GripVertical size={16} aria-hidden />
+          </button>
+        )}
+        {editing ? (
+          <input
+            className="ui-hsez-input"
+            value={titoloSezione}
+            maxLength={60}
+            aria-label="Titolo del blocco"
+            onChange={(e) => setTitoloSezione(e.target.value)}
+            onBlur={rinomina}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+            }}
+          />
+        ) : accordion ? (
+          <button
+            type="button"
+            className="ui-hsez-t"
+            aria-expanded={!compresso}
+            onClick={() => sezione.onToggle(item.key)}
+            title={compresso ? "Mostra le card del blocco" : "Nascondi le card del blocco"}
+          >
+            <ChevronDown size={18} className="ui-hsez-chev" aria-hidden />
+            <span>{item.sezioneConfig.titolo}</span>
+          </button>
+        ) : (
+          <h2 className="ui-hsez-t ui-hsez-fisso">
+            <span>{item.sezioneConfig.titolo}</span>
+          </h2>
+        )}
+        {editing && (
+          <label className="ui-db-check shrink-0" title="Il blocco si apre e si chiude con un clic sul titolo">
+            <input
+              type="checkbox"
+              checked={accordion}
+              onChange={(e) => sezione.onAccordion(item.key, e.target.checked)}
+            />
+            Apri/chiudi
+          </label>
+        )}
+        <span className="ui-hsez-n">
+          {sezione.conteggio} {sezione.conteggio === 1 ? "card" : "card"}
+          {compresso && !editing ? " · nascoste" : ""}
+        </span>
+        {editing && (
+          <button
+            type="button"
+            onClick={() => onRemove(item.key)}
+            className="ui-kc-icon ui-kc-icon-danger"
+            aria-label={`Rimuovi il blocco ${item.sezioneConfig.titolo} (le card restano)`}
+            title="Rimuovi il blocco (le card restano)"
+          >
+            <X size={15} aria-hidden />
+          </button>
+        )}
+      </div>
+    );
+  }
+
+  const isContatore = item.id === "contatore";
+  const isCustom = item.id === "ticket_custom" || isContatore;
   const isNota = item.id === "nota_singola";
   const isBlocco = item.id === "blocco_esterno";
   const configurabile = isCustom || isNota;
   const Component = WIDGET_COMPONENTS[item.id];
   const count = getWidgetCount(item.id, data);
   const coloreAttuale = normalizzaHex(item.colorHex) ?? "";
+
+  // Contatori (card Contatore e card personalizzate in "Solo conteggio"): il
+  // numero sta nell'intestazione, così si vede anche nella card più piccola.
+  const eContatore = isContatore || (isCustom && item.config?.modo === "conteggio");
+  // Calcolo diretto (non un hook: qui siamo dopo dei return anticipati).
+  const numeroContatore =
+    eContatore && item.config
+      ? filtraTicketCard(data.tickets, item.config, data.userId, { senzaLimite: true }).length
+      : null;
 
   // Titolo/descrizione: le card configurabili usano la loro configurazione.
   const riassuntoFiltri = isCustom ? descriviFiltro(item.config?.filtri) : "";
@@ -134,7 +257,9 @@ function WidgetCard({
         ? item.bloccoConfig?.titolo || widget.titolo
         : widget.titolo;
 
-  const descrizione = isCustom
+  const descrizione = eContatore
+    ? riassuntoFiltri || "Tutti i ticket"
+    : isCustom
     ? riassuntoFiltri ||
       `${item.config?.modo ?? "lista"} · ${item.config?.limite ?? 15} ticket`
     : isNota
@@ -165,7 +290,7 @@ function WidgetCard({
     >
       <div
         style={variabiliColoreCard(item) as React.CSSProperties}
-        className={`home-card-surface relative flex h-full min-h-0 flex-col rounded-2xl border p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04),0_8px_24px_-12px_rgba(15,23,42,0.08)] sm:p-5 ${
+        className={`home-card-surface relative flex h-full min-h-0 flex-col rounded-[var(--radius-md)] border p-5 shadow-[var(--shadow-card)] lg:p-6 ${
           editing ? "border-dashed" : ""
         }`}
       >
@@ -180,33 +305,46 @@ function WidgetCard({
               : ""
           }`}
         >
-          <div className="flex min-w-0 items-start gap-2">
+          <div className={`flex min-w-0 items-start gap-2 ${numeroContatore !== null ? "flex-1" : ""}`}>
             {editing && (
               <GripVertical
                 size={16}
-                className="mt-0.5 shrink-0 text-slate-300"
+                className="mt-0.5 shrink-0 text-[color-mix(in_srgb,var(--ui-fg-2)_60%,transparent)]"
                 aria-hidden
               />
             )}
 
+            {numeroContatore !== null ? (
+              // Contatore: solo il titolo scelto (max 2 righe) e il numero sotto.
+              <div className="ui-hc-cnt min-w-0">
+                <h2 className="ui-hcard-title ui-hc-cnt-t" title={titolo}>
+                  {titolo}
+                </h2>
+                <span className="ui-hc-num" aria-label={`${numeroContatore} ticket`}>
+                  {numeroContatore}
+                </span>
+              </div>
+            ) : (
             <div className="min-w-0">
-              <h2 className="truncate text-[13px] font-black uppercase tracking-tight text-slate-800">
+              <h2 className="ui-hcard-title truncate">
                 {titolo}
               </h2>
               <p
-                className="truncate text-[11px] font-bold uppercase tracking-tight text-slate-400"
+                className="ui-meta m-0 truncate text-[12px] text-[var(--ui-fg-2)]"
                 title={descrizione}
               >
                 {descrizione}
               </p>
             </div>
+            )}
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
+            {isBlocco && infoBlocco && !editing && (
+              <AggiornamentoBlocco iso={infoBlocco.aggiornato_il} />
+            )}
             {count !== null && !editing && (
-              <span className="text-2xl font-black tracking-tighter text-slate-900">
-                {count}
-              </span>
+              <span className="ui-hc-num ui-hc-num-sm">{count}</span>
             )}
 
             {editing && (
@@ -214,10 +352,10 @@ function WidgetCard({
                 type="button"
                 onClick={() => setPannelloColori((prev) => !prev)}
                 onPointerDown={(event) => event.stopPropagation()}
-                className={`flex h-7 w-7 items-center justify-center rounded-lg transition ${
+                className={`flex h-7 w-7 items-center justify-center rounded-[var(--radius-md)] transition ${
                   pannelloColori
-                    ? "bg-slate-900 text-[var(--paper-100)]"
-                    : "bg-slate-50 text-slate-400 hover:bg-slate-100"
+                    ? "bg-[var(--ui-ink-bg)] text-[var(--ui-ink-fg)]"
+                    : "bg-[var(--ui-sunken)] text-[var(--ui-fg-2)] hover:bg-[var(--ui-sunken)]"
                 }`}
                 aria-label="Colore della card"
               >
@@ -230,7 +368,7 @@ function WidgetCard({
                 type="button"
                 onClick={() => onEditConfig(item.key)}
                 onPointerDown={(event) => event.stopPropagation()}
-                className="flex h-7 w-7 items-center justify-center rounded-lg bg-slate-50 text-slate-400 transition hover:bg-blue-50 hover:text-[var(--ui-link)]"
+                className="flex h-7 w-7 items-center justify-center rounded-[var(--radius-md)] bg-[var(--ui-sunken)] text-[var(--ui-fg-2)] transition hover:bg-[color-mix(in_srgb,var(--ui-link)_8%,transparent)] hover:text-[var(--ui-link)]"
                 aria-label="Configura card"
               >
                 <Pencil size={13} />
@@ -244,7 +382,7 @@ function WidgetCard({
                 // L'intestazione è la maniglia: fermiamo l'evento per non
                 // avviare un trascinamento quando si clicca la X.
                 onPointerDown={(event) => event.stopPropagation()}
-                className="flex h-7 w-7 items-center justify-center rounded-lg bg-slate-50 text-slate-400 transition hover:bg-red-50 hover:text-red-600"
+                className="flex h-7 w-7 items-center justify-center rounded-[var(--radius-md)] bg-[var(--ui-sunken)] text-[var(--ui-fg-2)] transition hover:bg-[color-mix(in_srgb,var(--st-danger)_10%,transparent)] hover:text-[var(--st-danger)]"
                 aria-label="Rimuovi card"
               >
                 <X size={14} />
@@ -255,7 +393,7 @@ function WidgetCard({
 
         {editing && pannelloColori && (
           <div
-            className="mb-4 shrink-0 rounded-xl border border-slate-200 bg-white/80 p-3"
+            className="mb-4 shrink-0 rounded-[var(--radius-md)] border border-[var(--ui-divider)] bg-[var(--ui-card)] p-3"
             onPointerDown={(event) => event.stopPropagation()}
           >
             <div className="flex flex-wrap items-center gap-1.5">
@@ -277,7 +415,7 @@ function WidgetCard({
                     }}
                     className={`h-5 w-5 rounded-full border transition ${
                       selezionato
-                        ? "ring-2 ring-slate-900 ring-offset-1"
+                        ? "ring-2 ring-[var(--ui-link)] ring-offset-1"
                         : "hover:scale-110"
                     }`}
                     aria-label={`Colore ${colore.label}`}
@@ -287,14 +425,14 @@ function WidgetCard({
             </div>
 
             <div className="mt-3 flex items-center gap-2">
-              <label className="flex cursor-pointer items-center gap-2 text-[11px] font-black uppercase tracking-tight text-slate-500">
+              <label className="flex cursor-pointer items-center gap-2 text-[11px] font-semibold uppercase tracking-tight text-[var(--ui-fg-2)]">
                 <input
                   type="color"
                   value={coloreAttuale || "#3b82f6"}
                   onChange={(event) =>
                     onRecolor(item.key, item.color ?? DEFAULT_WIDGET_COLOR, event.target.value)
                   }
-                  className="h-6 w-8 cursor-pointer rounded border border-slate-200 bg-white p-0.5"
+                  className="h-6 w-8 cursor-pointer rounded border border-[var(--ui-divider)] bg-[var(--ui-card)] p-0.5"
                   aria-label="Colore personalizzato"
                 />
                 Colore libero
@@ -306,14 +444,14 @@ function WidgetCard({
                   onClick={() =>
                     onRecolor(item.key, item.color ?? DEFAULT_WIDGET_COLOR, undefined)
                   }
-                  className="rounded-lg bg-slate-100 px-2 py-1 text-[11px] font-black text-slate-500 transition hover:bg-slate-200"
+                  className="rounded-[var(--radius-md)] bg-[var(--ui-sunken)] px-2 py-1 text-[11px] font-semibold text-[var(--ui-fg-2)] transition hover:bg-[var(--ui-divider)]"
                 >
                   Torna alla palette
                 </button>
               )}
             </div>
 
-            <p className="mt-2 text-[11px] font-medium text-slate-400">
+            <p className="mt-2 text-[11px] font-medium text-[var(--ui-fg-2)]">
               Il colore scelto viene velato: lo sfondo resta chiaro e il testo
               leggibile, anche in tema scuro.
             </p>
@@ -326,12 +464,20 @@ function WidgetCard({
             editing ? "pointer-events-none opacity-60" : ""
           }`}
         >
-          {isCustom ? (
+          {eContatore ? (
+            // Contatore: solo titolo e numero, già nell'intestazione.
+            null
+          ) : isCustom ? (
             <TicketCustom data={data} config={item.config!} />
           ) : isNota ? (
             <NotaCard config={item.notaConfig!} />
           ) : isBlocco && item.bloccoConfig ? (
-            <BloccoEsterno nome={item.bloccoConfig.nome} compatto />
+            <BloccoEsterno
+              nome={item.bloccoConfig.nome}
+              compatto
+              onInfo={setInfoBlocco}
+              mostraAggiornamento={false}
+            />
           ) : (
             <Component data={data} />
           )}
@@ -339,7 +485,7 @@ function WidgetCard({
 
         {editing && (
           <>
-            <div className="mt-2 hidden shrink-0 items-center justify-end gap-2 text-[11px] font-black uppercase tracking-tight text-slate-400 lg:flex">
+            <div className="mt-2 hidden shrink-0 items-center justify-end gap-2 text-[11px] font-semibold uppercase tracking-tight text-[var(--ui-fg-2)] lg:flex">
               {item.larghezza}/{COLONNE_GRIGLIA} col · {item.altezza} righe
             </div>
 
@@ -354,7 +500,7 @@ function WidgetCard({
               onPointerMove={onResizeMove}
               onPointerUp={onResizeEnd}
               onPointerCancel={onResizeEnd}
-              className="absolute bottom-1 right-1 hidden h-5 w-5 cursor-nwse-resize touch-none items-center justify-center rounded text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 lg:flex"
+              className="absolute bottom-1 right-1 hidden h-5 w-5 cursor-nwse-resize touch-none items-center justify-center rounded text-[var(--ui-fg-2)] transition hover:bg-[var(--ui-sunken)] hover:text-[var(--ui-fg)] lg:flex"
               aria-label="Ridimensiona card"
               title="Trascina per cambiare larghezza e altezza"
             >
@@ -410,12 +556,6 @@ export default function HomeDashboard({ data }: Props) {
     larghezza: number;
     altezza: number;
   } | null>(null);
-
-  const [filtroCliente, setFiltroCliente] = useState("");
-  const [filtroTipologia, setFiltroTipologia] = useState("");
-  // "I miei ticket / Tutti" ora è un solo interruttore in cima alla Home:
-  // qui arrivano già i ticket dell'ambito scelto.
-  const soloMiei = false;
 
   /** Clienti e tipologie realmente presenti nei ticket caricati. */
   const opzioniCliente = useMemo(() => {
@@ -475,44 +615,8 @@ export default function HomeDashboard({ data }: Props) {
     return Array.from(nomi).sort((a, b) => a.localeCompare(b));
   }, [data.profili]);
 
-  const opzioniTipologia = useMemo(() => {
-    const tipologie = new Set<string>();
-
-    for (const ticket of data.tickets) {
-      if (ticket.tipologia_ticket) tipologie.add(String(ticket.tipologia_ticket));
-    }
-
-    return Array.from(tipologie).sort((a, b) => a.localeCompare(b));
-  }, [data.tickets]);
-
-  /** I widget lavorano solo sui ticket che passano i filtri. */
-  const datiFiltrati: HomeData = useMemo(() => {
-    const filtraPerAssegnatario = soloMiei && Boolean(data.userId);
-
-    if (!filtroCliente && !filtroTipologia && !filtraPerAssegnatario) {
-      return datiArricchiti;
-    }
-
-    return {
-      ...datiArricchiti,
-      tickets: datiArricchiti.tickets.filter((ticket) => {
-        const okAssegnatario =
-          !filtraPerAssegnatario ||
-          String(ticket.assignee ?? "") === data.userId;
-
-        const okCliente =
-          !filtroCliente || String(ticket.clienti?.nome ?? "") === filtroCliente;
-
-        const okTipologia =
-          !filtroTipologia ||
-          String(ticket.tipologia_ticket ?? "") === filtroTipologia;
-
-        return okAssegnatario && okCliente && okTipologia;
-      }),
-    };
-  }, [datiArricchiti, data.userId, filtroCliente, filtroTipologia, soloMiei]);
-
-  const filtriAttivi = Boolean(filtroCliente || filtroTipologia || soloMiei);
+  /** Le card lavorano sui ticket già filtrati in cima alla Home (ambito, cliente, tipologia). */
+  const datiFiltrati = datiArricchiti;
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
@@ -534,7 +638,36 @@ export default function HomeDashboard({ data }: Props) {
         const json = await res.json();
 
         if (!annullato && json?.ok) {
-          setLayout(normalizeLayout(json.home_widgets));
+          const caricato = normalizeLayout(json.home_widgets);
+          // La parte "di oggi" della Home è diventata card: chi aveva già
+          // personalizzato la Home la trova in cima, una volta sola.
+          const chiave = "myhrm-home-oggi-unita";
+          let giaFatto = true;
+          try {
+            giaFatto = window.localStorage.getItem(chiave) === "1";
+          } catch {
+            giaFatto = true;
+          }
+          const mancano = !caricato.some((i) => ID_CARD_OGGI.includes(i.id));
+          if (!giaFatto && mancano) {
+            const unito = [
+              ...DEFAULT_HOME_LAYOUT.map((i) => ({ ...i })),
+              ...caricato,
+            ];
+            setLayout(unito);
+            void fetch("/api/settings/home", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ home_widgets: unito }),
+            }).catch(() => undefined);
+          } else {
+            setLayout(caricato);
+          }
+          try {
+            window.localStorage.setItem(chiave, "1");
+          } catch {
+            /* archivio del browser non disponibile */
+          }
         }
       } catch (error) {
         console.warn("Layout home non caricato:", error);
@@ -691,9 +824,13 @@ export default function HomeDashboard({ data }: Props) {
     if (!widget) return;
 
     // Le card multiple sono nuove istanze da configurare subito.
-    if (id === "ticket_custom" || id === "nota_singola") {
+    if (id === "ticket_custom" || id === "nota_singola" || id === "contatore") {
       const nuova =
-        id === "ticket_custom" ? creaCardPersonalizzata() : creaCardNota();
+        id === "ticket_custom"
+          ? creaCardPersonalizzata()
+          : id === "contatore"
+            ? creaCardContatore()
+            : creaCardNota();
 
       persist([...layout, nuova]);
       setCatalogOpen(false);
@@ -717,6 +854,57 @@ export default function HomeDashboard({ data }: Props) {
   function removeWidget(key: string) {
     persist(layout.filter((item) => item.key !== key));
   }
+
+  function aggiungiSezione() {
+    persist([...layout, creaSezione()]);
+  }
+
+  function toggleSezione(key: string) {
+    persist(
+      layout.map((item) =>
+        item.key === key && item.sezioneConfig
+          ? { ...item, sezioneConfig: { ...item.sezioneConfig, compresso: !item.sezioneConfig.compresso } }
+          : item
+      )
+    );
+  }
+
+  function accordionSezione(key: string, attivo: boolean) {
+    persist(
+      layout.map((item) =>
+        item.key === key && item.sezioneConfig
+          ? { ...item, sezioneConfig: { ...item.sezioneConfig, accordion: attivo, compresso: attivo ? item.sezioneConfig.compresso : false } }
+          : item
+      )
+    );
+  }
+
+  function rinominaSezione(key: string, titolo: string) {
+    persist(
+      layout.map((item) =>
+        item.key === key && item.sezioneConfig ? { ...item, sezioneConfig: { ...item.sezioneConfig, titolo } } : item
+      )
+    );
+  }
+
+  /** Card nascoste perché il loro blocco è chiuso, e quante card ha ogni blocco. */
+  const { nascoste, contaSezione } = useMemo(() => {
+    const nascoste = new Set<string>();
+    const contaSezione = new Map<string, number>();
+    let corrente: HomeWidgetLayoutItem | null = null;
+    for (const item of layout) {
+      if (item.id === "sezione") {
+        corrente = item;
+        contaSezione.set(item.key, 0);
+        continue;
+      }
+      if (corrente) {
+        contaSezione.set(corrente.key, (contaSezione.get(corrente.key) ?? 0) + 1);
+        if (corrente.sezioneConfig?.accordion && corrente.sezioneConfig.compresso) nascoste.add(item.key);
+      }
+    }
+    return { nascoste, contaSezione };
+  }, [layout]);
 
   function recolorWidget(key: string, color: WidgetColor, hex?: string) {
     const valido = normalizzaHex(hex);
@@ -773,7 +961,7 @@ export default function HomeDashboard({ data }: Props) {
                 "--card-row-lg": 7,
               } as React.CSSProperties
             }
-            className="home-card animate-pulse rounded-2xl border border-slate-200/80 bg-white"
+            className="home-card animate-pulse rounded-[var(--radius-md)] border border-[var(--ui-divider)] bg-[var(--ui-card)]"
           />
         ))}
       </div>
@@ -783,87 +971,42 @@ export default function HomeDashboard({ data }: Props) {
   return (
     <div>
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2 text-[11px] font-black uppercase tracking-[0.25em] text-slate-400">
-          <LayoutGrid size={14} />
-          Control center
-          {saving && <span className="text-slate-300">· salvataggio…</span>}
-          {filtriAttivi && (
-            <span className="rounded-md bg-blue-50 px-1.5 py-0.5 text-[11px] text-[var(--ui-link)]">
-              {datiFiltrati.tickets.length} ticket filtrati
-            </span>
-          )}
-        </div>
+        <p className="ui-meta m-0 flex items-center gap-2 text-[12px] text-[var(--ui-fg-2)]">
+          <LayoutGrid size={14} aria-hidden />
+          {editing ? "Stai modificando la Home" : "Le tue card"}
+          {saving && <span>· salvataggio…</span>}
+        </p>
 
         <div className="flex flex-wrap items-center gap-2">
-
-          <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 shadow-sm">
-            <SlidersHorizontal size={13} className="shrink-0 text-slate-400" />
-
-            <select
-              value={filtroCliente}
-              onChange={(event) => setFiltroCliente(event.target.value)}
-              className="max-w-[150px] cursor-pointer bg-transparent text-xs font-bold text-slate-700 outline-none"
-              aria-label="Filtra per cliente"
-            >
-              <option value="">Tutti i clienti</option>
-              {opzioniCliente.map((cliente) => (
-                <option key={cliente} value={cliente}>
-                  {cliente}
-                </option>
-              ))}
-            </select>
-
-            <span className="text-slate-200">|</span>
-
-            <select
-              value={filtroTipologia}
-              onChange={(event) => setFiltroTipologia(event.target.value)}
-              className="max-w-[150px] cursor-pointer bg-transparent text-xs font-bold text-slate-700 outline-none"
-              aria-label="Filtra per tipologia"
-            >
-              <option value="">Tutte le tipologie</option>
-              {opzioniTipologia.map((tipologia) => (
-                <option key={tipologia} value={tipologia}>
-                  {tipologia}
-                </option>
-              ))}
-            </select>
-
-            {(filtroCliente || filtroTipologia) && (
-              <button
-                type="button"
-                onClick={() => {
-                  setFiltroCliente("");
-                  setFiltroTipologia("");
-                }}
-                className="flex h-5 w-5 items-center justify-center rounded-md text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
-                aria-label="Azzera filtri"
-              >
-                <X size={12} />
-              </button>
-            )}
-          </div>
 
           {editing && (
             <>
               <button
                 type="button"
                 onClick={() => setCatalogOpen((prev) => !prev)}
-                className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-black text-slate-700 shadow-sm transition hover:bg-slate-50"
+                className={`ui-btn ui-btn-sm ${catalogOpen ? "ui-btn-ink" : "ui-btn-ghost"}`}
+                aria-expanded={catalogOpen}
               >
                 <Plus size={14} />
                 Aggiungi card
-                {disponibili.length > 0 && (
-                  <span className="rounded-md bg-slate-100 px-1.5 text-[11px]">
-                    {disponibili.length}
-                  </span>
-                )}
+                {disponibili.length > 0 && <span>({disponibili.length})</span>}
+              </button>
+
+              <button
+                type="button"
+                onClick={aggiungiSezione}
+                className="ui-btn ui-btn-sm ui-btn-ghost"
+                title="Un titolo che raggruppa le card che lo seguono: trascinalo dove vuoi"
+              >
+                <Rows3 size={14} />
+                Nuovo blocco
               </button>
 
               <button
                 type="button"
                 onClick={() => persist(DEFAULT_HOME_LAYOUT)}
-                className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-black text-slate-500 shadow-sm transition hover:bg-slate-50"
+                className="ui-btn ui-btn-sm ui-btn-ghost"
+                title="Torna alla Home predefinita (le card di oggi)"
               >
                 <RotateCcw size={14} />
                 Ripristina
@@ -877,11 +1020,8 @@ export default function HomeDashboard({ data }: Props) {
               setEditing((prev) => !prev);
               setCatalogOpen(false);
             }}
-            className={`inline-flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-black shadow-sm transition ${
-              editing
-                ? "bg-slate-900 text-[var(--paper-100)] hover:bg-slate-800"
-                : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-            }`}
+            className={`ui-btn ui-btn-sm ${editing ? "ui-btn-primary" : "ui-btn-ghost"}`}
+            aria-pressed={editing}
           >
             {editing ? <Check size={14} /> : <Settings2 size={14} />}
             {editing ? "Fine" : "Personalizza"}
@@ -890,39 +1030,41 @@ export default function HomeDashboard({ data }: Props) {
       </div>
 
       {editing && (
-        <p className="mb-4 text-[11px] font-bold text-slate-400">
+        <p className="mb-4 text-[13px] text-[var(--ui-fg-2)]">
           Trascina una card dall&apos;intestazione per riordinarla, oppure
           l&apos;angolo in basso a destra per cambiarne larghezza e altezza.
-          Le dimensioni valgono da schermo grande: su tablet e telefono le card
-          si adattano da sole.
+          Con <b>Nuovo blocco</b> crei un titolo che raggruppa le card che lo
+          seguono: fuori dalla modifica si apre e si chiude con un clic.
         </p>
       )}
 
       {editing && catalogOpen && (
-        <div className="mb-5 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm sm:p-5">
+        <div className="ui-card mb-5 !p-4 sm:!p-5">
           {disponibili.length === 0 ? (
-            <p className="text-xs font-bold text-slate-400">
+            <p className="text-[13px] text-[var(--ui-fg-2)]">
               Hai già aggiunto tutte le card disponibili.
             </p>
           ) : (
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {disponibili.map((widget) => (
-                <button
-                  key={widget.id}
-                  type="button"
-                  onClick={() => addWidget(widget.id)}
-                  className="rounded-xl border border-slate-100 bg-slate-50/60 p-4 text-left transition hover:border-[var(--ui-link)]/30 hover:bg-blue-50/40"
-                >
-                  <span className="text-[11px] font-black uppercase tracking-[0.2em] text-slate-400">
-                    {widget.gruppo}
-                  </span>
-                  <p className="mt-1 text-[13px] font-black text-slate-800">
-                    {widget.titolo}
-                  </p>
-                  <p className="mt-0.5 text-[11px] font-medium text-slate-500">
-                    {widget.descrizione}
-                  </p>
-                </button>
+            <div className="flex flex-col gap-5">
+              {Array.from(new Set(disponibili.map((w) => w.gruppo))).map((gruppo) => (
+                <section key={gruppo} aria-label={gruppo}>
+                  <h3 className="ui-label mb-2">{gruppo}</h3>
+                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                    {disponibili
+                      .filter((w) => w.gruppo === gruppo)
+                      .map((widget) => (
+                        <button
+                          key={widget.id}
+                          type="button"
+                          onClick={() => addWidget(widget.id)}
+                          className="ui-hcat"
+                        >
+                          <span className="ui-hcat-t">{widget.titolo}</span>
+                          <span className="ui-hcat-d">{widget.descrizione}</span>
+                        </button>
+                      ))}
+                  </div>
+                </section>
               ))}
             </div>
           )}
@@ -930,8 +1072,8 @@ export default function HomeDashboard({ data }: Props) {
       )}
 
       {layout.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center">
-          <p className="text-sm font-bold text-slate-500">
+        <div className="ui-empty">
+          <p className="m-0 text-[14px] text-[var(--ui-fg-2)]">
             Nessuna card sulla home.
           </p>
           <button
@@ -940,7 +1082,7 @@ export default function HomeDashboard({ data }: Props) {
               setEditing(true);
               setCatalogOpen(true);
             }}
-            className="mt-3 inline-flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2 text-xs font-black text-[var(--paper-100)]"
+            className="ui-btn ui-btn-sm ui-btn-primary mt-3"
           >
             <Plus size={14} />
             Aggiungi la prima card
@@ -962,7 +1104,7 @@ export default function HomeDashboard({ data }: Props) {
             strategy={rectSortingStrategy}
           >
             <div ref={gridRef} className="home-grid">
-              {layout.map((item) => {
+              {layout.filter((item) => editing || !nascoste.has(item.key)).map((item) => {
                 // Durante il trascinamento della maniglia si mostrano le
                 // dimensioni in corso, che vengono salvate solo al rilascio.
                 const conAnteprima =
@@ -986,6 +1128,16 @@ export default function HomeDashboard({ data }: Props) {
                     onResizeStart={iniziaRidimensiona}
                     onResizeMove={muoviRidimensiona}
                     onResizeEnd={fineRidimensiona}
+                    sezione={
+                      item.id === "sezione"
+                        ? {
+                            conteggio: contaSezione.get(item.key) ?? 0,
+                            onToggle: toggleSezione,
+                            onRinomina: rinominaSezione,
+                            onAccordion: accordionSezione,
+                          }
+                        : undefined
+                    }
                   />
                 );
               })}
@@ -994,10 +1146,8 @@ export default function HomeDashboard({ data }: Props) {
 
           <DragOverlay>
             {activeTitolo && (
-              <div className="rounded-2xl border border-[var(--ui-link)]/30 bg-white p-5 shadow-2xl">
-                <p className="text-[13px] font-black uppercase tracking-tight text-slate-800">
-                  {activeTitolo}
-                </p>
+              <div className="ui-card !p-5 shadow-[var(--shadow-lg)] ring-1 ring-[var(--ui-link)]">
+                <p className="ui-hcard-title m-0">{activeTitolo}</p>
               </div>
             )}
           </DragOverlay>
@@ -1015,7 +1165,7 @@ export default function HomeDashboard({ data }: Props) {
         />
       )}
 
-      {cardInModifica?.id === "ticket_custom" && cardInModifica.config && (
+      {(cardInModifica?.id === "ticket_custom" || cardInModifica?.id === "contatore") && cardInModifica.config && (
         <CustomCardEditor
           config={cardInModifica.config}
           clienti={opzioniCliente}
@@ -1025,6 +1175,7 @@ export default function HomeDashboard({ data }: Props) {
             setEditKey(null);
           }}
           onClose={() => setEditKey(null)}
+          soloConteggio={cardInModifica.id === "contatore"}
         />
       )}
     </div>

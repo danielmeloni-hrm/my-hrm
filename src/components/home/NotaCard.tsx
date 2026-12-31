@@ -204,7 +204,7 @@ export default function NotaCard({ config }: { config: NotaCardConfig }) {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center gap-2 py-8 text-xs font-bold text-slate-400">
+      <div className="flex items-center justify-center gap-2 py-8 text-[13px] font-medium text-[var(--ui-fg-2)]">
         <Loader2 size={14} className="animate-spin" />
         Carico la nota…
       </div>
@@ -213,7 +213,7 @@ export default function NotaCard({ config }: { config: NotaCardConfig }) {
 
   if (!noteId) {
     return (
-      <p className="py-6 text-center text-[11px] font-bold text-slate-400">
+      <p className="py-6 text-center text-[12px] font-medium text-[var(--ui-fg-2)]">
         Nessuna nota scelta. Entra in modifica e usa la matita sulla card per
         sceglierne una.
       </p>
@@ -222,7 +222,7 @@ export default function NotaCard({ config }: { config: NotaCardConfig }) {
 
   if (!nota) {
     return (
-      <p className="py-6 text-center text-[11px] font-bold text-slate-400">
+      <p className="py-6 text-center text-[12px] font-medium text-[var(--ui-fg-2)]">
         {errore
           ? `Nota non caricata: ${errore}`
           : "La nota collegata non esiste più. Scegline un'altra dalla matita."}
@@ -237,7 +237,7 @@ export default function NotaCard({ config }: { config: NotaCardConfig }) {
   return (
     <div className="flex h-full min-h-0 flex-col gap-2">
       <div className="flex shrink-0 items-center justify-between gap-2">
-        <span className="truncate text-[11px] font-bold text-slate-400">
+        <span className="truncate text-[12px] font-medium text-[var(--ui-fg-2)]">
           {new Date(nota.updated_at).toLocaleString("it-IT", {
             day: "2-digit",
             month: "2-digit",
@@ -256,7 +256,7 @@ export default function NotaCard({ config }: { config: NotaCardConfig }) {
 
         <Link
           href="/note_board"
-          className="inline-flex shrink-0 items-center gap-1 text-[11px] font-black uppercase tracking-tight text-slate-400 transition hover:text-[var(--ui-link)]"
+          className="inline-flex shrink-0 items-center gap-1 text-[12px] font-medium text-[var(--ui-fg-2)] transition hover:text-[var(--ui-link)]"
           title="Apri il note board"
         >
           Note board
@@ -265,7 +265,7 @@ export default function NotaCard({ config }: { config: NotaCardConfig }) {
       </div>
 
       {errore && (
-        <p className="shrink-0 rounded-lg bg-red-50 px-2 py-1 text-[11px] font-bold text-red-600">
+        <p className="shrink-0 rounded-[var(--radius-md)] bg-[color-mix(in_srgb,var(--st-danger)_10%,transparent)] px-2 py-1 text-[12px] font-medium text-[var(--st-danger)]">
           {errore}
         </p>
       )}
@@ -276,10 +276,10 @@ export default function NotaCard({ config }: { config: NotaCardConfig }) {
             value={bozza}
             onChange={(event) => cambiaContenuto(event.target.value)}
             placeholder="Scrivi qui…"
-            className="min-h-0 flex-1 resize-none rounded-xl border border-slate-200 bg-white/80 p-3 text-[12px] leading-relaxed text-slate-700 outline-none focus:border-[var(--ui-link)]"
+            className="min-h-0 flex-1 resize-none rounded-[var(--radius-md)] border border-[var(--ui-divider)] bg-[var(--ui-card)] p-3 text-[12px] leading-relaxed text-[var(--ui-fg)] outline-none focus:border-[var(--ui-link)]"
           />
         ) : (
-          <div className="min-h-0 flex-1 overflow-y-auto whitespace-pre-wrap rounded-xl border border-slate-200 bg-white/80 p-3 text-[12px] leading-relaxed text-slate-700">
+          <div className="min-h-0 flex-1 overflow-y-auto whitespace-pre-wrap rounded-[var(--radius-md)] border border-[var(--ui-divider)] bg-[var(--ui-card)] p-3 text-[12px] leading-relaxed text-[var(--ui-fg)]">
             {nota.content || "—"}
           </div>
         )
@@ -287,22 +287,22 @@ export default function NotaCard({ config }: { config: NotaCardConfig }) {
         <div className="flex min-h-0 flex-1 flex-col gap-2">
           <div className="min-h-0 flex-1 space-y-1 overflow-y-auto">
             {todoItems.length === 0 ? (
-              <p className="py-4 text-center text-[11px] font-bold text-slate-300">
+              <p className="py-4 text-center text-[12px] font-medium text-[color-mix(in_srgb,var(--ui-fg-2)_60%,transparent)]">
                 Nessuna voce.
               </p>
             ) : (
               todoItems.map((item) => (
                 <div
                   key={item.id}
-                  className="group flex items-start gap-2 rounded-lg px-1 py-1 transition hover:bg-white/70"
+                  className="group flex items-start gap-2 rounded-[var(--radius-md)] px-1 py-1 transition hover:bg-[var(--ui-card)]"
                 >
                   <button
                     type="button"
                     onClick={() => spuntaTodo(item.id)}
                     disabled={!modificabile}
                     className={`mt-0.5 shrink-0 transition ${
-                      item.done ? "text-emerald-600" : "text-slate-300"
-                    } ${modificabile ? "hover:text-emerald-600" : "cursor-default"}`}
+                      item.done ? "text-[var(--st-ok)]" : "text-[color-mix(in_srgb,var(--ui-fg-2)_60%,transparent)]"
+                    } ${modificabile ? "hover:text-[var(--st-ok)]" : "cursor-default"}`}
                     aria-label={item.done ? "Da fare" : "Fatto"}
                   >
                     {item.done ? (
@@ -315,8 +315,8 @@ export default function NotaCard({ config }: { config: NotaCardConfig }) {
                   <span
                     className={`min-w-0 flex-1 break-words text-[12px] ${
                       item.done
-                        ? "text-slate-400 line-through"
-                        : "text-slate-700"
+                        ? "text-[var(--ui-fg-2)] line-through"
+                        : "text-[var(--ui-fg)]"
                     }`}
                   >
                     {item.text}
@@ -326,7 +326,7 @@ export default function NotaCard({ config }: { config: NotaCardConfig }) {
                     <button
                       type="button"
                       onClick={() => rimuoviTodo(item.id)}
-                      className="shrink-0 text-slate-300 opacity-0 transition group-hover:opacity-100 hover:text-red-500"
+                      className="shrink-0 text-[color-mix(in_srgb,var(--ui-fg-2)_60%,transparent)] opacity-0 transition group-hover:opacity-100 hover:text-[var(--st-danger)]"
                       aria-label="Elimina voce"
                     >
                       <Trash2 size={13} />
@@ -349,14 +349,14 @@ export default function NotaCard({ config }: { config: NotaCardConfig }) {
                   }
                 }}
                 placeholder="Aggiungi una voce…"
-                className="min-w-0 flex-1 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-[11px] outline-none focus:border-[var(--ui-link)]"
+                className="min-w-0 flex-1 rounded-[var(--radius-md)] border border-[var(--ui-divider)] bg-[var(--ui-card)] px-2 py-1.5 text-[12px] outline-none focus:border-[var(--ui-link)]"
               />
 
               <button
                 type="button"
                 onClick={() => void aggiungiTodo()}
                 disabled={!nuovoTodo.trim()}
-                className="shrink-0 rounded-lg bg-[var(--cobalt-500)] p-1.5 text-[var(--paper-100)] transition disabled:opacity-40"
+                className="shrink-0 rounded-[var(--radius-md)] bg-[var(--cobalt-500)] p-1.5 text-[var(--ui-ink-fg)] transition disabled:opacity-40"
                 aria-label="Aggiungi voce"
               >
                 <Plus size={13} />
