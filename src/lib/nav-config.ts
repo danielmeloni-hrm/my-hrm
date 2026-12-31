@@ -102,25 +102,6 @@ export const NAV_GROUPS: NavGroup[] = [
       { name: 'Password Vault', path: '/password', Icon: KeyRound },
     ],
   },
-  {
-    name: 'ServiceNow',
-    Icon: LayoutList,
-    external: true,
-    items: [
-      {
-        name: 'Sprint su ServiceNow',
-        path: 'https://esselunga.service-now.com/rm_story_list.do?sysparm_view=unified_agile_board&sysparm_query=^ORDERBYglobal_rank^sprint=acddf36f2beef2d0bad7f0b16e91bfd1^assignment_group=4ea500b11bee0914efde5421604bcb5d',
-        Icon: KanbanSquare,
-        external: true,
-      },
-      {
-        name: 'Opex su ServiceNow',
-        path: 'https://esselunga.service-now.com/rm_story_list.do?sysparm_view=unified_agile_board&sysparm_query=^ORDERBYglobal_rank^sprint=c424047b2be236d0bad7f0b16e91bffe^assignment_group=6b47e7723385fa18cf0f7e282e5c7b6d',
-        Icon: Columns3,
-        external: true,
-      },
-    ],
-  },
 ]
 
 export const ALL_NAV_ITEMS: NavItem[] = NAV_GROUPS.flatMap((g) => g.items)

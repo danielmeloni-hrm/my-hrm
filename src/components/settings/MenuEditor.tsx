@@ -1,6 +1,7 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { createContext, useContext, useEffect, useMemo, useState } from 'react'
+import type { LucideIcon } from 'lucide-react'
 import {
   DndContext,
   KeyboardSensor,
@@ -20,13 +21,14 @@ import {
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { ArrowDown, ArrowUp, ExternalLink, EyeOff, GripVertical, Link2, Plus, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, Check, ExternalLink, EyeOff, GripVertical, Link2, Pencil, Plus, RotateCcw, Trash2 } from 'lucide-react'
 import {
   ID_NASCOSTE,
   MAX_CATEGORIE,
   MAX_LINK,
   MAX_NOME_CATEGORIA,
   MAX_NOME_LINK,
+  MAX_NOME_PAGINA,
   MENU_ICONS,
   configPredefinita,
   iconaCategoria,
@@ -36,6 +38,7 @@ import {
   vocePerPath,
   type LinkPersonale,
   type MenuConfig,
+  type Personalizzazione,
 } from '@/lib/menu-config'
 import { MENU_EVENT, leggiMenu } from '@/lib/menu-config-client'
 import { confirmDialog } from '@/lib/dialogs'
@@ -46,6 +49,17 @@ import { toast } from '@/lib/toast'
 /* ------------------------------------------------------------------ */
 
 type Contenitori = Record<string, string[]>
+
+/** Nomi e icone personalizzati, condivisi tra le voci senza passarli a mano. */
+type CtxPersonalizza = {
+  personalizza: Record<string, Personalizzazione>
+  inModifica: string | null
+  setInModifica: (path: string | null) => void
+  cambia: (path: string, patch: Personalizzazione) => void
+  ripristina: (path: string) => void
+  rinominaLink: (path: string, nome: string) => void
+}
+const PersonalizzaContext = createContext<CtxPersonalizza | null>(null)
 
 function contenitoriDa(config: MenuConfig): Contenitori {
   const c: Contenitori = { [ID_NASCOSTE]: [...config.nascoste] }
@@ -74,15 +88,21 @@ function VoceMenu({
 }) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } =
     useSortable({ id: path })
-  const voce = vocePerPath(path, link)
-  if (!voce) return null
+  const ctx = useContext(PersonalizzaContext)
+  const pers = ctx?.personalizza ?? {}
+  const voce = vocePerPath(path, link, pers)
+  const originale = vocePerPath(path, link)
+  if (!voce || !originale) return null
   const { Icon } = voce
+  const eLink = path.startsWith('link:')
+  const aperta = ctx?.inModifica === path
+  const personalizzata = !!(pers[path]?.icona || (!eLink && pers[path]?.nome))
 
   return (
     <li
       ref={setNodeRef}
       style={{ transform: CSS.Transform.toString(transform), transition }}
-      className={`flex min-h-[44px] items-center gap-2 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--ui-card)] py-1 pl-1 pr-2 ${
+      className={`flex min-h-[44px] flex-wrap items-center gap-2 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--ui-card)] py-1 pl-1 pr-2 ${
         isDragging ? 'relative z-10 opacity-80 shadow-[var(--shadow-lg)]' : ''
       }`}
     >
@@ -100,7 +120,20 @@ function VoceMenu({
       <span className="min-w-0 flex-1 truncate text-[14px]" title={voce.external ? voce.path : undefined}>
         {voce.name}
         {voce.external && <span className="ui-meta ml-1.5 text-[11px] text-[var(--ui-fg-2)]">link</span>}
+        {personalizzata && !eLink && voce.name !== originale.name && (
+          <span className="ui-meta ml-1.5 text-[11px] text-[var(--ui-fg-2)]">({originale.name})</span>
+        )}
       </span>
+      <button
+        type="button"
+        className="ui-icon-btn !h-8 !w-8 shrink-0"
+        aria-label={aperta ? `Chiudi modifica di ${voce.name}` : `Rinomina o cambia icona di ${voce.name}`}
+        aria-expanded={aperta}
+        title="Nome e icona"
+        onClick={() => ctx?.setInModifica(aperta ? null : path)}
+      >
+        {aperta ? <Check className="h-4 w-4" strokeWidth={1.5} aria-hidden /> : <Pencil className="h-4 w-4" strokeWidth={1.5} aria-hidden />}
+      </button>
       <label className="sr-only" htmlFor={`sposta-${path}`}>
         Sposta {voce.name} in
       </label>
@@ -116,7 +149,66 @@ function VoceMenu({
           </option>
         ))}
       </select>
+      {aperta && ctx && (
+        <ModificaVoce path={path} nome={voce.name} nomeOriginale={originale.name} Icon={Icon} eLink={eLink} ctx={ctx} />
+      )}
     </li>
+  )
+}
+
+function ModificaVoce({
+  path,
+  nome,
+  nomeOriginale,
+  Icon,
+  eLink,
+  ctx,
+}: {
+  path: string
+  nome: string
+  nomeOriginale: string
+  Icon: LucideIcon
+  eLink: boolean
+  ctx: CtxPersonalizza
+}) {
+  const p = ctx.personalizza[path] ?? {}
+  const idNome = `nome-voce-${path.replace(/\W+/g, '-')}`
+  return (
+    <div className="flex w-full basis-full flex-wrap items-center gap-2 border-t border-[var(--ui-divider)] pb-1 pl-10 pt-2">
+      <SceltaIcona
+        valore={p.icona ?? ''}
+        nomeCategoria={nome}
+        IconaCorrente={Icon}
+        onChange={(icona) => ctx.cambia(path, { icona })}
+      />
+      <label htmlFor={idNome} className="sr-only">
+        Nome nel menu
+      </label>
+      <input
+        id={idNome}
+        className="ui-pill-field h-9 min-w-[160px] flex-1 text-[14px]"
+        value={eLink ? nome : p.nome ?? ''}
+        placeholder={nomeOriginale}
+        maxLength={MAX_NOME_PAGINA}
+        onChange={(e) => (eLink ? ctx.rinominaLink(path, e.target.value) : ctx.cambia(path, { nome: e.target.value }))}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === 'Escape') {
+            e.preventDefault()
+            ctx.setInModifica(null)
+          }
+        }}
+      />
+      <button
+        type="button"
+        className="ui-btn"
+        data-variant="ghost"
+        disabled={!p.icona && (eLink || !p.nome)}
+        onClick={() => ctx.ripristina(path)}
+      >
+        <RotateCcw className="h-4 w-4" strokeWidth={1.5} aria-hidden />
+        {eLink ? 'Icona originale' : 'Ripristina'}
+      </button>
+    </div>
   )
 }
 
@@ -168,13 +260,16 @@ function SceltaIcona({
   valore,
   nomeCategoria,
   onChange,
+  IconaCorrente,
 }: {
   valore: string
   nomeCategoria: string
   onChange: (icona: string) => void
+  /** Icona mostrata quando non ne è scelta una (per le pagine: quella originale). */
+  IconaCorrente?: LucideIcon
 }) {
   const [aperta, setAperta] = useState(false)
-  const Icona = iconaCategoria(valore)
+  const Icona = IconaCorrente && !MENU_ICONS[valore] ? IconaCorrente : iconaCategoria(valore)
   const idPannello = `icone-${nomeCategoria.replace(/\W+/g, '-')}-${valore}`
 
   return (
@@ -182,7 +277,7 @@ function SceltaIcona({
       <button
         type="button"
         className="ui-icon-btn"
-        aria-label={`Icona di ${nomeCategoria}: ${MENU_ICONS[valore]?.etichetta ?? 'Elenco'}. Cambia icona`}
+        aria-label={`Icona di ${nomeCategoria}: ${MENU_ICONS[valore]?.etichetta ?? (IconaCorrente ? 'originale' : 'Elenco')}. Cambia icona`}
         aria-expanded={aperta}
         aria-controls={idPannello}
         onClick={() => setAperta((v) => !v)}
@@ -195,7 +290,7 @@ function SceltaIcona({
           id={idPannello}
           role="group"
           aria-label={`Icone per ${nomeCategoria}`}
-          className="absolute left-0 top-[calc(100%+6px)] z-30 grid w-[248px] grid-cols-6 gap-1 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--ui-card)] p-2 shadow-[var(--shadow-lg)]"
+          className="absolute left-0 top-[calc(100%+6px)] z-30 grid max-h-[260px] w-[248px] grid-cols-6 gap-1 overflow-y-auto rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--ui-card)] p-2 shadow-[var(--shadow-lg)]"
           onKeyDown={(e) => {
             if (e.key === 'Escape') setAperta(false)
           }}
@@ -243,11 +338,15 @@ export default function MenuEditor() {
   const [nuovoUrl, setNuovoUrl] = useState('')
   const [nuovoGruppo, setNuovoGruppo] = useState('')
   const [erroreLink, setErroreLink] = useState('')
+  const [personalizza, setPersonalizza] = useState<Record<string, Personalizzazione>>({})
+  const [inModifica, setInModifica] = useState<string | null>(null)
 
   const applica = (config: MenuConfig) => {
     setGruppi(config.gruppi.map((g) => ({ ...g })))
     setContenitori(contenitoriDa(config))
     setLink((config.link ?? []).map((l) => ({ ...l })))
+    setPersonalizza({ ...(config.personalizza ?? {}) })
+    setInModifica(null)
   }
 
   // Configurazione salvata, oppure il menu predefinito con le vecchie
@@ -444,7 +543,31 @@ export default function MenuEditor() {
     gruppi: gruppi.map((g) => ({ ...g, nome: g.nome.trim(), voci: contenitori[g.id] ?? [] })),
     nascoste: contenitori[ID_NASCOSTE] ?? [],
     link: link.map((l) => ({ ...l, nome: l.nome.trim(), url: l.url.trim() })),
+    personalizza: Object.fromEntries(
+      Object.entries(personalizza)
+        .map(([k, v]) => [k, { ...(v.nome?.trim() ? { nome: v.nome.trim() } : {}), ...(v.icona ? { icona: v.icona } : {}) }] as const)
+        .filter(([, v]) => v.nome || v.icona)
+    ),
   })
+
+  const ctxPersonalizza: CtxPersonalizza = {
+    personalizza,
+    inModifica,
+    setInModifica,
+    cambia: (path, patch) => {
+      setPersonalizza((prev) => ({ ...prev, [path]: { ...prev[path], ...patch } }))
+      segna()
+    },
+    ripristina: (path) => {
+      setPersonalizza((prev) => {
+        const next = { ...prev }
+        delete next[path]
+        return next
+      })
+      segna()
+    },
+    rinominaLink: (path, nome) => aggiornaLink(path.slice('link:'.length), { nome }),
+  }
 
   const salva = async () => {
     const config = configCorrente()
@@ -535,7 +658,8 @@ export default function MenuEditor() {
       <p className="m-0 text-sm text-[var(--ui-fg-2)]">
         Crea le categorie, scegli la loro icona e trascina le pagine dove preferisci. Con la tastiera:
         porta il focus sulla maniglia, premi Spazio, usa le frecce e di nuovo Spazio; oppure usa il
-        menu “Sposta in”. Le pagine fra le nascoste non compaiono nel menu.
+        menu “Sposta in”. Con la matita accanto a una pagina scegli il nome e l’icona che preferisci.
+        Le pagine fra le nascoste non compaiono nel menu.
       </p>
 
       {tabellaMancante && (
@@ -546,6 +670,7 @@ export default function MenuEditor() {
         </p>
       )}
 
+      <PersonalizzaContext.Provider value={ctxPersonalizza}>
       <DndContext
         sensors={sensors}
         collisionDetection={closestCorners}
@@ -664,6 +789,7 @@ export default function MenuEditor() {
           </section>
         </div>
       </DndContext>
+      </PersonalizzaContext.Provider>
 
       <section className="flex flex-col gap-3 rounded-[var(--radius-md)] border border-[var(--border)] p-3" aria-labelledby="link-esterni-titolo">
         <div className="flex items-center gap-2">
