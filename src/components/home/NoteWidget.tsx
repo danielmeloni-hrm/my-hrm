@@ -45,19 +45,19 @@ const NOTE_TYPES: {
     type: "text",
     label: "Testo",
     icon: StickyNote,
-    activeClass: "bg-[#0e639c] text-[var(--paper-100)]",
+    activeClass: "bg-[#0e639c] text-[var(--ui-ink-fg)]",
   },
   {
     type: "todo",
     label: "To do",
     icon: CheckSquare,
-    activeClass: "bg-[#5a3ea7] text-[var(--paper-100)]",
+    activeClass: "bg-[#5a3ea7] text-[var(--ui-ink-fg)]",
   },
   {
     type: "taskmanager",
     label: "Task",
     icon: FileText,
-    activeClass: "bg-[#7a5c00] text-[var(--paper-100)]",
+    activeClass: "bg-[#7a5c00] text-[var(--ui-ink-fg)]",
   },
 ];
 
@@ -283,7 +283,7 @@ export default function NoteWidget() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center gap-2 py-10 text-xs font-bold text-slate-400">
+      <div className="flex items-center justify-center gap-2 py-10 text-[13px] font-medium text-[var(--ui-fg-2)]">
         <Loader2 size={14} className="animate-spin" />
         Carico le note…
       </div>
@@ -292,7 +292,7 @@ export default function NoteWidget() {
 
   if (!userId) {
     return (
-      <p className="py-8 text-center text-[11px] font-bold uppercase tracking-widest text-slate-400">
+      <p className="py-8 text-center text-[12px] font-medium text-[var(--ui-fg-2)]">
         Accedi per vedere le tue note
       </p>
     );
@@ -312,15 +312,15 @@ export default function NoteWidget() {
               type="button"
               onClick={() => setFiltroTipo(attivo ? null : type)}
               title={`Filtra: ${label}`}
-              className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11px] font-black transition ${
+              className={`flex items-center gap-1.5 rounded-[var(--radius-md)] px-2.5 py-1.5 text-[12px] font-semibold transition ${
                 attivo
                   ? activeClass
-                  : "bg-slate-50 text-slate-500 hover:bg-slate-100"
+                  : "bg-[var(--ui-sunken)] text-[var(--ui-fg-2)] hover:bg-[var(--ui-sunken)]"
               }`}
             >
               <Icon size={13} />
               {label}
-              <span className={attivo ? "opacity-70" : "text-slate-400"}>
+              <span className={attivo ? "opacity-70" : "text-[var(--ui-fg-2)]"}>
                 {totale}
               </span>
             </button>
@@ -331,7 +331,7 @@ export default function NoteWidget() {
           type="button"
           onClick={() => createNote(filtroTipo ?? "text")}
           title="Crea una nuova nota"
-          className="ml-auto flex items-center gap-1 rounded-lg bg-slate-900 px-2.5 py-1.5 text-[11px] font-black text-[var(--paper-100)] transition hover:bg-slate-800"
+          className="ml-auto flex items-center gap-1 rounded-[var(--radius-md)] bg-[var(--ui-ink-bg)] px-2.5 py-1.5 text-[12px] font-semibold text-[var(--ui-ink-fg)] transition hover:opacity-90"
         >
           <Plus size={13} />
           Nuova
@@ -344,7 +344,7 @@ export default function NoteWidget() {
           value={noteAttivaId ?? ""}
           onChange={(event) => setNoteAttivaId(event.target.value || null)}
           disabled={noteFiltrate.length === 0}
-          className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 outline-none transition focus:border-[var(--ui-link)] disabled:opacity-50"
+          className="min-w-0 flex-1 rounded-[var(--radius-md)] border border-[var(--ui-divider)] bg-[var(--ui-card)] px-3 py-2 text-[13px] font-medium text-[var(--ui-fg)] outline-none transition focus:border-[var(--ui-link)] disabled:opacity-50"
         >
           {noteFiltrate.length === 0 && <option value="">Nessuna nota</option>}
 
@@ -358,22 +358,22 @@ export default function NoteWidget() {
         <Link
           href="/note_board"
           title="Apri la board delle note"
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-50 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--radius-md)] bg-[var(--ui-sunken)] text-[var(--ui-fg-2)] transition hover:bg-[var(--ui-sunken)] hover:text-[var(--ui-fg)]"
         >
           <ExternalLink size={14} />
         </Link>
       </div>
 
       {errore && (
-        <p className="rounded-lg bg-red-50 px-3 py-2 text-[11px] font-bold text-red-600">
+        <p className="rounded-[var(--radius-md)] bg-[color-mix(in_srgb,var(--st-danger)_10%,transparent)] px-3 py-2 text-[12px] font-medium text-[var(--st-danger)]">
           {errore}
         </p>
       )}
 
       {/* Contenuto */}
       {!noteAttiva ? (
-        <div className="rounded-xl border border-dashed border-slate-200 py-8 text-center">
-          <p className="text-[11px] font-bold uppercase tracking-widest text-slate-400">
+        <div className="rounded-[var(--radius-md)] border border-dashed border-[var(--ui-divider)] py-8 text-center">
+          <p className="text-[12px] font-medium text-[var(--ui-fg-2)]">
             Nessuna nota di questo tipo
           </p>
         </div>
@@ -381,7 +381,7 @@ export default function NoteWidget() {
         <div className="space-y-2">
           <div className="max-h-[200px] space-y-1.5 overflow-y-auto pr-1">
             {(noteAttiva.todo_items ?? []).length === 0 && (
-              <p className="py-4 text-center text-[11px] font-bold text-slate-400">
+              <p className="py-4 text-center text-[12px] font-medium text-[var(--ui-fg-2)]">
                 Lista vuota
               </p>
             )}
@@ -389,7 +389,7 @@ export default function NoteWidget() {
             {(noteAttiva.todo_items ?? []).map((item) => (
               <div
                 key={item.id}
-                className="group flex items-center gap-2 rounded-lg border border-slate-100 px-2.5 py-1.5"
+                className="group flex items-center gap-2 rounded-[var(--radius-md)] border border-[var(--ui-divider)] px-2.5 py-1.5"
               >
                 <input
                   type="checkbox"
@@ -399,8 +399,8 @@ export default function NoteWidget() {
                 />
 
                 <span
-                  className={`min-w-0 flex-1 truncate text-xs font-semibold ${
-                    item.done ? "text-slate-300 line-through" : "text-slate-700"
+                  className={`min-w-0 flex-1 truncate text-[13px] font-semibold ${
+                    item.done ? "text-[color-mix(in_srgb,var(--ui-fg-2)_60%,transparent)] line-through" : "text-[var(--ui-fg)]"
                   }`}
                 >
                   {item.text}
@@ -409,7 +409,7 @@ export default function NoteWidget() {
                 <button
                   type="button"
                   onClick={() => removeTodo(item.id)}
-                  className="shrink-0 text-slate-200 transition hover:text-red-500 group-hover:text-slate-400"
+                  className="shrink-0 text-[color-mix(in_srgb,var(--ui-fg-2)_60%,transparent)] transition hover:text-[var(--st-danger)] group-hover:text-[var(--ui-fg-2)]"
                   aria-label="Elimina voce"
                 >
                   <Trash2 size={12} />
@@ -429,14 +429,14 @@ export default function NoteWidget() {
                 }
               }}
               placeholder="Aggiungi una voce…"
-              className="min-w-0 flex-1 rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold outline-none transition focus:border-[var(--ui-link)]"
+              className="min-w-0 flex-1 rounded-[var(--radius-md)] border border-[var(--ui-divider)] px-3 py-2 text-[13px] font-semibold outline-none transition focus:border-[var(--ui-link)]"
             />
 
             <button
               type="button"
               onClick={addTodo}
               disabled={!nuovoTodo.trim()}
-              className="rounded-xl bg-slate-900 px-3 text-xs font-black text-[var(--paper-100)] transition hover:bg-slate-800 disabled:opacity-40"
+              className="rounded-[var(--radius-md)] bg-[var(--ui-ink-bg)] px-3 text-[13px] font-semibold text-[var(--ui-ink-fg)] transition hover:opacity-90 disabled:opacity-40"
             >
               <Plus size={14} />
             </button>
@@ -447,11 +447,11 @@ export default function NoteWidget() {
           value={bozza}
           onChange={(event) => handleContentChange(event.target.value)}
           placeholder="Scrivi qui le note importanti…"
-          className="min-h-[180px] w-full resize-y rounded-xl border border-slate-200 bg-white p-3 text-xs font-medium leading-relaxed text-slate-800 outline-none transition focus:border-[var(--ui-link)]"
+          className="min-h-[180px] w-full resize-y rounded-[var(--radius-md)] border border-[var(--ui-divider)] bg-[var(--ui-card)] p-3 text-[13px] font-medium leading-relaxed text-[var(--ui-fg)] outline-none transition focus:border-[var(--ui-link)]"
         />
       )}
 
-      <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-tight text-slate-300">
+      <div className="flex items-center justify-between text-[12px] font-medium text-[color-mix(in_srgb,var(--ui-fg-2)_60%,transparent)]">
         <span>
           {noteAttiva
             ? `Aggiornata il ${new Date(noteAttiva.updated_at).toLocaleDateString(
@@ -463,7 +463,7 @@ export default function NoteWidget() {
 
         {salvataggio === "saving" && <span>Salvataggio…</span>}
         {salvataggio === "saved" && (
-          <span className="text-emerald-500">Salvato</span>
+          <span className="text-[var(--st-ok)]">Salvato</span>
         )}
       </div>
     </div>

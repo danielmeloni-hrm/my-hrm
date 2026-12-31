@@ -1,5 +1,6 @@
 'use client'
 
+import Link from 'next/link'
 import { useEffect, useMemo, useState } from 'react'
 import { createClient } from '@/lib/supabase'
 import AppPage from '@/components/ui/AppPage'
@@ -205,6 +206,24 @@ export default function SettingsPage() {
                 </button>
               </div>
             </form>
+          </section>
+
+          <section className="ui-card" aria-labelledby="s-widget" style={{ gridColumn: '1 / -1' }}>
+            <div className="ui-card-head">
+              <h2 id="s-widget" className="ui-card-title">
+                Widget
+              </h2>
+              <span className="ui-meta">Home e dashboard</span>
+            </div>
+            <div className="flex flex-wrap items-center gap-3 border-t border-[var(--border-strong)] pt-4">
+              <p className="m-0 flex-1 text-sm text-[var(--ui-fg-2)]">
+                Il catalogo dei widget di MyHRM e dei blocchi generati dall&apos;AI: anteprima, Home, dashboard e nuovi
+                widget dall&apos;AI.
+              </p>
+              <Link href="/settings/widget" className="ui-btn ui-btn-sm ui-btn-primary">
+                Gestisci widget
+              </Link>
+            </div>
           </section>
 
           <section className="ui-card" aria-labelledby="s-menu" style={{ gridColumn: '1 / -1' }}>

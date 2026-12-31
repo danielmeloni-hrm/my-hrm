@@ -16,6 +16,15 @@ import {
 } from "recharts";
 import { AlertTriangle, CheckCircle2, Inbox } from "lucide-react";
 import NoteWidget from "./NoteWidget";
+import RigaTicket, { type TonoRiga } from "./RigaTicket";
+import {
+  CodeLavoro,
+  KpiRiepilogo,
+  PrioritaOggi,
+  ProssimiRilasci,
+  TodoOggi,
+  type Ambito,
+} from "./HomeOverview";
 import JobMonitorWidget from "@/components/widget/JobMonitorWidget";
 import StatoSistemaWidget from "@/components/widget/StatoSistemaWidget";
 import LinkRapidiWidget from "@/components/widget/LinkRapidiWidget";
@@ -32,6 +41,7 @@ import {
   isBloccatoDaBusiness,
   isPingScaduto,
   isTicketAperto,
+  isTicketChiuso,
   isTicketFermo,
   isTicketUrgente,
   filtraTicketCard,
@@ -43,9 +53,12 @@ import {
 } from "@/lib/home-widgets";
 
 export type HomeData = {
+  /** Ticket già filtrati dalla pagina (I miei / Tutto il team e Cliente). */
   tickets: TicketLike[];
   profili: TicketLike[];
   userId: string | null;
+  /** Ambito scelto in alto: serve alle etichette del riepilogo. */
+  ambito?: Ambito;
 };
 
 type WidgetProps = {
@@ -59,8 +72,8 @@ type WidgetProps = {
 function WidgetEmpty({ testo }: { testo: string }) {
   return (
     <div className="flex flex-col items-center justify-center gap-2 py-8 text-center">
-      <CheckCircle2 size={28} className="text-emerald-500/30" />
-      <p className="text-[11px] font-bold uppercase tracking-widest text-slate-400">
+      <CheckCircle2 size={28} className="text-[color-mix(in_srgb,var(--st-ok)_55%,transparent)]" aria-hidden />
+      <p className="m-0 text-[13px] text-[var(--ui-fg-2)]">
         {testo}
       </p>
     </div>
@@ -76,52 +89,26 @@ function TicketRow({
   badge?: string;
   badgeTone?: "slate" | "red" | "amber" | "blue" | "emerald";
 }) {
-  const tones: Record<string, string> = {
-    slate: "bg-slate-100 text-slate-600",
-    red: "bg-red-50 text-red-600 border border-red-100",
-    amber: "bg-amber-50 text-amber-700 border border-amber-100",
-    blue: "bg-blue-50 text-blue-700 border border-blue-100",
-    emerald: "bg-emerald-50 text-emerald-700 border border-emerald-100",
+  const toni: Record<string, TonoRiga> = {
+    slate: undefined,
+    red: "danger",
+    amber: "honey",
+    blue: "link",
+    emerald: "ok",
   };
 
   return (
-    <Link
-      href={`/ticket/${ticket.id}`}
-      className="flex items-center justify-between gap-3 rounded-xl border border-slate-100 px-3 py-2.5 transition hover:border-slate-300 hover:bg-slate-50"
-    >
-      <div className="min-w-0">
-        <div className="flex items-center gap-2">
-          {ticket.n_tag && (
-            <span className="text-[11px] font-black uppercase tracking-tight text-slate-400">
-              {ticket.n_tag}
-            </span>
-          )}
-          {ticket.clienti?.nome && (
-            <span className="truncate text-[11px] font-bold uppercase tracking-tight text-slate-300">
-              {ticket.clienti.nome}
-            </span>
-          )}
-        </div>
-
-        <p className="truncate text-[13px] font-semibold text-slate-800">
-          {ticket.titolo}
-        </p>
-      </div>
-
-      {badge && (
-        <span
-          className={`shrink-0 rounded-lg px-2 py-1 text-[11px] font-black ${tones[badgeTone]}`}
-        >
-          {badge}
-        </span>
-      )}
-    </Link>
+    <RigaTicket
+      ticket={ticket}
+      stato
+      badge={badge}
+      tono={toni[badgeTone]}
+      meta={[ticket.clienti?.nome ?? ""]}
+    />
   );
 }
 
-/**
- * Riga estesa: tag · titolo · cliente su una riga, nota importante sotto.
- */
+/** Come TicketRow, con la nota importante sotto. */
 function TicketRowConNota({
   ticket,
   badge,
@@ -131,64 +118,20 @@ function TicketRowConNota({
   badge?: string;
   badgeTone?: "amber" | "red";
 }) {
-  const nota = String(ticket.note_importanti ?? "").trim();
-
-  const tones: Record<string, string> = {
-    amber: "bg-amber-50 text-amber-700 border border-amber-100",
-    red: "bg-red-50 text-red-600 border border-red-100",
-  };
-
   return (
-    <Link
-      href={`/ticket/${ticket.id}`}
-      className="block rounded-xl border border-slate-100 px-3 py-2.5 transition hover:border-slate-300 hover:bg-slate-50"
-    >
-      <div className="flex items-start justify-between gap-3">
-        <p className="min-w-0 flex-1 text-[13px] font-semibold text-slate-800">
-          {ticket.n_tag && (
-            <span className="font-black text-slate-400">{ticket.n_tag}</span>
-          )}
-          {ticket.n_tag && <span className="text-slate-300"> — </span>}
-          {ticket.titolo}
-          {ticket.clienti?.nome && (
-            <>
-              <span className="text-slate-300"> — </span>
-              <span className="font-bold uppercase tracking-tight text-slate-400">
-                {ticket.clienti.nome}
-              </span>
-            </>
-          )}
-        </p>
-
-        {badge && (
-          <span
-            className={`shrink-0 rounded-lg px-2 py-1 text-[11px] font-black ${tones[badgeTone]}`}
-          >
-            {badge}
-          </span>
-        )}
-      </div>
-
-      {nota ? (
-        <p className="mt-1 line-clamp-2 text-[11px] font-medium leading-snug text-slate-500">
-          <span className="font-black uppercase tracking-tight text-slate-400">
-            Nota:{" "}
-          </span>
-          {nota}
-        </p>
-      ) : (
-        <p className="mt-1 text-[11px] font-bold uppercase tracking-tight text-slate-300">
-          Nessuna nota importante
-        </p>
-      )}
-    </Link>
+    <RigaTicket
+      ticket={ticket}
+      stato
+      badge={badge}
+      tono={badgeTone === "red" ? "danger" : "honey"}
+      meta={[ticket.clienti?.nome ?? ""]}
+      nota={ticket.note_importanti}
+    />
   );
 }
 
 function ScrollList({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="max-h-[320px] space-y-2 overflow-y-auto pr-1">{children}</div>
-  );
+  return <div className="flex flex-col gap-2">{children}</div>;
 }
 
 /* ------------------------------------------------------------------ */
@@ -426,11 +369,11 @@ function NotificheImportanti({ data }: WidgetProps) {
         <Link
           key={ticket.id}
           href={`/ticket/${ticket.id}`}
-          className="block rounded-xl border border-slate-100 px-3 py-2.5 transition hover:border-slate-300 hover:bg-slate-50"
+          className="ui-hrow block"
         >
           <div className="flex items-center gap-2">
-            <AlertTriangle size={13} className="shrink-0 text-amber-500" />
-            <p className="truncate text-[13px] font-semibold text-slate-800">
+            <AlertTriangle size={13} className="shrink-0 text-[var(--ui-meta-honey)]" />
+            <p className="truncate text-[13px] font-semibold text-[var(--ui-fg)]">
               {ticket.n_tag ? `${ticket.n_tag} — ` : ""}
               {ticket.titolo}
             </p>
@@ -440,7 +383,7 @@ function NotificheImportanti({ data }: WidgetProps) {
             {motivi.map((motivo) => (
               <span
                 key={motivo}
-                className="rounded-md bg-amber-50 px-1.5 py-0.5 text-[11px] font-black uppercase tracking-tight text-amber-700"
+                className="rounded-[var(--radius-md)] bg-[color-mix(in_srgb,var(--st-warn)_12%,transparent)] px-1.5 py-0.5 text-[12px] font-medium text-[var(--ui-meta-honey)]"
               >
                 {motivo}
               </span>
@@ -493,33 +436,33 @@ function CaricoTeam({ data }: WidgetProps) {
       {carico.map((persona) => (
         <div key={persona.id} className="space-y-1.5">
           <div className="flex items-center justify-between gap-3">
-            <span className="truncate text-[13px] font-bold text-slate-800">
+            <span className="truncate text-[13px] font-medium text-[var(--ui-fg)]">
               {persona.nome}
             </span>
 
-            <div className="flex shrink-0 items-center gap-1.5 text-[11px] font-black">
+            <div className="flex shrink-0 items-center gap-1.5 text-[12px] font-semibold">
               {persona.urgenti > 0 && (
-                <span className="rounded-md bg-red-50 px-1.5 py-0.5 text-red-600">
+                <span className="rounded-[var(--radius-md)] bg-[color-mix(in_srgb,var(--st-danger)_10%,transparent)] px-1.5 py-0.5 text-[var(--st-danger)]">
                   {persona.urgenti} urg
                 </span>
               )}
               {persona.fermi > 0 && (
-                <span className="rounded-md bg-amber-50 px-1.5 py-0.5 text-amber-700">
+                <span className="rounded-[var(--radius-md)] bg-[color-mix(in_srgb,var(--st-warn)_12%,transparent)] px-1.5 py-0.5 text-[var(--ui-meta-honey)]">
                   {persona.fermi} fermi
                 </span>
               )}
-              <span className="text-slate-900">{persona.aperti}</span>
+              <span className="text-[var(--ui-fg)]">{persona.aperti}</span>
             </div>
           </div>
 
-          <div className="h-2 overflow-hidden rounded-full bg-slate-100">
+          <div className="h-2 overflow-hidden rounded-full bg-[var(--ui-sunken)]">
             <div
               className="h-full rounded-full bg-[var(--cobalt-500)]"
               style={{ width: `${(persona.aperti / massimo) * 100}%` }}
             />
           </div>
 
-          <p className="text-[11px] font-bold uppercase tracking-tight text-slate-400">
+          <p className="text-[12px] font-medium text-[var(--ui-fg-2)]">
             Avanzamento medio {persona.avanzamentoMedio}% · {persona.inLavorazione}{" "}
             in lavorazione
           </p>
@@ -592,8 +535,8 @@ function GraficoTempi({ data }: WidgetProps) {
   if (tempi.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center gap-2 py-10 text-center">
-        <Inbox size={28} className="text-slate-200" />
-        <p className="text-[11px] font-bold uppercase tracking-widest text-slate-400">
+        <Inbox size={28} className="text-[color-mix(in_srgb,var(--ui-fg-2)_60%,transparent)]" />
+        <p className="text-[12px] font-medium text-[var(--ui-fg-2)]">
           Nessun ticket chiuso da analizzare
         </p>
       </div>
@@ -608,10 +551,10 @@ function GraficoTempi({ data }: WidgetProps) {
   return (
     <div>
       <div className="mb-3 flex items-baseline gap-2">
-        <span className="text-3xl font-black tracking-tighter text-slate-900">
+        <span className="text-3xl font-semibold tracking-tighter text-[var(--ui-fg)]">
           {media}
         </span>
-        <span className="text-[11px] font-bold uppercase tracking-widest text-slate-400">
+        <span className="text-[12px] font-medium text-[var(--ui-fg-2)]">
           giorni medi di risoluzione
         </span>
       </div>
@@ -648,6 +591,45 @@ function GraficoTempi({ data }: WidgetProps) {
 /* ------------------------------------------------------------------ */
 
 /* ------------------------------------------------------------------ */
+/* Contatore: solo il numero, in stile KPI                             */
+/* ------------------------------------------------------------------ */
+
+export function ContatoreTicket({
+  data,
+  config,
+  numeroInTesta = false,
+}: {
+  data: HomeData;
+  config: CustomCardConfig;
+  /** Il numero è già nell'intestazione della card: qui solo proporzione e barra. */
+  numeroInTesta?: boolean;
+}) {
+  const { trovati, base } = useMemo(() => {
+    const trovati = filtraTicketCard(data.tickets, config, data.userId, { senzaLimite: true }).length;
+    // Il confronto: i ticket aperti (o tutti) dell'ambito scelto in alto.
+    const base = config.soloAperti
+      ? data.tickets.filter((t) => !isTicketChiuso(t)).length
+      : data.tickets.length;
+    return { trovati, base };
+  }, [data.tickets, data.userId, config]);
+
+  const quota = base > 0 ? Math.round((trovati / base) * 100) : 0;
+  const ambito = data.ambito === "tutti" ? "del team" : "tuoi";
+
+  return (
+    <div className="ui-cnt" data-in-testa={numeroInTesta || undefined} role="group" aria-label={`${trovati} ticket`}>
+      {!numeroInTesta && <span className="num">{trovati}</span>}
+      <span className="ui-cnt-meta">
+        {trovati === 1 ? "ticket" : "ticket"} · {quota}% dei {base} {config.soloAperti ? "aperti" : "visibili"} {ambito}
+      </span>
+      <span className="ui-cnt-bar" aria-hidden>
+        <span style={{ width: `${Math.min(100, quota)}%` }} />
+      </span>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
 /* Card personalizzata                                                 */
 /* ------------------------------------------------------------------ */
 
@@ -664,38 +646,23 @@ export function TicketCustom({
   );
 
   if (config.modo === "conteggio") {
-    return (
-      <div className="flex flex-col items-center justify-center py-6">
-        <span className="text-4xl font-black tracking-tighter text-slate-900">
-          {ticket.length}
-        </span>
-        <span className="mt-1 text-[11px] font-bold uppercase tracking-widest text-slate-400">
-          ticket
-        </span>
-      </div>
-    );
+    return <ContatoreTicket data={data} config={config} />;
   }
 
   if (ticket.length === 0) {
     return <WidgetEmpty testo="Nessun ticket con questi filtri" />;
   }
 
-  const campi = config.campi.length > 0 ? config.campi : ["stato"];
+  const campi = config.campi.length > 0 ? config.campi : ["n_tag", "titolo"];
 
   if (config.modo === "tabella") {
     return (
-      <div className="max-h-[340px] overflow-auto">
-        <table className="w-full border-collapse text-sm">
+      <div className="ui-table-wrap" data-no-top-scroll>
+        <table className="ui-table">
           <thead>
-            <tr className="border-b border-slate-100 text-left">
-              <th className="py-2 pr-2 text-[11px] font-black uppercase tracking-tight text-slate-400">
-                Ticket
-              </th>
+            <tr>
               {campi.map((campo) => (
-                <th
-                  key={campo}
-                  className="px-2 py-2 text-[11px] font-black uppercase tracking-tight text-slate-400"
-                >
+                <th key={campo} scope="col">
                   {etichettaCampoCard(campo)}
                 </th>
               ))}
@@ -703,23 +670,20 @@ export function TicketCustom({
           </thead>
           <tbody>
             {ticket.map((t) => (
-              <tr
-                key={t.id}
-                className="border-b border-slate-50 last:border-0 hover:bg-slate-50/60"
-              >
-                <td className="py-2 pr-2">
-                  <Link
-                    href={`/ticket/${t.id}`}
-                    className="font-semibold text-[var(--ui-link)] hover:underline"
-                  >
-                    {t.n_tag || t.titolo || "—"}
-                  </Link>
-                </td>
-                {campi.map((campo) => (
-                  <td key={campo} className="px-2 py-2 text-slate-600">
-                    {valoreCampoCard(t, campo)}
-                  </td>
-                ))}
+              <tr key={t.id}>
+                {campi.map((campo, i) =>
+                  i === 0 ? (
+                    <td key={campo} className={campo === "n_tag" ? "tag nowrap" : undefined}>
+                      <Link href={`/ticket/${t.id}`} className="ui-row-link">
+                        {valoreCampoCard(t, campo)}
+                      </Link>
+                    </td>
+                  ) : (
+                    <td key={campo} className={campo === "n_tag" ? "tag nowrap" : undefined}>
+                      {valoreCampoCard(t, campo)}
+                    </td>
+                  )
+                )}
               </tr>
             ))}
           </tbody>
@@ -728,42 +692,29 @@ export function TicketCustom({
     );
   }
 
-  // Modalità lista
-  return (
-    <div className="max-h-[340px] space-y-2 overflow-y-auto pr-1">
-      {ticket.map((t) => (
-        <Link
-          key={t.id}
-          href={`/ticket/${t.id}`}
-          className="block rounded-xl border border-slate-100 px-3 py-2.5 transition hover:border-slate-300 hover:bg-slate-50"
-        >
-          <div className="flex items-center gap-2">
-            {t.n_tag && (
-              <span className="text-[11px] font-black uppercase tracking-tight text-slate-400">
-                {t.n_tag}
-              </span>
-            )}
-            <p className="truncate text-[13px] font-semibold text-slate-800">
-              {t.titolo || "—"}
-            </p>
-          </div>
+  // Modalità lista: la stessa riga delle altre card. Stato e priorità vanno
+  // a destra, la nota importante sotto, gli altri campi sulla riga di
+  // informazioni, nell'ordine scelto nell'editor.
+  const speciali = new Set(["n_tag", "titolo", "stato", "priorita", "note_importanti"]);
+  const altri = campi.filter((c) => !speciali.has(c));
 
-          {campi.length > 0 && (
-            <div className="mt-1 flex flex-wrap gap-1.5">
-              {campi.map((campo) => (
-                <span
-                  key={campo}
-                  className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[11px] font-bold text-slate-600"
-                >
-                  <span className="text-slate-400">
-                    {etichettaCampoCard(campo)}:{" "}
-                  </span>
-                  {valoreCampoCard(t, campo)}
-                </span>
-              ))}
-            </div>
-          )}
-        </Link>
+  return (
+    <div className="flex flex-col gap-2">
+      {ticket.map((t) => (
+        <RigaTicket
+          key={t.id}
+          ticket={t}
+          mostraTag={campi.includes("n_tag")}
+          mostraTitolo={campi.includes("titolo")}
+          stato={campi.includes("stato")}
+          priorita={campi.includes("priorita")}
+          nota={campi.includes("note_importanti") ? t.note_importanti : null}
+          meta={altri.map((campo) => {
+            const valore = valoreCampoCard(t, campo);
+            if (valore === "—") return "";
+            return config.mostraEtichette ? `${etichettaCampoCard(campo)} ${valore}` : valore;
+          })}
+        />
       ))}
     </div>
   );
@@ -773,6 +724,13 @@ export const WIDGET_COMPONENTS: Record<
   HomeWidgetId,
   (props: WidgetProps) => React.ReactElement
 > = {
+  kpi_riepilogo: ({ data }) => (
+    <KpiRiepilogo tickets={data.tickets} userId={data.userId} ambito={data.ambito} />
+  ),
+  priorita_oggi: ({ data }) => <PrioritaOggi tickets={data.tickets} userId={data.userId} />,
+  todo_oggi: ({ data }) => <TodoOggi userId={data.userId} />,
+  prossimi_rilasci: ({ data }) => <ProssimiRilasci tickets={data.tickets} userId={data.userId} />,
+  code_lavoro: ({ data }) => <CodeLavoro tickets={data.tickets} userId={data.userId} />,
   attivita_assegnate: AttivitaAssegnate,
   ticket_urgenti: TicketUrgenti,
   sla_in_scadenza: SlaInScadenza,
@@ -794,6 +752,10 @@ export const WIDGET_COMPONENTS: Record<
   link_rapidi: () => <LinkRapidiWidget />,
   // Gestita a parte in HomeDashboard: riceve il nome del blocco.
   blocco_esterno: () => <></>,
+  // Blocco di card: lo disegna HomeDashboard (titolo chiudibile).
+  sezione: () => <></>,
+  // Gestito in HomeDashboard: riceve la configurazione dei filtri.
+  contatore: () => <></>,
 };
 
 /** Contatore mostrato nell'intestazione della card. */

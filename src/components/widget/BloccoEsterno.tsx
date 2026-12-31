@@ -18,28 +18,51 @@ function temaAttuale(): 'chiaro' | 'scuro' {
   return typeof document !== 'undefined' && document.documentElement.classList.contains('dark') ? 'scuro' : 'chiaro'
 }
 
+/** "Aggiornato 31/12, 11:52" (rosso se più vecchio di 2 ore), per l'angolo in alto a destra di una card. */
+export function AggiornamentoBlocco({ iso }: { iso: string }) {
+  const [adesso, setAdesso] = useState(() => Date.now())
+  useEffect(() => {
+    const t = setInterval(() => setAdesso(Date.now()), 60_000)
+    return () => clearInterval(t)
+  }, [])
+  const ore = oreDa(iso, adesso)
+  const vecchio = ore > ORE_PRIMA_DI_AVVISARE
+  const quando = new Date(iso).toLocaleString('it-IT', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
+  return (
+    <span
+      className="ui-bl-meta"
+      data-vecchio={vecchio || undefined}
+      title={vecchio ? `Non aggiornato da ${Math.floor(ore)} ore` : `Aggiornato il ${quando}`}
+    >
+      {vecchio ? `Fermo da ${Math.floor(ore)} h · ` : 'Agg. '}
+      {quando}
+    </span>
+  )
+}
+
 export default function BloccoEsterno({
   nome,
   compatto = false,
   onInfo,
+  mostraAggiornamento = true,
 }: {
   nome: string
   compatto?: boolean
   /** Per chi mostra il titolo: riceve titolo e data quando arrivano. */
   onInfo?: (info: InfoBlocco | null) => void
+  /** false quando l'ora di aggiornamento la mostra già l'intestazione della card. */
+  mostraAggiornamento?: boolean
 }) {
   const [info, setInfo] = useState<InfoBlocco | null>(null)
   const [stato, setStato] = useState<'carico' | 'ok' | 'assente' | 'errore'>('carico')
   const [messaggio, setMessaggio] = useState<string | null>(null)
   const [altezza, setAltezza] = useState<number | null>(null)
   const [tema, setTema] = useState<'chiaro' | 'scuro'>('chiaro')
-  const [adesso, setAdesso] = useState(() => Date.now())
   const frame = useRef<HTMLIFrameElement | null>(null)
   const onInfoRef = useRef(onInfo)
   onInfoRef.current = onInfo
 
   const controlla = useCallback(async () => {
-    setAdesso(Date.now())
     try {
       const res = await fetch(`/api/blocchi/${nome}?info=1`, { cache: 'no-store' })
       if (res.status === 401 || res.status === 403) {
@@ -106,12 +129,15 @@ export default function BloccoEsterno({
     )
   }
 
-  const ore = oreDa(info.aggiornato_il, adesso)
-  const vecchio = ore > ORE_PRIMA_DI_AVVISARE
   const src = `/api/blocchi/${nome}?v=${encodeURIComponent(info.aggiornato_il)}&tema=${tema}${compatto ? '&compatto=1' : ''}`
 
   return (
     <div className="ui-bl">
+      {mostraAggiornamento && (
+        <div className="ui-bl-top">
+          <AggiornamentoBlocco iso={info.aggiornato_il} />
+        </div>
+      )}
       <iframe
         ref={frame}
         key={src}
@@ -123,10 +149,6 @@ export default function BloccoEsterno({
         className="ui-bl-frame"
         style={{ height: altezza ?? (compatto ? 220 : 360) }}
       />
-      <p className="ui-bl-meta" data-vecchio={vecchio || undefined}>
-        {vecchio ? `Non aggiornato da ${Math.floor(ore)} ore · ` : 'Aggiornato '}
-        {new Date(info.aggiornato_il).toLocaleString('it-IT', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}
-      </p>
     </div>
   )
 }

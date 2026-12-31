@@ -3781,3 +3781,719 @@ button.ui-kc-icon.ui-kc-icon-danger:hover {
 .ui-bl-meta[data-vecchio] {
   color: var(--st-danger);
 }
+
+/* ── Catalogo widget (Impostazioni › Widget) ───────────────────────── */
+.ui-wc-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+  gap: 14px;
+  align-items: stretch;
+}
+.ui-card.ui-wc {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px;
+  overflow: visible;
+}
+.ui-wc[data-origine="ai"] {
+  border-top: 3px solid color-mix(in srgb, var(--ui-meta-honey) 70%, transparent);
+}
+.ui-wc-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+.ui-wc-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--ui-link) 12%, transparent);
+  color: var(--ui-link);
+}
+.ui-wc-prev {
+  position: relative;
+}
+.ui-wc-prev > button[aria-expanded="true"] {
+  color: var(--ui-link);
+  background: color-mix(in srgb, var(--ui-link) 12%, transparent);
+}
+.ui-wc-pop {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(460px, 88vw);
+  padding: 12px;
+  border: 1px solid var(--ui-divider);
+  border-radius: var(--radius-md);
+  background: var(--ui-card);
+  box-shadow: var(--shadow-lg);
+}
+.ui-wc-pop-t {
+  margin: 0;
+  color: var(--ui-fg-2);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.ui-wc-pop-body {
+  max-height: 340px;
+  overflow: auto;
+}
+.ui-wc-title {
+  margin: 4px 0 0;
+  color: var(--ui-fg);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.ui-wc-desc {
+  flex: 1;
+  margin: 0;
+  color: var(--ui-fg-2);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.ui-wc-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ui-wc-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+  padding-top: 10px;
+  border-top: 1px solid var(--ui-divider);
+}
+.ui-wc-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  padding: 0 4px 0 10px;
+  border: 1px solid var(--ui-divider);
+  border-radius: var(--radius-pill);
+  color: var(--ui-fg-2);
+  font-size: 12px;
+}
+.ui-wc-add select {
+  max-width: 150px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.ui-wc-tagbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+button.ui-chip {
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+}
+button.ui-chip[aria-pressed="true"] {
+  border-color: var(--ui-link);
+  background: var(--ui-link);
+  color: var(--ui-card);
+}
+
+/* Passi nel pannello "Nuovi widget dall'AI" */
+.ui-nb-passi {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 12px 12px 12px 32px;
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--ui-link) 7%, transparent);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+/* ── Dashboard personale (/dashboard_widget) ───────────────────────── */
+.ui-db-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--ui-divider);
+}
+.ui-db-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 0 16px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--ui-fg-2);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+.ui-db-tab:hover {
+  color: var(--ui-fg);
+}
+.ui-db-tab.is-active {
+  border-color: var(--ui-link);
+  color: var(--ui-link);
+  font-weight: 600;
+}
+.ui-db-tab-input {
+  width: 180px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+}
+.ui-db-tab-add {
+  border-style: dashed;
+  border-color: var(--ui-divider);
+}
+.ui-db-area {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.ui-db-area[data-modifica] {
+  padding: 12px;
+  border: 1px dashed var(--ui-divider);
+  border-radius: var(--radius-md);
+}
+.ui-db-area-h {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.ui-db-area-t {
+  margin: 8px 0 0;
+  color: var(--ui-fg);
+  font-size: 17px;
+  font-weight: 600;
+}
+.ui-input.ui-db-area-input {
+  min-height: 38px;
+  max-width: 320px;
+  flex: 1 1 200px;
+  padding: 0 12px;
+  font-weight: 600;
+}
+.ui-db-grid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 14px;
+}
+.ui-card.ui-db-cell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  grid-column: span var(--db-col, 6);
+  height: var(--db-h, 380px);
+  min-width: 0;
+  padding: 14px;
+  overflow: hidden;
+}
+.ui-db-cell[data-trascina] {
+  z-index: 20;
+  opacity: 0.85;
+  box-shadow: var(--shadow-lg);
+}
+.ui-db-cell-h {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+}
+.ui-db-cell-t {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  color: var(--ui-fg);
+  font-size: 14px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ui-db-grip {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--ui-fg-2);
+  cursor: grab;
+}
+.ui-db-grip:active {
+  cursor: grabbing;
+}
+.ui-db-cell-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.ui-db-cell-tools select {
+  min-height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--ui-field-border);
+  border-radius: var(--radius-pill);
+  background: var(--ui-card);
+  color: var(--ui-fg);
+  font-size: 12px;
+}
+.ui-db-cell-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+.ui-db-cell-body[aria-hidden="true"] {
+  pointer-events: none;
+  opacity: 0.55;
+}
+.ui-db-vuota {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 120px;
+  border: 1px dashed var(--ui-field-border);
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--ui-fg-2);
+  font: inherit;
+  cursor: pointer;
+}
+.ui-db-vuota:hover {
+  border-color: var(--ui-link);
+  color: var(--ui-link);
+}
+@media (max-width: 1023px) {
+  .ui-card.ui-db-cell {
+    grid-column: span 6;
+  }
+  .ui-card.ui-db-cell[data-col="larga"] {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 639px) {
+  .ui-card.ui-db-cell {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Dashboard: altezza automatica, maniglia di ridimensionamento, ora di aggiornamento */
+.ui-card.ui-db-cell[data-auto] {
+  height: auto;
+  min-height: 160px;
+}
+.ui-db-cell[data-auto] .ui-db-cell-body {
+  overflow: visible;
+}
+.ui-db-cell[data-ridimensiona] {
+  z-index: 15;
+  outline: 2px solid var(--ui-link);
+  outline-offset: 2px;
+}
+.ui-db-resize {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background:
+    linear-gradient(135deg, transparent 0 45%, var(--ui-fg-2) 45% 52%, transparent 52% 64%, var(--ui-fg-2) 64% 71%, transparent 71%);
+  cursor: nwse-resize;
+  touch-action: none;
+  opacity: 0.7;
+}
+.ui-db-resize:hover,
+.ui-db-resize:focus-visible {
+  opacity: 1;
+  outline: 2px solid var(--ui-link);
+  outline-offset: 1px;
+}
+.ui-db-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  font-size: 12px;
+  color: var(--ui-fg-2);
+}
+.ui-db-cell-h .ui-bl-meta {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.ui-bl-top {
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* ── Home: card "di oggi" dentro la griglia ────────────────────────── */
+.ui-oggi {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.ui-kpis.ui-kpis-card {
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 12px;
+}
+.ui-kpis-card .ui-kpi {
+  padding: 14px 16px;
+  border-radius: var(--radius-md);
+  background: var(--ui-sunken);
+}
+.ui-kpis-card .ui-kpi:hover {
+  transform: none;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ui-link) 35%, transparent);
+}
+.ui-kpis-card .ui-kpi .num {
+  font-size: 36px;
+}
+.ui-lanes.ui-lanes-card {
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+.ui-lanes-card .ui-lane {
+  padding: 14px;
+  border-radius: var(--radius-md);
+  background: var(--ui-sunken);
+}
+
+/* ── Home: blocchi di card e catalogo "Aggiungi card" ──────────────── */
+.home-card.ui-hsez {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  min-height: 52px;
+  padding: 0 2px 8px;
+  border-bottom: 1px solid var(--border-strong, var(--ui-divider));
+}
+.ui-hsez[data-modifica] {
+  align-items: center;
+  padding: 8px 10px;
+  border: 1px dashed var(--ui-field-border);
+  border-radius: var(--radius-md);
+}
+.ui-hsez-t {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ui-display, var(--ui-fg));
+  font: inherit;
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+}
+.ui-hsez-t > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ui-hsez-chev {
+  flex-shrink: 0;
+  color: var(--ui-fg-2);
+  transition: transform 0.18s var(--ui-ease, ease);
+}
+.ui-hsez[data-compresso] .ui-hsez-chev {
+  transform: rotate(-90deg);
+}
+.ui-hsez-t:hover .ui-hsez-chev {
+  color: var(--ui-link);
+}
+.ui-hsez-input {
+  min-width: 0;
+  flex: 1;
+  min-height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--ui-field-border);
+  border-radius: var(--radius-md);
+  background: var(--ui-card);
+  color: var(--ui-fg);
+  font: inherit;
+  font-size: 18px;
+  font-weight: 600;
+}
+.ui-hsez-n {
+  margin-left: auto;
+  flex-shrink: 0;
+  padding-bottom: 4px;
+  color: var(--ui-fg-2);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+.ui-hsez[data-modifica] .ui-hsez-n {
+  padding-bottom: 0;
+}
+.ui-hcat {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px;
+  border: 1px solid var(--ui-divider);
+  border-radius: var(--radius-md);
+  background: var(--ui-sunken);
+  color: var(--ui-fg);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+.ui-hcat:hover,
+.ui-hcat:focus-visible {
+  border-color: var(--ui-link);
+  background: color-mix(in srgb, var(--ui-link) 7%, var(--ui-sunken));
+}
+.ui-hcat-t {
+  font-size: 14px;
+  font-weight: 600;
+}
+.ui-hcat-d {
+  color: var(--ui-fg-2);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+/* ── Home: contenuto delle card (righe ticket, conteggio) ───────────── */
+.ui-hrow {
+  padding: 10px 12px;
+  border: 1px solid var(--ui-divider);
+  border-radius: var(--radius-md);
+  color: var(--ui-fg);
+  text-decoration: none;
+  transition: border-color 0.15s, background 0.15s;
+}
+.ui-hrow:hover,
+.ui-hrow:focus-visible {
+  border-color: color-mix(in srgb, var(--ui-link) 40%, transparent);
+  background: var(--ui-sunken);
+}
+.ui-hcount {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 4px;
+  height: 100%;
+  min-height: 96px;
+}
+.ui-hcount .num {
+  color: var(--ui-display, var(--ui-fg));
+  font-size: 48px;
+  font-weight: 600;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+.ui-chip[data-tone="ok"] {
+  color: var(--st-ok);
+  border-color: color-mix(in srgb, var(--st-ok) 45%, transparent);
+}
+
+/* Titolo delle card della Home: stessa voce dei titoli del sito, in scala da card */
+.ui-hcard-title {
+  margin: 0;
+  color: var(--ui-display, var(--ui-fg));
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+}
+.home-card-surface {
+  color: var(--ui-fg);
+}
+.ui-kpis-card .ui-kpi .num {
+  color: var(--ui-display, var(--ui-fg));
+}
+
+/* ── Riga ticket unica per le card della Home (RigaTicket) ──────────── */
+.ui-tk {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--ui-divider);
+  border-radius: var(--radius-md);
+  background: var(--ui-card);
+  color: var(--ui-fg);
+  text-decoration: none;
+  transition: border-color 0.15s, background 0.15s;
+}
+.ui-tk:hover,
+.ui-tk:focus-visible {
+  border-color: color-mix(in srgb, var(--ui-link) 40%, transparent);
+  background: var(--ui-sunken);
+}
+.ui-tk-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-width: 0;
+}
+.ui-tk-tag {
+  flex-shrink: 0;
+  color: var(--ui-fg-2);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+.ui-tk-title {
+  flex: 1 1 140px;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ui-tk-side {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+.ui-tk-meta {
+  color: var(--ui-fg-2);
+  font-size: 12px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.ui-tk-nota {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--ui-fg-2);
+  font-size: 12px;
+  line-height: 1.45;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.ui-tk-nota b {
+  color: var(--ui-fg);
+  font-weight: 600;
+}
+.ui-lanes-card .ui-lane .ui-tk {
+  background: var(--ui-card);
+}
+/* Il titolo di un blocco in modifica non deve uscire dalla riga */
+.ui-hsez[data-modifica] {
+  min-width: 0;
+}
+.ui-hsez-input {
+  width: 100%;
+  max-width: 520px;
+}
+
+/* ── Home: card Contatore (stile KPI) ──────────────────────────────── */
+.ui-cnt {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 8px;
+  height: 100%;
+  min-height: 110px;
+}
+.ui-cnt .num {
+  color: var(--ui-display, var(--ui-fg));
+  font-size: clamp(40px, 6vw, 56px);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+.ui-cnt-meta {
+  color: var(--ui-fg-2);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.4;
+}
+.ui-cnt-bar {
+  display: block;
+  height: 4px;
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: var(--ui-divider);
+}
+.ui-cnt-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--ui-link);
+  transition: width 0.3s var(--ui-ease, ease);
+}
+
+/* Numero dei contatori nell'intestazione della card: visibile a ogni misura */
+.ui-hc-num {
+  color: var(--ui-display, var(--ui-fg));
+  font-size: 38px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+.ui-hc-num.ui-hc-num-sm {
+  font-size: 26px;
+}
+.ui-cnt[data-in-testa] {
+  min-height: 0;
+}
+/* Blocco senza apri/chiudi: solo titolo */
+.ui-hsez-t.ui-hsez-fisso {
+  margin: 0;
+  cursor: default;
+}
+
+/* Contatori: titolo su due righe al massimo, numero sotto, filtri in fondo */
+.ui-hc-cnt {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+}
+.ui-hcard-title.ui-hc-cnt-t {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.ui-hc-cnt .ui-hc-num {
+  margin: 4px 0 2px;
+  font-size: 40px;
+}

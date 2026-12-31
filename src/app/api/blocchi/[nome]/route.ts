@@ -1,14 +1,14 @@
 import { timingSafeEqual, createHash } from 'node:crypto'
 import { supabaseAdmin } from '@/lib/supabase-admin'
 import { statoUtenteHrm } from '@/lib/auth-hrm'
-import { MAX_BLOCCHI, MAX_BYTE_BLOCCO, SANDBOX_BLOCCO, isNomeBlocco } from '@/lib/blocchi'
+import { MAX_BLOCCHI, MAX_BYTE_BLOCCO, SANDBOX_BLOCCO, isNomeBlocco, leggiTag } from '@/lib/blocchi'
 
 /**
  * Blocchi HTML generati da un'altra AI (docs/blocchi-ai.md).
  *
  * PUT    /api/blocchi/<nome>   l'AI carica o sostituisce il blocco.
  *          Authorization: Bearer <BLOCCHI_UPLOAD_KEY>
- *          X-Titolo: titolo (obbligatorio la prima volta), X-Descrizione: facoltativa
+ *          X-Titolo: titolo (obbligatorio la prima volta), X-Descrizione e X-Tag ("a, b"): facoltative
  *          (entrambi codificati con encodeURIComponent se hanno accenti)
  *          Corpo: il file HTML, che inizia con <!DOCTYPE html>
  * DELETE /api/blocchi/<nome>   l'AI toglie il blocco (stessa chiave).
@@ -82,21 +82,28 @@ export async function PUT(req: Request, { params }: Ctx) {
   }
 
   const descrizione = intestazione(req, 'x-descrizione', 300)
+  const tagGrezzi = intestazione(req, 'x-tag', 400)
+  const tag = tagGrezzi !== null ? leggiTag(tagGrezzi) : null
   const aggiornato_il = new Date().toISOString()
-  const { error } = await supabaseAdmin.from('widget_blocchi').upsert({
+  const riga: Record<string, unknown> = {
     nome,
     titolo,
     ...(descrizione !== null ? { descrizione } : {}),
     html,
     byte,
     aggiornato_il,
-  })
+  }
+  let { error } = await supabaseAdmin.from('widget_blocchi').upsert(tag !== null ? { ...riga, tag } : riga)
+  // Colonna "tag" non ancora creata (widget_dashboard.sql): si salva senza tag.
+  if (error && tag !== null && /tag/.test(error.message) && /column|schema cache/i.test(error.message)) {
+    ;({ error } = await supabaseAdmin.from('widget_blocchi').upsert(riga))
+  }
   if (error) {
     console.error(`Blocco ${nome}, errore salvataggio:`, error.message)
     return testo('Errore di salvataggio', 500)
   }
 
-  return Response.json({ ok: true, nome, titolo, aggiornato_il, byte, nuovo: !esistente })
+  return Response.json({ ok: true, nome, titolo, tag: tag ?? undefined, aggiornato_il, byte, nuovo: !esistente })
 }
 
 export async function DELETE(req: Request, { params }: Ctx) {
