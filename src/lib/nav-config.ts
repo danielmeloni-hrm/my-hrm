@@ -13,6 +13,7 @@ import {
   KeyRound,
   KanbanSquare,
   LayoutDashboard,
+  LayoutGrid,
   LayoutList,
   ListChecks,
   Mail,
@@ -56,6 +57,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { name: 'Attività in lavorazione', path: '/dashboard_in_lavorazione', Icon: ListChecks },
       { name: 'Note', path: '/note_board', Icon: StickyNote },
       { name: 'Overview progetti', path: '/overview_progetti', Icon: LayoutDashboard },
+      { name: 'Widget', path: '/widget', Icon: LayoutGrid },
     ],
   },
   {
@@ -135,6 +137,7 @@ export const NEW_DEFAULT_VISIBLE_PATHS = [
   '/ferie',
   '/knowledge',
   '/overview_progetti',
+  '/widget',
 ]
 
 /** Pagine fuori dal menu, con il gruppo da mostrare nell'eyebrow. */

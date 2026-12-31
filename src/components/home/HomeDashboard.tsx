@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useEffect, useRef, useState } from "react";
+import BloccoEsterno from "@/components/widget/BloccoEsterno";
 import {
   DndContext,
   DragOverlay,
@@ -116,6 +117,7 @@ function WidgetCard({
 
   const isCustom = item.id === "ticket_custom";
   const isNota = item.id === "nota_singola";
+  const isBlocco = item.id === "blocco_esterno";
   const configurabile = isCustom || isNota;
   const Component = WIDGET_COMPONENTS[item.id];
   const count = getWidgetCount(item.id, data);
@@ -128,7 +130,9 @@ function WidgetCard({
     ? item.config?.titolo || "Card personalizzata"
     : isNota
       ? item.notaConfig?.titolo || widget.titolo
-      : widget.titolo;
+      : isBlocco
+        ? item.bloccoConfig?.titolo || widget.titolo
+        : widget.titolo;
 
   const descrizione = isCustom
     ? riassuntoFiltri ||
@@ -139,7 +143,9 @@ function WidgetCard({
           ? "Nota collegata · sola lettura"
           : "Nota collegata"
         : "Nessuna nota scelta"
-      : widget.descrizione;
+      : isBlocco
+        ? `Blocco dall'AI · ${item.bloccoConfig?.nome ?? ""}`
+        : widget.descrizione;
 
   return (
     <div
@@ -324,6 +330,8 @@ function WidgetCard({
             <TicketCustom data={data} config={item.config!} />
           ) : isNota ? (
             <NotaCard config={item.notaConfig!} />
+          ) : isBlocco && item.bloccoConfig ? (
+            <BloccoEsterno nome={item.bloccoConfig.nome} compatto />
           ) : (
             <Component data={data} />
           )}
@@ -565,8 +573,9 @@ export default function HomeDashboard({ data }: Props) {
     () =>
       WIDGET_CATALOG.filter(
         (widget) =>
-          WIDGET_MULTIPLI.has(widget.id) ||
-          !layout.some((i) => i.id === widget.id)
+          !widget.soloDaWidget &&
+          (WIDGET_MULTIPLI.has(widget.id) ||
+            !layout.some((i) => i.id === widget.id))
       ),
     [layout]
   );

@@ -81,7 +81,7 @@ function NavEntry({
         <Icon {...ICON_PROPS} />
         {item.name}
         <ExternalLink className="ext" strokeWidth={1.5} aria-hidden />
-        <span className="sr-only">(apre ServiceNow)</span>
+        <span className="sr-only">(si apre in una nuova scheda)</span>
       </a>
     )
   }

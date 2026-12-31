@@ -155,7 +155,7 @@ export default function DocCensimento({
             {stato === 'carico' && 'Lettura delle email in corso…'}
             {stato === 'errore' && errore}
             {esito &&
-              `${esito.mail} email lette · ${esito.annunciati} documenti annunciati · ${esito.censiti} censiti`}
+              `${esito.valide} email #DOC da @hrm.group con documento (su ${esito.mail} con #DOC) · ${esito.annunciati} documenti · ${esito.censiti} censiti`}
           </p>
           <button type="button" className="ui-btn ui-btn-sm ui-btn-ghost" onClick={() => void carica()} disabled={caricamento}>
             <RefreshCw size={14} className={caricamento ? 'animate-spin' : undefined} aria-hidden="true" />
@@ -165,7 +165,9 @@ export default function DocCensimento({
 
         {stato === 'ok' && (
           <p className="ui-empty !p-6">
-            {esito?.annunciati ? 'Tutti i documenti delle email #DOC sono già censiti.' : 'Nessuna email con #DOC trovata.'}
+            {esito?.annunciati
+              ? 'Tutti i documenti delle email #DOC sono già censiti.'
+              : 'Nessuna email #DOC inviata da @hrm.group con un documento.'}
           </p>
         )}
 
@@ -188,16 +190,10 @@ export default function DocCensimento({
                         .filter(Boolean)
                         .join(' · ')}
                     </p>
-                    {d.link ? (
-                      <a href={d.link} target="_blank" rel="noreferrer" className="ui-doc-link" title={d.link}>
-                        <ExternalLink size={12} aria-hidden="true" />
-                        {d.link}
-                      </a>
-                    ) : (
-                      <p className="m-0 mt-1 text-[12px] text-[var(--ui-meta-honey)]">
-                        Nessun link nella mail: confrontato per nome.
-                      </p>
-                    )}
+                    <a href={d.link} target="_blank" rel="noreferrer" className="ui-doc-link" title={d.link}>
+                      <ExternalLink size={12} aria-hidden="true" />
+                      {d.link}
+                    </a>
                   </div>
                   <button
                     type="button"
@@ -206,7 +202,7 @@ export default function DocCensimento({
                       setAperto(false)
                       onIntegra({
                         nome_evolutiva: d.nome,
-                        document_link: d.link ?? '',
+                        document_link: d.link,
                         cliente_id: clienteId,
                         note_generali: `Da email #DOC: "${d.oggetto}"${d.mittente ? ` (${d.mittente}` : ''}${
                           d.data ? `${d.mittente ? ', ' : ' ('}${new Date(d.data).toLocaleDateString('it-IT')})` : d.mittente ? ')' : ''
