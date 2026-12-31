@@ -1,29 +1,50 @@
 import type { LucideIcon } from 'lucide-react'
 import {
+  Activity,
   AlertTriangle,
   BarChart3,
+  BookOpen,
   Bookmark,
+  Bot,
   Briefcase,
   Building2,
+  CalendarCheck,
   CalendarDays,
+  CalendarRange,
+  ClipboardList,
   Columns3,
+  Database,
   ExternalLink,
+  FileText,
   FolderOpen,
+  GitBranch,
   Globe,
   Home,
   Inbox,
   KanbanSquare,
+  KeyRound,
   Layers,
+  LayoutDashboard,
+  LayoutGrid,
   LayoutList,
+  Link2,
+  ListChecks,
   Mail,
+  Megaphone,
+  MessageSquare,
+  PlusCircle,
   Rocket,
+  Search,
   Settings2,
   Star,
   StickyNote,
+  Target,
   Ticket,
+  Timer,
   Users,
   Workflow,
   Wrench,
+  Zap,
 } from 'lucide-react'
 import {
   ALL_NAV_ITEMS,
@@ -61,6 +82,8 @@ export type MenuConfig = {
   nascoste: string[]
   /** Link esterni dell'utente; facoltativo nelle configurazioni salvate prima. */
   link?: LinkPersonale[]
+  /** Nome e icona scelti per pagine e link; facoltativo. */
+  personalizza?: Record<string, Personalizzazione>
 }
 
 export const MAX_CATEGORIE = 12
@@ -112,7 +135,49 @@ export const MENU_ICONS: Record<string, { Icon: LucideIcon; etichetta: string }>
   Globe: { Icon: Globe, etichetta: 'Mondo' },
   ExternalLink: { Icon: ExternalLink, etichetta: 'Sito esterno' },
   LayoutList: { Icon: LayoutList, etichetta: 'Elenco' },
+  PlusCircle: { Icon: PlusCircle, etichetta: 'Aggiungi' },
+  ListChecks: { Icon: ListChecks, etichetta: 'Lista di controllo' },
+  ClipboardList: { Icon: ClipboardList, etichetta: 'Attività' },
+  LayoutDashboard: { Icon: LayoutDashboard, etichetta: 'Dashboard' },
+  LayoutGrid: { Icon: LayoutGrid, etichetta: 'Griglia' },
+  BookOpen: { Icon: BookOpen, etichetta: 'Libro' },
+  FileText: { Icon: FileText, etichetta: 'Documento' },
+  KeyRound: { Icon: KeyRound, etichetta: 'Chiave' },
+  GitBranch: { Icon: GitBranch, etichetta: 'Ramo' },
+  CalendarCheck: { Icon: CalendarCheck, etichetta: 'Calendario con spunta' },
+  CalendarRange: { Icon: CalendarRange, etichetta: 'Periodo' },
+  Megaphone: { Icon: Megaphone, etichetta: 'Annuncio' },
+  MessageSquare: { Icon: MessageSquare, etichetta: 'Messaggio' },
+  Link2: { Icon: Link2, etichetta: 'Collegamento' },
+  Bot: { Icon: Bot, etichetta: 'AI' },
+  Activity: { Icon: Activity, etichetta: 'Attività in corso' },
+  Database: { Icon: Database, etichetta: 'Database' },
+  Search: { Icon: Search, etichetta: 'Cerca' },
+  Target: { Icon: Target, etichetta: 'Obiettivo' },
+  Timer: { Icon: Timer, etichetta: 'Tempo' },
+  Zap: { Icon: Zap, etichetta: 'Incident' },
 }
+
+/** Nomi e icone scelti dall'utente per pagine e link (chiave: path o "link:<id>"). */
+export type Personalizzazione = { nome?: string; icona?: string }
+export const MAX_NOME_PAGINA = 40
+
+/**
+ * I link ServiceNow erano voci fisse del menu: ora sono link esterni come gli
+ * altri. Chi li aveva nel proprio menu li ritrova convertiti, al loro posto.
+ */
+const LINK_SERVICENOW_STORICI = [
+  {
+    id: 'sn-sprint',
+    nome: 'Sprint su ServiceNow',
+    url: 'https://esselunga.service-now.com/rm_story_list.do?sysparm_view=unified_agile_board&sysparm_query=^ORDERBYglobal_rank^sprint=acddf36f2beef2d0bad7f0b16e91bfd1^assignment_group=4ea500b11bee0914efde5421604bcb5d',
+  },
+  {
+    id: 'sn-opex',
+    nome: 'Opex su ServiceNow',
+    url: 'https://esselunga.service-now.com/rm_story_list.do?sysparm_view=unified_agile_board&sysparm_query=^ORDERBYglobal_rank^sprint=c424047b2be236d0bad7f0b16e91bffe^assignment_group=6b47e7723385fa18cf0f7e282e5c7b6d',
+  },
+]
 
 export const ICONA_PREDEFINITA = 'LayoutList'
 
@@ -122,7 +187,6 @@ const ICONA_GRUPPO_PREDEFINITO: Record<string, string> = {
   Ticket: 'Ticket',
   Pianificazione: 'CalendarDays',
   Archivio: 'FolderOpen',
-  ServiceNow: 'ExternalLink',
 }
 
 const PATH_NOTI = new Set(ALL_NAV_ITEMS.map((i) => i.path))
@@ -141,13 +205,32 @@ export function iconaCategoria(nome: string | null | undefined): LucideIcon {
   return MENU_ICONS[nome ?? '']?.Icon ?? MENU_ICONS[ICONA_PREDEFINITA].Icon
 }
 
-export function vocePerPath(path: string, link: LinkPersonale[] = []): NavItem | undefined {
+export function vocePerPath(
+  path: string,
+  link: LinkPersonale[] = [],
+  personalizza: Record<string, Personalizzazione> = {}
+): NavItem | undefined {
+  let voce: NavItem | undefined
   if (isVoceLink(path)) {
     const id = path.slice(PREFISSO_LINK.length)
     const l = link.find((x) => x.id === id)
-    return l ? { name: l.nome, path: l.url, Icon: ExternalLink, external: true } : undefined
+    voce = l ? { name: l.nome, path: l.url, Icon: ExternalLink, external: true } : undefined
+  } else {
+    voce = VOCE_PER_PATH.get(path)
   }
-  return VOCE_PER_PATH.get(path)
+  if (!voce) return undefined
+  const p = personalizza[path]
+  if (!p) return voce
+  return {
+    ...voce,
+    name: p.nome || voce.name,
+    Icon: p.icona && MENU_ICONS[p.icona] ? MENU_ICONS[p.icona].Icon : voce.Icon,
+  }
+}
+
+/** Nome originale di una pagina (per "Ripristina nome"). */
+export function nomeOriginale(path: string, link: LinkPersonale[] = []) {
+  return vocePerPath(path, link)?.name ?? path
 }
 
 /** Menu predefinito, rispettando le vecchie preferenze di visibilità. */
@@ -181,10 +264,29 @@ export function normalizzaConfig(raw: unknown): MenuConfig | null {
   if (!Array.isArray(r.gruppi)) return null
 
   // Link personali: nome e URL validi, id unici.
-  const r2 = raw as { link?: unknown }
+  const r2 = raw as { link?: unknown; personalizza?: unknown }
   const link: LinkPersonale[] = []
+
+  // Vecchie voci fisse di ServiceNow: diventano link personali, allo stesso posto.
+  const linkGrezzi: unknown[] = Array.isArray(r2.link) ? [...r2.link] : []
+  const sostituisci = new Map<string, string>()
+  for (const sn of LINK_SERVICENOW_STORICI) {
+    const presente = [...r.gruppi, { voci: (r as { nascoste?: unknown }).nascoste }].some(
+      (g) => Array.isArray((g as { voci?: unknown })?.voci) && ((g as { voci: unknown[] }).voci).includes(sn.url)
+    )
+    if (!presente) continue
+    const urlNorm = pulisciUrl(sn.url)
+    const esistente = linkGrezzi.find(
+      (l) => l && typeof l === 'object' && pulisciUrl((l as { url?: unknown }).url) === urlNorm
+    ) as { id?: unknown } | undefined
+    const id = esistente && typeof esistente.id === 'string' ? esistente.id : sn.id
+    if (!esistente) linkGrezzi.push({ id: sn.id, nome: sn.nome, url: sn.url })
+    sostituisci.set(sn.url, idVoceLink(id))
+  }
+  const conLinkStorici = (voci: unknown) =>
+    Array.isArray(voci) ? voci.map((v) => (typeof v === 'string' && sostituisci.has(v) ? sostituisci.get(v) : v)) : voci
   const idLink = new Set<string>()
-  for (const l of (Array.isArray(r2.link) ? r2.link : []).slice(0, MAX_LINK)) {
+  for (const l of linkGrezzi.slice(0, MAX_LINK)) {
     if (!l || typeof l !== 'object') continue
     const ll = l as Record<string, unknown>
     const nome = String(ll.nome ?? '')
@@ -228,14 +330,27 @@ export function normalizzaConfig(raw: unknown): MenuConfig | null {
     idUsati.add(id)
 
     const icona = typeof gg.icona === 'string' && MENU_ICONS[gg.icona] ? gg.icona : ICONA_PREDEFINITA
-    gruppi.push({ id, nome, icona, voci: pulisciVoci(gg.voci) })
+    gruppi.push({ id, nome, icona, voci: pulisciVoci(conLinkStorici(gg.voci)) })
   }
 
-  const nascoste = pulisciVoci(r.nascoste)
+  const nascoste = pulisciVoci(conLinkStorici(r.nascoste))
   // Un link che non sta in nessuna categoria finisce fra le nascoste, così non si perde.
   for (const v of vociLinkValide) if (!usati.has(v)) nascoste.push(v)
 
-  return { gruppi, nascoste, link }
+  // Nomi e icone personalizzati: solo per pagine e link che esistono.
+  const personalizza: Record<string, Personalizzazione> = {}
+  const pg = r2.personalizza
+  if (pg && typeof pg === 'object') {
+    for (const [chiave, val] of Object.entries(pg as Record<string, unknown>)) {
+      if (!(PATH_NOTI.has(chiave) || vociLinkValide.has(chiave)) || !val || typeof val !== 'object') continue
+      const v = val as { nome?: unknown; icona?: unknown }
+      const nome = typeof v.nome === 'string' ? v.nome.replace(/\s+/g, ' ').trim().slice(0, MAX_NOME_PAGINA) : ''
+      const icona = typeof v.icona === 'string' && MENU_ICONS[v.icona] ? v.icona : ''
+      if (nome || icona) personalizza[chiave] = { ...(nome ? { nome } : {}), ...(icona ? { icona } : {}) }
+    }
+  }
+
+  return { gruppi, nascoste, link, personalizza }
 }
 
 /**
@@ -247,7 +362,9 @@ export function gruppiDaConfig(config: MenuConfig): NavGroup[] {
   const sistemate = new Set<string>([...config.nascoste, ...config.gruppi.flatMap((g) => g.voci)])
 
   const gruppi: NavGroup[] = config.gruppi.map((g) => {
-    const items = g.voci.map((p) => vocePerPath(p, config.link ?? [])).filter((i): i is NavItem => !!i)
+    const items = g.voci
+      .map((p) => vocePerPath(p, config.link ?? [], config.personalizza ?? {}))
+      .filter((i): i is NavItem => !!i)
     return { name: g.nome, Icon: iconaCategoria(g.icona), items }
   })
 
