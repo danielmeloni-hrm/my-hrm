@@ -3564,3 +3564,220 @@ button.ui-kc-icon.ui-kc-icon-danger:hover {
   color: var(--ui-fg-2);
   font-size: 12px;
 }
+
+/* ── Widget e monitoraggio (/widget e card della Home) ─────────────── */
+.ui-wg-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
+  gap: 16px;
+  align-items: start;
+}
+.ui-card.ui-wg-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 18px;
+}
+.ui-wg-card[data-largo] {
+  grid-column: 1 / -1;
+}
+.ui-wg-h {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.ui-jm {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.ui-jm-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.ui-jm-sum {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ui-fg);
+  font-size: 14px;
+  font-weight: 600;
+}
+.ui-jm-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ui-jm-row {
+  --tono: var(--st-idle);
+  padding: 8px 10px;
+  border-left: 3px solid var(--tono);
+  border-radius: var(--radius-md);
+  background: var(--ui-sunken);
+}
+.ui-jm-row[data-tone="ok"] { --tono: var(--st-ok); }
+.ui-jm-row[data-tone="danger"] { --tono: var(--st-danger); }
+.ui-jm-row[data-tone="warn"] { --tono: var(--st-warn); }
+.ui-jm-row[data-tone="work"] { --tono: var(--st-work); }
+.ui-jm-main {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.ui-jm-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--ui-fg);
+  font-size: 14px;
+  font-weight: 600;
+}
+.ui-jm-sub {
+  margin: 2px 0 0;
+  overflow: hidden;
+  color: var(--ui-fg-2);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ui-jm-row button.ui-kc-icon[aria-pressed="true"] {
+  color: var(--ui-meta-honey);
+}
+.ui-jm-hist {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--ui-divider);
+}
+.ui-jm-runs {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ui-jm-runs li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+.ui-jm-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  gap: 10px;
+  padding: 12px;
+  border-radius: var(--radius-md);
+  background: var(--ui-sunken);
+}
+.ui-jm-form > label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+}
+.ui-jm-form .ui-jm-wide,
+.ui-jm-form > h3 {
+  grid-column: 1 / -1;
+}
+.ui-jm-form .ui-jm-check {
+  flex-direction: row;
+  align-items: center;
+  align-self: end;
+  gap: 8px;
+  min-height: 40px;
+}
+.ui-jm-conn {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--ui-divider);
+  border-radius: var(--radius-md);
+}
+.ui-jm-key {
+  padding: 4px 8px;
+  border-radius: var(--radius-md);
+  background: var(--ui-sunken);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.ui-jm-code {
+  max-height: 260px;
+  margin: 0;
+  padding: 10px 12px;
+  overflow: auto;
+  border-radius: var(--radius-md);
+  background: var(--ui-ink-bg);
+  color: var(--ui-ink-fg);
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre;
+}
+.ui-lr {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ui-lr-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--ui-divider);
+  border-radius: var(--radius-pill);
+  background: var(--ui-card);
+  color: var(--ui-fg);
+  font-size: 13px;
+  text-decoration: none;
+}
+.ui-lr-item:hover {
+  border-color: var(--ui-link);
+  color: var(--ui-link);
+}
+
+.ui-wg-sez {
+  margin: 28px 0 12px;
+  color: var(--ui-fg);
+  font-size: 18px;
+  font-weight: 600;
+}
+
+/* Blocchi dall'AI (iframe isolato) */
+.ui-bl {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.ui-bl-frame {
+  display: block;
+  width: 100%;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+}
+.ui-bl-meta {
+  margin: 0;
+  color: var(--ui-fg-2);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+.ui-bl-meta[data-vecchio] {
+  color: var(--st-danger);
+}

@@ -35,7 +35,9 @@ import {
 
 /**
  * Menu personalizzato dall'utente: categorie con nome e icona, pagine in
- * ordine dentro ogni categoria e pagine nascoste. È salvato nella tabella
+ * ordine dentro ogni categoria e pagine nascoste, più i link esterni
+ * aggiunti dall'utente (come "Sprint su ServiceNow"). Un link sta nelle
+ * voci come "link:<id>" e si apre in una nuova scheda. È salvato nella tabella
  * user_menu_config (vedi supabase/menu_personalizzato.sql).
  *
  * Questo modulo non dipende dal browser: lo usano sia l'API sia la UI.
@@ -48,14 +50,41 @@ export type MenuGroupConfig = {
   voci: string[]
 }
 
+export type LinkPersonale = {
+  id: string
+  nome: string
+  url: string
+}
+
 export type MenuConfig = {
   gruppi: MenuGroupConfig[]
   nascoste: string[]
+  /** Link esterni dell'utente; facoltativo nelle configurazioni salvate prima. */
+  link?: LinkPersonale[]
 }
 
 export const MAX_CATEGORIE = 12
 export const MAX_NOME_CATEGORIA = 40
 export const ID_NASCOSTE = 'nascoste'
+export const MAX_LINK = 30
+export const MAX_NOME_LINK = 60
+export const MAX_URL_LINK = 2000
+export const PREFISSO_LINK = 'link:'
+
+export const idVoceLink = (id: string) => `${PREFISSO_LINK}${id}`
+export const isVoceLink = (voce: string) => voce.startsWith(PREFISSO_LINK)
+
+/** URL valido per un link del menu: solo http/https, niente spazi. Null se non va bene. */
+export function pulisciUrl(raw: unknown): string | null {
+  const testo = String(raw ?? '').trim()
+  if (!testo || testo.length > MAX_URL_LINK || /\s/.test(testo)) return null
+  try {
+    const u = new URL(testo)
+    return u.protocol === 'https:' || u.protocol === 'http:' ? u.toString() : null
+  } catch {
+    return null
+  }
+}
 
 /** Icone disponibili per le categorie (nome Lucide → componente). */
 export const MENU_ICONS: Record<string, { Icon: LucideIcon; etichetta: string }> = {
@@ -112,7 +141,12 @@ export function iconaCategoria(nome: string | null | undefined): LucideIcon {
   return MENU_ICONS[nome ?? '']?.Icon ?? MENU_ICONS[ICONA_PREDEFINITA].Icon
 }
 
-export function vocePerPath(path: string): NavItem | undefined {
+export function vocePerPath(path: string, link: LinkPersonale[] = []): NavItem | undefined {
+  if (isVoceLink(path)) {
+    const id = path.slice(PREFISSO_LINK.length)
+    const l = link.find((x) => x.id === id)
+    return l ? { name: l.nome, path: l.url, Icon: ExternalLink, external: true } : undefined
+  }
   return VOCE_PER_PATH.get(path)
 }
 
@@ -146,11 +180,34 @@ export function normalizzaConfig(raw: unknown): MenuConfig | null {
   const r = raw as { gruppi?: unknown; nascoste?: unknown }
   if (!Array.isArray(r.gruppi)) return null
 
+  // Link personali: nome e URL validi, id unici.
+  const r2 = raw as { link?: unknown }
+  const link: LinkPersonale[] = []
+  const idLink = new Set<string>()
+  for (const l of (Array.isArray(r2.link) ? r2.link : []).slice(0, MAX_LINK)) {
+    if (!l || typeof l !== 'object') continue
+    const ll = l as Record<string, unknown>
+    const nome = String(ll.nome ?? '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, MAX_NOME_LINK)
+    const url = pulisciUrl(ll.url)
+    if (!nome || !url) continue
+    let id = String(ll.id ?? '')
+      .toLowerCase()
+      .replace(/[^a-z0-9-]/g, '')
+      .slice(0, 40)
+    if (!id || idLink.has(id)) id = `l-${link.length}-${slug(nome).slice(0, 20)}`
+    idLink.add(id)
+    link.push({ id, nome, url })
+  }
+  const vociLinkValide = new Set(link.map((l) => idVoceLink(l.id)))
+
   const usati = new Set<string>()
   const idUsati = new Set<string>()
   const pulisciVoci = (voci: unknown) =>
     (Array.isArray(voci) ? voci : [])
-      .filter((p): p is string => typeof p === 'string' && PATH_NOTI.has(p))
+      .filter((p): p is string => typeof p === 'string' && (PATH_NOTI.has(p) || vociLinkValide.has(p)))
       .filter((p) => (usati.has(p) ? false : (usati.add(p), true)))
 
   const gruppi: MenuGroupConfig[] = []
@@ -174,7 +231,11 @@ export function normalizzaConfig(raw: unknown): MenuConfig | null {
     gruppi.push({ id, nome, icona, voci: pulisciVoci(gg.voci) })
   }
 
-  return { gruppi, nascoste: pulisciVoci(r.nascoste) }
+  const nascoste = pulisciVoci(r.nascoste)
+  // Un link che non sta in nessuna categoria finisce fra le nascoste, così non si perde.
+  for (const v of vociLinkValide) if (!usati.has(v)) nascoste.push(v)
+
+  return { gruppi, nascoste, link }
 }
 
 /**
@@ -186,7 +247,7 @@ export function gruppiDaConfig(config: MenuConfig): NavGroup[] {
   const sistemate = new Set<string>([...config.nascoste, ...config.gruppi.flatMap((g) => g.voci)])
 
   const gruppi: NavGroup[] = config.gruppi.map((g) => {
-    const items = g.voci.map((p) => VOCE_PER_PATH.get(p)).filter((i): i is NavItem => !!i)
+    const items = g.voci.map((p) => vocePerPath(p, config.link ?? [])).filter((i): i is NavItem => !!i)
     return { name: g.nome, Icon: iconaCategoria(g.icona), items }
   })
 

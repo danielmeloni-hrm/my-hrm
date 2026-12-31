@@ -79,7 +79,11 @@ export type HomeWidgetId =
   | "grafico_stati"
   | "grafico_tempi"
   | "ticket_custom"
-  | "nota_singola";
+  | "nota_singola"
+  | "monitor_job"
+  | "stato_sistema"
+  | "link_rapidi"
+  | "blocco_esterno";
 
 export type HomeWidgetConfig = {
   id: HomeWidgetId;
@@ -89,13 +93,15 @@ export type HomeWidgetConfig = {
   larghezzaDefault: number;
   /** Righe occupate alla prima aggiunta. */
   altezzaDefault: number;
-  gruppo: "Operativo" | "Team" | "Analisi" | "Personalizzata";
+  gruppo: "Operativo" | "Team" | "Analisi" | "Personalizzata" | "Monitoraggio";
   /**
    * Card che ammette più istanze sulla home, ognuna con la propria
    * configurazione. Le altre restano una sola e spariscono dal catalogo
    * una volta aggiunte.
    */
   multiplo?: boolean;
+  /** Non compare nel catalogo della Home: si aggiunge dalla pagina /widget. */
+  soloDaWidget?: boolean;
 };
 
 export const WIDGET_CATALOG: HomeWidgetConfig[] = [
@@ -218,6 +224,42 @@ export const WIDGET_CATALOG: HomeWidgetConfig[] = [
     altezzaDefault: 8,
     gruppo: "Personalizzata",
     multiplo: true,
+  },
+  // Widget della pagina /widget (src/components/widget): leggono i propri dati.
+  {
+    id: "monitor_job",
+    titolo: "Job di manutenzione",
+    descrizione: "Esito dell'ultima esecuzione e allarme se un job non gira.",
+    larghezzaDefault: 6,
+    altezzaDefault: 7,
+    gruppo: "Monitoraggio",
+  },
+  {
+    id: "stato_sistema",
+    titolo: "Stato del sistema",
+    descrizione: "Tempi di risposta di login e database.",
+    larghezzaDefault: 4,
+    altezzaDefault: 5,
+    gruppo: "Monitoraggio",
+  },
+  {
+    id: "link_rapidi",
+    titolo: "Link e dashboard",
+    descrizione: "I tuoi link esterni e le dashboard ESS e Sika.",
+    larghezzaDefault: 4,
+    altezzaDefault: 5,
+    gruppo: "Monitoraggio",
+  },
+  {
+    // Blocchi HTML generati da un'altra AI (docs/blocchi-ai.md): uno per card.
+    id: "blocco_esterno",
+    titolo: "Blocco dall'AI",
+    descrizione: "Un blocco generato da un'altra AI e caricato in MyHRM.",
+    larghezzaDefault: 6,
+    altezzaDefault: 7,
+    gruppo: "Monitoraggio",
+    multiplo: true,
+    soloDaWidget: true,
   },
 ];
 
@@ -356,7 +398,24 @@ export type HomeWidgetLayoutItem = {
   config?: CustomCardConfig;
   /** Presente solo per le card legate a una nota. */
   notaConfig?: NotaCardConfig;
+  /** Presente solo per i blocchi dall'AI: quale blocco mostrare. */
+  bloccoConfig?: BloccoCardConfig;
 };
+
+export type BloccoCardConfig = {
+  /** Nome del blocco (vedi /api/blocchi). */
+  nome: string;
+  /** Titolo al momento dell'aggiunta, per l'intestazione della card. */
+  titolo: string;
+};
+
+function normalizeBloccoConfig(value: unknown): BloccoCardConfig | null {
+  if (!value || typeof value !== "object") return null;
+  const v = value as { nome?: unknown; titolo?: unknown };
+  if (typeof v.nome !== "string" || !/^[a-z0-9][a-z0-9-]{1,59}$/.test(v.nome)) return null;
+  const titolo = typeof v.titolo === "string" ? v.titolo.trim().slice(0, 80) : "";
+  return { nome: v.nome, titolo: titolo || v.nome };
+}
 
 /* ------------------------------------------------------------------ */
 /* Colori delle card                                                   */
@@ -630,7 +689,13 @@ export function normalizeLayout(value: unknown): HomeWidgetLayoutItem[] {
 
     const isCustom = id === "ticket_custom";
     const isNota = id === "nota_singola";
+    const isBlocco = id === "blocco_esterno";
     const isMultiplo = WIDGET_MULTIPLI.has(widget.id);
+    const bloccoConfig = isBlocco
+      ? normalizeBloccoConfig((item as { bloccoConfig?: unknown }).bloccoConfig)
+      : null;
+    // Un blocco senza nome valido non si può mostrare: si scarta.
+    if (isBlocco && !bloccoConfig) continue;
 
     // Le card fisse hanno una sola istanza (chiave = id); quelle multiple
     // possono ripetersi, ciascuna con la propria chiave.
@@ -677,6 +742,7 @@ export function normalizeLayout(value: unknown): HomeWidgetLayoutItem[] {
             ),
           }
         : {}),
+      ...(bloccoConfig ? { bloccoConfig } : {}),
     });
   }
 

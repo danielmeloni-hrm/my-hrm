@@ -1,12 +1,14 @@
 /**
  * Censimento dei documenti annunciati via email con #DOC.
  *
- * Ogni mail di mail_threads con #DOC nell'oggetto (o nel topic) annuncia
- * uno o più documenti. Un documento è "censito" se in documenti_operativi
- * esiste una riga con lo stesso link (stesso file Drive, stesso percorso
- * SharePoint/OneDrive o stesso URL). Per una mail senza link il confronto
- * si fa sul nome: l'oggetto ripulito deve contenere il nome dell'evolutiva
- * (o viceversa).
+ * Si leggono solo le email che:
+ * - hanno #DOC nell'oggetto (dell'email o del thread);
+ * - sono state inviate da un indirizzo @hrm.group;
+ * - contengono il link a un documento (Drive, SharePoint, OneDrive, PDF,
+ *   Word, Excel…). Le email senza documento non contano.
+ * Un documento è "censito" se in documenti_operativi esiste una riga con lo
+ * stesso link (stesso file Drive, stesso percorso SharePoint/OneDrive o
+ * stesso URL).
  *
  * Solo funzioni pure: le query stanno nel componente.
  */
@@ -14,6 +16,8 @@
 import { stripOutlookPrefixes } from '@/lib/mail-thread-utils'
 
 export const TAG_DOC = '#DOC'
+/** Domini dei mittenti ammessi: solo i documenti inviati da HRM. */
+export const DOMINI_MITTENTE_DOC = ['hrm.group']
 const TAG_DOC_REGEX = /#DOC(?![A-Z0-9_])/i
 
 export type MailDoc = {
@@ -40,8 +44,8 @@ export type DocumentoCensito = {
 export type DocDaCensire = {
   /** Chiave di confronto (link normalizzato o nome). */
   chiave: string
-  /** Link originale del documento, se la mail ne aveva uno. */
-  link: string | null
+  /** Link originale del documento. */
+  link: string
   /** Nome proposto: l'oggetto della mail senza #DOC e prefissi. */
   nome: string
   oggetto: string
@@ -53,8 +57,10 @@ export type DocDaCensire = {
 }
 
 export type EsitoCensimento = {
-  /** Mail #DOC lette. */
+  /** Email con #DOC trovate. */
   mail: number
+  /** Di queste, quelle inviate da @hrm.group con un documento: le sole considerate. */
+  valide: number
   /** Documenti distinti annunciati. */
   annunciati: number
   censiti: number
@@ -74,14 +80,6 @@ export function nomeDaOggetto(oggetto: string) {
     .replace(/\s+/g, ' ')
     .trim()
 }
-
-const confrontoNome = (v: string) =>
-  v
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[^a-z0-9]+/g, ' ')
-    .trim()
 
 const HOST_DOCUMENTI = /(docs\.google\.com|drive\.google\.com|sharepoint\.com|onedrive\.live\.com|1drv\.ms|dropbox\.com|confluence|notion\.so|dev\.azure\.com|github\.com)/i
 const ESTENSIONI_DOCUMENTI = /\.(pdf|docx?|xlsx?|pptx?|odt|ods|csv|vsdx?)(?:$|[?#])/i
@@ -146,76 +144,95 @@ export function chiaveLink(url: string | null | undefined): string | null {
   }
 }
 
-function testoMail(m: MailDoc): string {
-  const parti = [m.contenuto ?? '', m.body_html ?? '']
-  if (Array.isArray(m.emails)) {
-    for (const e of m.emails) {
-      if (e && typeof e === 'object') {
-        const r = e as Record<string, unknown>
-        if (typeof r.html === 'string') parti.push(r.html)
-        if (typeof r.text === 'string') parti.push(r.text)
-      }
-    }
-  }
-  return parti.join('\n')
-}
+/** Una singola email del thread, con i campi che servono qui. */
+type Messaggio = { oggetto: string; mittente: string | null; testo: string; data: string | null }
 
-const dataMail = (m: MailDoc) => m.received_at || m.sent_at || m.data_invio || m.created_at
+const dominio = (email: string | null) => (email ?? '').trim().toLowerCase().split('@')[1] ?? ''
+const daHrm = (email: string | null) => DOMINI_MITTENTE_DOC.includes(dominio(email))
+const stringa = (v: unknown) => (typeof v === 'string' ? v : '')
+
+/**
+ * Le email di una riga di mail_threads: quelle salvate in `emails` (ognuna
+ * col suo mittente), oppure la riga stessa se `emails` è vuoto.
+ */
+function messaggiDellaRiga(m: MailDoc): Messaggio[] {
+  const oggettoRiga = (m.topic || m.subject || '').trim()
+  const dataRiga = m.received_at || m.sent_at || m.data_invio || m.created_at
+
+  const salvate = Array.isArray(m.emails)
+    ? (m.emails.filter((e) => e && typeof e === 'object') as Record<string, unknown>[])
+    : []
+
+  if (salvate.length === 0) {
+    return [
+      {
+        oggetto: oggettoRiga,
+        mittente: m.from_email,
+        testo: [m.contenuto ?? '', m.body_html ?? ''].join('\n'),
+        data: dataRiga,
+      },
+    ]
+  }
+
+  return salvate.map((e) => ({
+    oggetto: stringa(e.subject).trim() || oggettoRiga,
+    mittente: stringa(e.from_email) || null,
+    testo: [stringa(e.html), stringa(e.text), stringa(e.body_preview)].join('\n'),
+    data: stringa(e.received_at) || stringa(e.sent_at) || dataRiga,
+  }))
+}
 
 export function censisci(mail: MailDoc[], documenti: DocumentoCensito[]): EsitoCensimento {
   const linkCensiti = new Set<string>()
-  const nomiCensiti: string[] = []
   for (const d of documenti) {
     const k = chiaveLink(d.document_link)
     if (k) linkCensiti.add(k)
-    const n = confrontoNome(d.nome_evolutiva ?? '')
-    if (n.length >= 4) nomiCensiti.push(n)
   }
 
   const annunciati = new Map<string, DocDaCensire & { censito: boolean }>()
   const mailDoc = mail.filter(haTagDoc)
+  let valide = 0
 
   for (const m of mailDoc) {
-    const oggetto = (m.topic || m.subject || '').trim()
-    const nome = nomeDaOggetto(oggetto) || 'Documento senza titolo'
-    const link = estraiLinkDocumenti(testoMail(m))
+    const tagSulThread = haTagDoc(m)
 
-    const voci: { chiave: string; link: string | null; censito: boolean }[] = link.length
-      ? link.map((l) => {
-          const k = chiaveLink(l) ?? l
-          return { chiave: k, link: l, censito: linkCensiti.has(k) }
-        })
-      : (() => {
-          const n = confrontoNome(nome)
-          const censito = n.length >= 4 && nomiCensiti.some((c) => n.includes(c) || c.includes(n))
-          return [{ chiave: `nome:${n}`, link: null, censito }]
-        })()
+    for (const msg of messaggiDellaRiga(m)) {
+      // #DOC sull'email stessa o sul thread, mittente HRM, almeno un documento.
+      if (!tagSulThread && !TAG_DOC_REGEX.test(msg.oggetto)) continue
+      if (!daHrm(msg.mittente)) continue
+      const link = estraiLinkDocumenti(msg.testo)
+      if (link.length === 0) continue
+      valide += 1
 
-    for (const v of voci) {
-      const esistente = annunciati.get(v.chiave)
-      if (esistente) {
-        if (!esistente.mailIds.includes(m.id)) esistente.mailIds.push(m.id)
-        // Si tiene la mail più recente per data, mittente e oggetto.
-        if ((dataMail(m) ?? '') > (esistente.data ?? '')) {
-          esistente.data = dataMail(m)
-          esistente.mittente = m.from_email
-          esistente.oggetto = oggetto
-          esistente.nome = nome
-          esistente.n_tag = m.n_tag ?? esistente.n_tag
+      const nome = nomeDaOggetto(msg.oggetto) || 'Documento senza titolo'
+
+      for (const l of link) {
+        const chiave = chiaveLink(l) ?? l
+        const esistente = annunciati.get(chiave)
+        if (esistente) {
+          if (!esistente.mailIds.includes(m.id)) esistente.mailIds.push(m.id)
+          // Si tiene l'email più recente per data, mittente e oggetto.
+          if ((msg.data ?? '') > (esistente.data ?? '')) {
+            esistente.data = msg.data
+            esistente.mittente = msg.mittente
+            esistente.oggetto = msg.oggetto
+            esistente.nome = nome
+            esistente.n_tag = m.n_tag ?? esistente.n_tag
+          }
+          continue
         }
-        continue
+        annunciati.set(chiave, {
+          chiave,
+          link: l,
+          nome,
+          oggetto: msg.oggetto,
+          data: msg.data,
+          mittente: msg.mittente,
+          n_tag: m.n_tag,
+          mailIds: [m.id],
+          censito: linkCensiti.has(chiave),
+        })
       }
-      annunciati.set(v.chiave, {
-        chiave: v.chiave,
-        link: v.link,
-        nome,
-        oggetto,
-        data: dataMail(m),
-        mittente: m.from_email,
-        n_tag: m.n_tag,
-        mailIds: [m.id],
-        censito: v.censito,
-      })
     }
   }
 
@@ -227,6 +244,7 @@ export function censisci(mail: MailDoc[], documenti: DocumentoCensito[]): EsitoC
 
   return {
     mail: mailDoc.length,
+    valide,
     annunciati: tutti.length,
     censiti: tutti.length - daCensire.length,
     daCensire,

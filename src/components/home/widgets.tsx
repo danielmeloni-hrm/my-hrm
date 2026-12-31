@@ -16,6 +16,9 @@ import {
 } from "recharts";
 import { AlertTriangle, CheckCircle2, Inbox } from "lucide-react";
 import NoteWidget from "./NoteWidget";
+import JobMonitorWidget from "@/components/widget/JobMonitorWidget";
+import StatoSistemaWidget from "@/components/widget/StatoSistemaWidget";
+import LinkRapidiWidget from "@/components/widget/LinkRapidiWidget";
 import {
   getCaricoTeam,
   getDistribuzioneStati,
@@ -785,6 +788,12 @@ export const WIDGET_COMPONENTS: Record<
   // Gestite a parte in HomeDashboard: ricevono anche la configurazione.
   ticket_custom: () => <></>,
   nota_singola: () => <></>,
+  // Widget di monitoraggio: caricano da soli i propri dati.
+  monitor_job: () => <JobMonitorWidget compatto />,
+  stato_sistema: () => <StatoSistemaWidget />,
+  link_rapidi: () => <LinkRapidiWidget />,
+  // Gestita a parte in HomeDashboard: riceve il nome del blocco.
+  blocco_esterno: () => <></>,
 };
 
 /** Contatore mostrato nell'intestazione della card. */
